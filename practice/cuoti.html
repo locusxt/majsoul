@@ -455,7 +455,7 @@ function renderStage(){
   // prompt in header, result card over the table
   if(done) pr.append(h('span','cat',q.category));
   pr.append(h('span','no','#'+q.order));
-  pr.append(h('span',null, q.type==='riichi'?`摸到 ${tname(q.draw)}，已经能听牌，立直吗？`:isCall?`${q.callFrom}打出 ${tname(q.callTile)}，${q.choices[0]}不${q.choices[0]}？`:`摸到 ${tname(q.draw)}，切哪张？`));
+  pr.append(h('span',null, q.type==='riichi'?`摸到 ${tname(q.draw)}，已经能听牌，立直吗？`:isCall?`${q.callFrom}打出 ${tname(q.callTile)}，${q.choices[0]}不${q.choices[0]}？`:q.draw?`摸到 ${tname(q.draw)}，切哪张？`:'副露后，切哪张？'));
   {const r=rec(q.id); pr.append(h('span','rec', r.tries?`本题 对 ${r.ok} · 错 ${r.bad}`:'第一次做'))}
   document.getElementById('nextbtn').textContent=done?'下一题':'换一题';
   if(done){
@@ -503,11 +503,12 @@ function renderResult(q){
   const call=q.type!=='discard', nm=x=>call?(x==='不碰'?'跳过':x):tname(x);
   const v=h('div','verdict '+(answered.ok?'ok':'bad'));
   v.append(h('strong',null,answered.ok?'答对了':'不对'));
-  v.append(h('span',null,`你选：${nm(answered.t)}　正解：${q.answers.map(nm).join(' 或 ')}　实战：${nm(q.pick)}`+(q.ai&&q.ai.length?`　Mortal：${nm(q.ai[0].a)} ${fmtP(q.ai[0].p)}`:'')));
+  const aiLabel=q.aiName||'Mortal';
+  v.append(h('span',null,`你选：${nm(answered.t)}　正解：${q.answers.map(nm).join(' 或 ')}　实战：${nm(q.pick)}`+(q.ai&&q.ai.length?`　${aiLabel}：${nm(q.ai[0].a)} ${fmtP(q.ai[0].p)}`:'')));
   r.append(v);
   if(q.tags&&q.tags.length){const tg=h('div','tags'); tg.append(h('span','cat',q.category)); q.tags.forEach(t=>tg.append(h('span','tg',t))); r.append(tg)}
   r.append(h('p','lesson',q.lesson));
-  if(q.ai&&q.ai.length) r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+'的数字和数据条是 Mortal 的推荐率，只作对照，解析以下面的分析为准。'));
+  if(q.ai&&q.ai.length) r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的数字和数据条是 ${aiLabel} 的推荐率，只作对照，解析以下面的分析为准。`));
   if(permNote()) r.append(h('p','ai-note',permNote()));
   if(q.situation) r.append(h('p','situ',q.situation));
   (q.explain||[]).forEach(t=>r.append(h('p',null,t)));

@@ -183,7 +183,8 @@ for i,q in enumerate(qs):
         if st: break
     else: raise SystemExit(f"{q['id']}: 在报告里找不到 {q['src']}")
     o=build(q,rep,st); o['order']=i+1; o.setdefault('added',q['date'])
-    m=re.search(r'_mortal_(\w+)\.json$',name); o['game']=m.group(1) if m else name   # 对局 id：Mortal 报告编号
+    if rep.get('ai_name'): o['aiName']=rep['ai_name']
+    m=re.search(r'_(?:mortal|naga)_(\w+)\.json$',name); o['game']=m.group(1) if m else name   # 对局 id：报告编号
     out.append(o)
     print(o['id'],o['turn'],'实战',o['pick'],'|',' '.join(f"{r['cut']}:{r['shanten']}向{r['ukeire']}/{r.get('ukStd')}" for r in o.get('options',[])))
 json.dump(out,open(out_path,'w',encoding='utf-8'),ensure_ascii=False,indent=1)

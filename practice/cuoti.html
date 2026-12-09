@@ -56,8 +56,9 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
   .stage{--W:min(calc(100vw - 16px), calc((100dvh - 118px) / 1.12), 760px);aspect-ratio:1/1.12;
-    --rw:5cqw; --cs:calc(var(--rw) * 6.7); --cy:46cqw; --dt:40.5cqw; --ds:40.5cqw; --bw:3.5cqw; --hw:6.7cqw; --mw:4.8cqw; --iw:3cqw}
+    --rw:5cqw; --cs:calc(var(--rw) * 6.7); --cy:46cqw; --dt:40.5cqw; --ds:40.5cqw; --bw:3.5cqw; --hw:6.2cqw; --mw:4.4cqw; --iw:3cqw}
   .myrow{left:1.5cqw;right:1.5cqw;bottom:2cqw;gap:1cqw}
+  .hand{gap:calc(var(--hw) * .02)}
   .hand .gap{width:calc(var(--hw) * .28)}
 }
 /* result card sits in the middle of the table; a bottom sheet on portrait screens */
@@ -85,7 +86,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   border-radius:calc(var(--w) * .12);
   box-shadow:inset 0 calc(var(--w) * -.03) 0 rgba(0,0,0,.08), 0 calc(var(--w) * .09) 0 var(--back), 0 calc(var(--w) * .13) calc(var(--w) * .12) rgba(0,0,0,.45)}
 .tile.back{background:linear-gradient(170deg, var(--back), var(--back2));box-shadow:0 calc(var(--w) * .09) 0 var(--face2), 0 calc(var(--w) * .13) calc(var(--w) * .12) rgba(0,0,0,.45)}
-.tile.rv{--w:var(--rw)} .tile.bk{--w:var(--bw);height:calc(var(--w) * .9)} .tile.om{--w:var(--bw)} .tile.in{--w:var(--iw)} .tile.my{--w:var(--hw)}
+.tile.rv{--w:var(--rw)} .tile.bk{--w:var(--bw);height:calc(var(--w) * .9)} .tile.om{--w:var(--bw)} .tile.in{--w:var(--iw)} .tile.my{--w:var(--mw)}
 .hand .tile{box-shadow:inset 0 calc(var(--w) * .04) 0 rgba(255,255,255,.85), inset 0 calc(var(--w) * -.04) 0 rgba(0,0,0,.1), 0 calc(var(--w) * .1) 0 var(--back), 0 calc(var(--w) * .15) calc(var(--w) * .14) rgba(0,0,0,.5)}
 .tile.tg{filter:brightness(.74) saturate(.78)}
 .tile.dora::after,.tile.same::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}
@@ -166,6 +167,7 @@ button.tile[aria-disabled]{cursor:default}
 .hand{display:flex;align-items:flex-end;gap:calc(var(--hw) * .03)}
 .hand .gap{width:calc(var(--hw) * .45);flex:none}
 .mymelds{display:flex;gap:calc(var(--mw) * .3);align-items:flex-end}
+.mymelds:empty{display:none}
 .mymelds .g{display:flex;gap:calc(var(--mw) * .05)}
 .actions{position:absolute;right:5cqw;bottom:calc(var(--hw) * 1.34 + 4.4cqw);display:flex;align-items:flex-end;gap:1.1cqw;z-index:3}
 /* 雀魂风格操作徽章：斜切深底金边光晕 + 居中毛笔大字；跳过按钮小一号低调排右侧 */

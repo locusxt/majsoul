@@ -40,6 +40,11 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   box-shadow:inset 0 0 0 1px rgba(242,195,91,.22), inset 0 0 28px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.55)}
 .stage::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-radial-gradient(circle at 50% 46%, rgba(255,255,255,.018) 0 2px, transparent 2px 7px)}
+@media (min-width:1180px) and (min-aspect-ratio:1/1){
+  .main.docked{display:flex;align-items:center;justify-content:center;gap:16px}
+  .main.docked .stage{--W:min(calc(100vw - 440px), calc((100dvh - 66px) * 4 / 3), 1080px);flex:none}
+  .main.docked .card{position:static;transform:none;width:min(390px, 32vw);max-height:calc(100dvh - 76px);flex:none}
+}
 @media (max-aspect-ratio:1/1){
   .main{place-items:start center}
   .stage{--W:min(calc(100vw - 32px), calc((100dvh - 120px) / 1.12), 760px);aspect-ratio:1/1.12;
@@ -119,7 +124,7 @@ button.tile[aria-disabled]{cursor:default}
 .info .cnt span.kt::before{background:radial-gradient(circle, #d4231a 28%, var(--face) 31%)}
 
 .top3d{position:absolute;inset:0}
-.console{position:absolute;left:50%;top:var(--cy);width:var(--cs);height:var(--cs);transform:translate(-50%,-50%);border-radius:1.4cqw;
+.console{position:absolute;left:50%;top:var(--cy);width:var(--cs);height:var(--cs);transform:translate(-50%,-50%);border-radius:1.4cqw;cursor:pointer;
   background:radial-gradient(circle at 50% 45%, #142238, #08101e 85%);
   box-shadow:0 0 0 .22cqw #223554, 0 0 0 .42cqw rgba(76,195,230,.5), 0 0 2.2cqw rgba(76,195,230,.28), 0 1cqw 2cqw rgba(0,0,0,.55)}
 .console::after{content:"";position:absolute;left:16%;right:16%;bottom:-.18cqw;height:.34cqw;border-radius:99px;
@@ -136,6 +141,8 @@ button.tile[aria-disabled]{cursor:default}
 .seat.oya .wd{background:#c8322b;color:#fff4d2;box-shadow:0 0 .5cqw rgba(220,60,45,.55)}
 .seat .sc{font-size:calc(var(--cs) * .102);font-weight:700;color:var(--fg)}
 .seat.me .sc{color:var(--gold)}
+.seat .sc.ahead{color:#ff9c7a}
+.seat .sc.behind{color:var(--cyan)}
 .stick{position:absolute;left:0;top:calc(var(--cs) / 2 + var(--rw) * .1);transform:translateX(-50%);width:calc(var(--cs) * .58);height:calc(var(--cs) * .052);border-radius:1cqw;background:var(--face);box-shadow:0 .2cqw .4cqw rgba(0,0,0,.45)}
 .stick::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--cs) * .036);height:calc(var(--cs) * .036);border-radius:50%;background:#d4231a;transform:translate(-50%,-50%)}
 .river{position:absolute;left:calc(var(--cs) / -2);top:calc(var(--cs) / 2 + var(--rw) * .56);display:grid;gap:calc(var(--rw) * .12)}
@@ -259,7 +266,7 @@ function meldEl(m,cls){
   ts.forEach((t,i)=>g.append(tile(t,cls+(called&&i===at?' rot':''))));
   return g;
 }
-function same(k,on){document.querySelectorAll('#stage .top3d .tile[data-k="'+k+'"], #stage .info .tile[data-k="'+k+'"]').forEach(e=>e.classList.toggle('same',on))}
+function same(k,on){document.querySelectorAll('#stage .tile[data-k="'+k+'"]').forEach(e=>e.classList.toggle('same',on))}
 let hands=[], filter='全部', curId=null, answered=null, recent=[], cardOpen=true;
 // 触屏没有悬停，点一下就打出容易误触：改成先选中、再点一次确认
 const TWO_TAP=matchMedia('(hover: none)').matches; let sel=null;
@@ -288,6 +295,8 @@ function tile(t,cls='',tag='span'){
   // 牌面图打包在 tiles.js 里（一次请求）；万一没加载到，再按单个文件取
   el.style.setProperty('--img',`url("${window.TILE_SVG&&TILE_SVG[f]||'tiles/'+f+'.svg'}")`);
   el.setAttribute('aria-label',tname(t)); el.title=tname(t);
+  el.addEventListener('mouseenter',()=>same(b,true));
+  el.addEventListener('mouseleave',()=>same(b,false));
   return el;
 }
 
@@ -364,7 +373,8 @@ const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length
 
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
 function renderStage(){
-  const st=document.getElementById('stage'), pr=document.getElementById('prompt');
+  const main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt');
+  main.classList.remove('docked'); main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
   st.replaceChildren(); pr.replaceChildren();
   if(!hands.length){st.append(h('div','empty','题库还是空的。复盘新牌谱后，错题会加到这里。')); return}
   const q=view(hands.find(x=>x.id===curId));
@@ -382,12 +392,18 @@ function renderStage(){
   // table top: console, rivers, opponents
   const t3=h('div','top3d');
   const con=h('div','console'), mid=h('div','mid');
+  con.title='悬停或点击查看与自家分差';
   mid.append(h('div','rd',T.round), h('div','left',`余 ${T.left}`));
   con.append(mid); t3.append(con);
   const callSeat=isCall?['自己','下家','对家','上家'].indexOf(q.callFrom):-1;
+  const rankOf=sc=>1+T.seats.filter(x=>x.score>sc).length;
+  const seatEls=[];
   T.seats.forEach((s,i)=>{
     const pv=h('div','pivot p'+i);
-    const seat=h('div','seat'+(s.oya?' oya':'')+(i===0?' me':'')); seat.append(h('span','wd',s.wind), h('span','sc',s.score)); seat.title=s.label; pv.append(seat);
+    const seat=h('div','seat'+(s.oya?' oya':'')+(i===0?' me':''));
+    const wd=h('span','wd',s.wind), sc=h('span','sc',s.score);
+    seat.append(wd, sc); seat.title=s.label; pv.append(seat);
+    seatEls.push({i, s, seat, wd, sc});
     if(s.riichi) pv.append(h('div','stick'));
     const rv=h('div','river'); let row=null;
     s.river.forEach((d,k)=>{
@@ -406,6 +422,27 @@ function renderStage(){
       pv.append(oh);
     }
     t3.append(pv);
+  });
+  let diffPinned=false;
+  const setDiff=on=>{
+    const mySc=T.seats[0].score;
+    seatEls.forEach(({i,s,wd,sc})=>{
+      sc.classList.remove('ahead','behind');
+      if(!on){wd.textContent=s.wind; sc.textContent=s.score; return}
+      wd.textContent=rankOf(s.score)+'位';
+      if(i===0){sc.textContent=s.score}
+      else{const d=s.score-mySc; sc.textContent=(d>0?'+':'')+d; if(d>0) sc.classList.add('ahead'); else if(d<0) sc.classList.add('behind')}
+    });
+  };
+  const toggleDiff=e=>{e.stopPropagation(); diffPinned=!diffPinned; setDiff(diffPinned)};
+  con.addEventListener('mouseenter',()=>setDiff(true));
+  con.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+  con.addEventListener('click',toggleDiff);
+  seatEls.forEach(({seat})=>{
+    seat.style.cursor='pointer';
+    seat.addEventListener('mouseenter',()=>setDiff(true));
+    seat.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+    seat.addEventListener('click',toggleDiff);
   });
   st.append(t3);
 
@@ -487,11 +524,12 @@ function renderStage(){
   document.getElementById('nextbtn').textContent=done?'下一题':'换一题';
   if(done){
     if(cardOpen){
+      main.classList.add('docked');
       const card=h('div','card'), head=h('div','head'), bs=h('div');
       const fold=h('button','btn','收起'); fold.type='button'; fold.onclick=()=>{cardOpen=false; renderStage()};
       const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
       bs.append(fold,nx); const r=rec(q.id); head.append(h('span','pos',`#${q.order} · 对局 ${q.date}（${(q.game||'').slice(0,8)}） · ${T.round}${T.honba?' '+T.honba+'本场':''} · ${q.turn} · 本题累计 对 ${r.ok} 次 · 错 ${r.bad} 次 · ${r.streak>=MASTER?'已掌握':r.streak?'再对 1 次算掌握':'连对 2 次算掌握'}`),bs);
-      card.append(head, renderResult(q)); st.append(card);
+      card.append(head, renderResult(q)); main.append(card);
       nx.focus({preventScroll:true});
     } else {
       const mini=h('div','mini '+(answered.ok?'ok':'bad'));
@@ -516,7 +554,10 @@ function markSel(msg){
   st.querySelector('.tip')?.remove();
   if(sel!=null) st.append(h('div','tip',msg));
 }
-document.getElementById('stage').addEventListener('click',()=>{if(sel!=null){sel=null; markSel()}});
+document.getElementById('stage').addEventListener('click',()=>{
+  if(sel!=null){sel=null; markSel(); return}
+  if(answered&&answered.id===curId&&cardOpen&&!matchMedia('(min-width:1180px) and (min-aspect-ratio:1/1)').matches){cardOpen=false; renderStage()}
+});
 const fmtP=p=>p>=.995?'99%':p<.005?(p>0?'<1%':'0%'):Math.round(p*100)+'%';
 function next(){drawNext(); renderAll()}
 function answer(q,t,key){

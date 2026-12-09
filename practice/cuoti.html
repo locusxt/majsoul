@@ -21,7 +21,10 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size
 .app{height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding-block:10px;
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
-h1{font-family:var(--font-display);font-weight:900;font-size:20px;margin:0;letter-spacing:.08em;color:var(--gold)}
+h1{margin:0;display:flex;align-items:center;gap:8px}
+.modebtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:.06em;color:var(--gold);padding:2px 4px;border-radius:8px}
+.modebtn .sw{font-family:var(--font-body);font-weight:600;font-size:11px;letter-spacing:0;padding:2px 8px;border-radius:999px;background:rgba(127,224,245,.14);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
+.modebtn:active .sw{background:var(--cyan);color:#061a2b}
 .stats{display:flex;gap:14px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 .stats b{color:var(--fg);font-size:16px;margin-right:3px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
@@ -49,6 +52,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .app{gap:6px;padding-block:6px;padding-left:max(8px, env(safe-area-inset-left, 0px));padding-right:max(8px, env(safe-area-inset-right, 0px))}
   header{gap:4px 10px}
   h1{font-size:17px}
+  .modebtn{font-size:16px;gap:5px} .modebtn .sw{font-size:10px;padding:1px 7px}
   .stats{gap:10px;font-size:11px} .stats b{font-size:14px}
   .chips{margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;padding-bottom:2px}
   .chips::-webkit-scrollbar{display:none}
@@ -238,13 +242,30 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .dot.ok{background:var(--ok)} .dot.half{background:var(--gold)} .dot.bad{background:var(--bad)}
 .idx small{color:var(--muted);font-size:12px}
 .foot{color:var(--muted);font-size:12px;margin:0}
+/* ---------- 牌效训练器专用样式 ---------- */
+.eff-badge{position:absolute;left:50%;top:3.2cqw;transform:translateX(-50%);display:flex;align-items:center;gap:8px;z-index:2;
+  background:rgba(6,15,32,.76);border:1px solid rgba(127,224,245,.32);border-radius:999px;padding:5px 14px;font-size:13px;color:var(--fg);white-space:nowrap}
+.eff-badge b{color:var(--gold);font-family:var(--font-display)}
+.eff-center{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;display:grid;gap:8px;pointer-events:none;width:86%}
+.eff-center strong{font-family:var(--font-display);font-size:clamp(18px, 3.2cqw, 26px);color:var(--fg);text-shadow:0 2px 10px rgba(0,0,0,.5)}
+.eff-center span{font-size:13px;color:var(--muted)}
+.eff-stage .myrow{justify-content:center}
+.mini-tiles{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;margin-top:2px}
+.mt{display:inline-flex;align-items:flex-end;gap:1px}
+.mt .tile{--w:22px}
+.mt small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;margin-right:3px}
+.lost-box{padding:8px 10px;border-radius:8px;background:rgba(255,140,114,.1);border:1px solid rgba(255,140,114,.32);display:grid;gap:6px}
+.lost-box b{font-size:13px;color:var(--bad)}
+.eff-hand-mini{display:inline-flex;gap:1px;vertical-align:middle}
+.eff-hand-mini .tile{--w:18px}
+.sheet-actions{display:flex;gap:8px;align-items:center}
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
 
 <div class="app">
   <header>
-    <h1>雀魂错题本</h1>
-    <div class="stats"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
+    <h1><button type="button" class="modebtn" id="modebtn" title="切换错题本 / 牌效训练器"><span id="modetitle">雀魂错题本</span><span class="sw" id="modesw">⇄ 牌效训练</span></button></h1>
+    <div class="stats" id="statsbar"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
     <p class="prompt" id="prompt"></p>
     <div class="chips"><span class="chips" id="filters" role="group" aria-label="题目范围"></span><button class="chip" type="button" id="listbtn">题目列表</button><button class="chip next" type="button" id="nextbtn">换一题</button></div>
   </header>
@@ -254,9 +275,9 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 </div>
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-in" role="dialog" aria-label="全部题目">
-    <div class="sheet-h"><b>全部题目</b><button class="btn" type="button" id="closelist">关闭</button></div>
-    <table class="index"><thead><tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr></thead><tbody id="index"></tbody></table>
-    <p class="foot">随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。</p>
+    <div class="sheet-h"><b id="sheet-title">全部题目</b><div class="sheet-actions"><button class="btn" type="button" id="clear-eff" hidden>清空已掌握</button><button class="btn" type="button" id="closelist">关闭</button></div></div>
+    <table class="index"><thead id="index-head"><tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr></thead><tbody id="index"></tbody></table>
+    <p class="foot" id="sheet-foot">随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。</p>
   </div>
 </div>
 
@@ -333,21 +354,218 @@ function drawNext(){
   recent=[...recent.filter(id=>id!==curId),curId].slice(-5); answered=null; sel=null; randPerm();
 }
 
+let mode=(location.hash==='#eff')?'eff':'cuoti';
+const EFF_FILTERS=[['normal','常规14张'],['complex','复合形'],['review','错题回顾']];
+let effSub='normal', effCur=null, effAns=null;
+let effState={tries:0,ok:0,streak:0,bestStreak:0,mistakes:[]};
+try{const raw=JSON.parse(localStorage.getItem('mj-eff-v1')||'null'); if(raw&&Array.isArray(raw.mistakes)) effState=raw}catch(e){}
+function saveEff(){try{localStorage.setItem('mj-eff-v1',JSON.stringify(effState))}catch(e){}}
+
+// ---------- 牌效精准引擎（与 tools/mj.py 完全一致）----------
+const EFF_ORDER=[...[...'mps'].flatMap(s=>[1,2,3,4,5,6,7,8,9].map(n=>n+s)),...'ESWNPFC'];
+const EFF_IDX=Object.fromEntries(EFF_ORDER.map((t,i)=>[t,i]));
+function shantenStd(c){
+  let best=8;
+  function dfs(i,m,t,p){
+    while(i<34&&c[i]===0) i++;
+    if(i>=34){const mm=m>4?4:m, tt=t>4-mm?4-mm:t, s=2*(4-mm)-tt-p; if(s<best) best=s; return}
+    if(c[i]>=3){c[i]-=3; dfs(i,m+1,t,p); c[i]+=3}
+    if(i<27&&i%9<=6&&c[i+1]>0&&c[i+2]>0){c[i]--;c[i+1]--;c[i+2]--; dfs(i,m+1,t,p); c[i]++;c[i+1]++;c[i+2]++}
+    if(c[i]>=2){
+      if(!p){c[i]-=2; dfs(i,m,t,1); c[i]+=2}
+      c[i]-=2; dfs(i,m,t+1,p); c[i]+=2;
+    }
+    if(i<27&&i%9<=7&&c[i+1]>0){c[i]--;c[i+1]--; dfs(i,m,t+1,p); c[i]++;c[i+1]++}
+    if(i<27&&i%9<=6&&c[i+2]>0){c[i]--;c[i+2]--; dfs(i,m,t+1,p); c[i]++;c[i+2]++}
+    dfs(i+1,m,t,p);
+  }
+  dfs(0,0,0,0); return best;
+}
+function shantenChiitoi(c){
+  let pairs=0, kinds=0;
+  for(let i=0;i<34;i++){if(c[i]>=2) pairs++; if(c[i]>=1) kinds++}
+  return 6-pairs+Math.max(0,7-kinds);
+}
+const shantenAll=c=>Math.min(shantenStd(c),shantenChiitoi(c));
+
+function analyzeEff14(tiles14){
+  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
+  const seen=[...new Set(tiles14.map(t=>EFF_IDX[base(t)]))].sort((a,b)=>a-b);
+  const rows=[];
+  for(const cut of seen){
+    c[cut]--;
+    const s=shantenAll(c), ss=shantenStd(c), sc=shantenChiitoi(c);
+    let u=0, us=0; const tiles=[];
+    for(let i=0;i<34;i++){
+      if(c[i]>=4) continue;
+      const left=4-(c[i]+(i===cut?1:0));
+      if(left<=0) continue;
+      c[i]++;
+      const ns=shantenAll(c), nss=shantenStd(c);
+      if(ns<s){u+=left; tiles.push({t:EFF_ORDER[i],left})}
+      if(nss<ss) us+=left;
+      c[i]--;
+    }
+    c[cut]++;
+    rows.push({cut:EFF_ORDER[cut], s, ss, sc, u, us:ss===s?us:null, tiles});
+  }
+  rows.sort((a,b)=>a.s-b.s||b.u-a.u||(b.us||0)-(a.us||0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+  return rows;
+}
+
+function genEffHand(sub){
+  if(sub==='review'){
+    const cand=effState.mistakes.filter(m=>(m.streak||0)<MASTER);
+    const pool=cand.length?cand:effState.mistakes;
+    if(!pool.length) return null;
+    const weights=pool.map(m=>1+(m.count||1)*2+((m.streak||0)<MASTER?3:0));
+    let x=Math.random()*weights.reduce((a,b)=>a+b,0);
+    const pick=pool.find((_,i)=>(x-=weights[i])<0)||pool[0];
+    return makeEffCur(pick.hand, pick.draw, pick.id);
+  }
+  for(let tries=0;tries<160;tries++){
+    const wall=[];
+    if(sub==='complex'){
+      // 单花色（清一色）或两花色密集复合形，专练 245/24689/24668/6789 等结构
+      const twoSuit=Math.random()<0.65;
+      const suits=[0,1,2].sort(()=>Math.random()-.5).slice(0,twoSuit?2:1);
+      for(const su of suits) for(let n=0;n<9;n++) for(let k=0;k<4;k++) wall.push(EFF_ORDER[su*9+n]);
+    } else {
+      // 常规 14 张：三色数牌 + 适量字牌（过滤过多废字牌，贴近真实中盘 1~3 向听）
+      for(let i=0;i<27;i++) for(let k=0;k<4;k++) wall.push(EFF_ORDER[i]);
+      const honPool=EFF_ORDER.slice(27).sort(()=>Math.random()-.5).slice(0,3);
+      for(const h of honPool) for(let k=0;k<3;k++) wall.push(h);
+    }
+    for(let i=wall.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [wall[i],wall[j]]=[wall[j],wall[i]]}
+    const raw=wall.slice(0,14);
+    const rows=analyzeEff14(raw);
+    const best=rows[0], worst=rows[rows.length-1];
+    const maxS=sub==='complex'?2:3, minS=sub==='complex'?0:1;
+    if(best.s<minS||best.s>maxS) continue;
+    const optCount=rows.filter(r=>r.s===best.s&&r.u===best.u).length;
+    if(optCount>3) continue; // 避免切哪张都一样的水题
+    if(worst.s===best.s&&best.u-worst.u<3) continue;
+    const draw=raw[13], hand=raw.slice(0,13).sort((a,b)=>EFF_IDX[a]-EFF_IDX[b]);
+    return makeEffCur(hand, draw, null, rows);
+  }
+  return null;
+}
+
+function makeEffCur(hand, draw, fromMistakeId=null, preRows=null){
+  const full=[...hand, draw];
+  const rows=preRows||analyzeEff14(full);
+  const best=rows[0];
+  const bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
+  const id=[...full].sort((a,b)=>EFF_IDX[a]-EFF_IDX[b]).join('');
+  return {id, hand:[...hand], draw, rows, bestS:best.s, bestU:best.u, bestCuts, fromMistakeId};
+}
+
+function buildEffExplain(cur, ansRow){
+  const best=cur.rows[0], sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
+  const lines=[];
+  const full=[...cur.hand, cur.draw];
+  const cnt={}; full.forEach(t=>cnt[t]=(cnt[t]||0)+1);
+  const pairs=Object.keys(cnt).filter(k=>cnt[k]>=2);
+
+  if(ansRow.s>best.s){
+    lines.push(`切 ${tname(ansRow.cut)} 会把手牌从「${sName(best.s)}」退回「${sName(ansRow.s)}」，直接慢了一步。`);
+  } else if(ansRow.u<best.u){
+    lines.push(`同为「${sName(best.s)}」，最优切 ${cur.bestCuts.map(tname).join(' 或 ')} 有 ${best.u} 枚有效牌，你切 ${tname(ansRow.cut)} 只有 ${ansRow.u} 枚（少了 ${best.u-ansRow.u} 枚）。`);
+  } else {
+    lines.push(`漂亮！切 ${tname(ansRow.cut)} 保持「${sName(best.s)}」最大有效进张（${best.u} 枚）。`+(cur.bestCuts.length>1?`（切 ${cur.bestCuts.filter(x=>x!==ansRow.cut).map(tname).join('、')} 也同为 ${best.u} 枚）`:''));
+  }
+
+  // 结构诊断
+  if(ansRow.cut!==best.cut){
+    if(cnt[ansRow.cut]===2 && pairs.length===1){
+      lines.push(`结构提示：${tname(ansRow.cut)} 是手里唯一的雀头，拆唯一雀头通常会大幅损失进张或退向听。`);
+    } else if(EFF_IDX[best.cut]>=27 && cnt[best.cut]===1 && EFF_IDX[ansRow.cut]<27){
+      lines.push(`结构提示：手里还有孤张字牌 ${tname(best.cut)}，应先处理孤张字牌，不要提前拆数牌联络。`);
+    } else if(best.us!=null && best.us!==best.u){
+      lines.push(`结构提示：切 ${tname(best.cut)} 兼顾了七对子进张（共 ${best.u} 枚，纯一般形 ${best.us} 枚）。`);
+    } else if(best.ss>best.s){
+      lines.push(`结构提示：这手牌对子多，走七对子路线（${sName(best.s)}）比一般形更快。`);
+    }
+  } else if(best.us!=null && best.us!==best.u){
+    lines.push(`这手牌同时兼顾了一般形（${best.us} 枚）与七对子进张（总计 ${best.u} 枚）。`);
+  }
+  return lines;
+}
+
+function drawNextEff(){
+  effCur=genEffHand(effSub);
+  effAns=null; sel=null; cardOpen=true;
+}
+
+function setMode(m){
+  mode=m; sel=null; hlKey=null; cardOpen=true;
+  try{history.replaceState(null,'',m==='eff'?'#eff':'#')}catch(e){}
+  if(m==='eff' && !effCur) drawNextEff();
+  renderAll();
+}
+
+function renderModeHeader(){
+  const isEff=mode==='eff';
+  document.getElementById('modetitle').textContent=isEff?'牌效训练器':'雀魂错题本';
+  document.getElementById('modesw').textContent=isEff?'⇄ 错题本':'⇄ 牌效训练';
+  document.getElementById('listbtn').textContent=isEff?'错题记录':'题目列表';
+}
+
 function renderStats(){
+  renderModeHeader();
+  const bar=document.getElementById('statsbar');
+  if(mode==='eff'){
+    const rate=effState.tries?Math.round(effState.ok*100/effState.tries)+'%':'–';
+    const unm=effState.mistakes.filter(m=>(m.streak||0)<MASTER).length;
+    bar.innerHTML=`<span><b>${effState.tries}</b>已练</span><span><b>${rate}</b>正确率</span><span><b>${effState.streak}</b>连胜</span><span><b>${unm}</b>待复习</span>`;
+    return;
+  }
   const ok=hands.filter(x=>status(x.id)==='ok').length;
-  document.getElementById('s-total').textContent=hands.length;
-  document.getElementById('s-ok').textContent=ok;
-  document.getElementById('s-todo').textContent=hands.length-ok;
   let t=0,o=0; hands.forEach(x=>{const r=rec(x.id); t+=r.tries; o+=r.ok});
-  document.getElementById('s-rate').textContent=t?Math.round(o*100/t)+'%':'–';
+  bar.innerHTML=`<span><b id="s-total">${hands.length}</b>题</span><span><b id="s-ok">${ok}</b>已掌握</span><span><b id="s-todo">${hands.length-ok}</b>待练</span><span><b id="s-rate">${t?Math.round(o*100/t)+'%':'–'}</b>累计正确率</span>`;
 }
 function renderFilters(){
   const box=document.getElementById('filters'); box.replaceChildren();
+  if(mode==='eff'){
+    EFF_FILTERS.forEach(([k,label])=>{const b=h('button','chip',label); b.type='button'; b.setAttribute('aria-pressed',k===effSub);
+      b.onclick=()=>{effSub=k; drawNextEff(); renderAll()}; box.append(b)});
+    return;
+  }
   FILTERS.forEach(f=>{const b=h('button','chip',f); b.type='button'; b.setAttribute('aria-pressed',f===filter);
     b.onclick=()=>{filter=f; drawNext(); renderAll()}; box.append(b)});
 }
 function renderIndex(){
-  const box=document.getElementById('index'); box.replaceChildren();
+  const box=document.getElementById('index'), head=document.getElementById('index-head');
+  const clearBtn=document.getElementById('clear-eff');
+  box.replaceChildren();
+  if(mode==='eff'){
+    document.getElementById('sheet-title').textContent=`牌效错题记录（${effState.mistakes.length}）`;
+    clearBtn.hidden=!effState.mistakes.length;
+    head.innerHTML='<tr><th></th><th>手牌</th><th>曾切</th><th>最优</th><th>错/连对</th></tr>';
+    document.getElementById('sheet-foot').textContent='每次切错的牌效题会自动记在这里。点击任意一条可立刻重练，连续答对 2 次标绿（已掌握）。记录保存在本浏览器。';
+    if(!effState.mistakes.length){
+      const tr=h('tr'); const td=h('td',null,'还没有牌效错题，去练几手吧！'); td.colSpan=5; td.style.color='var(--muted)'; tr.append(td); box.append(tr); return;
+    }
+    const stOf=m=>(m.streak||0)>=MASTER?'ok':(m.streak||0)?'half':'bad';
+    [...effState.mistakes].sort((a,b)=>(b.lastAt||'').localeCompare(a.lastAt||'')).forEach(m=>{
+      const tr=h('tr'); tr.tabIndex=0;
+      const td=(c,t)=>{const e=h('td',c,t); tr.append(e); return e};
+      td().append(h('span','dot '+stOf(m)));
+      const ht=td(); ht.textContent=[...m.hand,m.draw].sort((a,b)=>EFF_IDX[a]-EFF_IDX[b]).join(' ');
+      ht.style.fontFamily='monospace'; ht.style.fontSize='12px';
+      td('num',tname(m.wrongCut));
+      td(null,m.bestCuts.map(tname).join('/'));
+      td('num',`${m.count||1} / ${m.streak||0}`);
+      const go=()=>{effCur=makeEffCur(m.hand,m.draw,m.id); effAns=null; sel=null; cardOpen=true; document.getElementById('sheet').hidden=true; renderAll()};
+      tr.onclick=go; tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); go()}};
+      box.append(tr);
+    });
+    return;
+  }
+  document.getElementById('sheet-title').textContent='全部题目';
+  clearBtn.hidden=true;
+  head.innerHTML='<tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr>';
+  document.getElementById('sheet-foot').textContent='随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。';
   const md=d=>d?d.slice(5).replace('-','/'):'–';
   [...hands].sort((a,b)=>(b.added||b.date).localeCompare(a.added||a.date)||b.order-a.order).forEach(x=>{
     const r=rec(x.id), lastAt=(progress[x.id]||{}).lastAt;
@@ -390,11 +608,161 @@ function view(q){
 const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length?`本题的花色随机对调过（原局的${ch.map(u=>NAME_SUIT[u]+'→'+NAME_SUIT[perm[u]]).join('、')}），牌形和打法都不变。`:''};
 
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
+function renderEffStage(main, st, pr){
+  st.classList.add('eff-stage');
+  DORA=new Set();
+  if(!effCur){
+    st.append(h('div','empty',effSub==='review'?'还没有牌效错题，先去「常规14张」或「复合形」练几手吧！':'生成手牌失败，请点「换一题」。'));
+    document.getElementById('nextbtn').textContent='换一题';
+    return;
+  }
+  const done=!!effAns, sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
+  const subLabel=EFF_FILTERS.find(([k])=>k===effSub)?.[1]||'牌效';
+  const badge=h('div','eff-badge');
+  badge.append(h('b',null,subLabel), h('span',null,'·'), h('span',null,sName(effCur.bestS)));
+  if(effState.streak>=2) badge.append(h('span',null,'·'), h('b',null,`🔥 ${effState.streak} 连胜`));
+  st.append(badge);
+
+  if(!done){
+    const ctr=h('div','eff-center');
+    ctr.append(h('strong',null,'切哪张有效进张最多？'), h('span',null,TWO_TAP?'点击选牌，再点一次确认打出':'点击下方手牌切出'));
+    st.append(ctr);
+  }
+
+  pr.append(h('span','cat',subLabel), h('span',null,`摸到 ${tname(effCur.draw)}，切哪张？`));
+  document.getElementById('nextbtn').textContent=done?'下一题':'换一题';
+
+  const rowMap=Object.fromEntries(effCur.rows.map(r=>[r.cut,r]));
+  const all=[...effCur.hand.map((t,i)=>({t,i})), {t:effCur.draw,i:'d'}];
+  const lastOf={}; all.forEach(({t},n)=>lastOf[t]=n);
+  if(done){const cn=all.findIndex(({i})=>i===effAns.key); if(cn>=0) lastOf[all[cn].t]=cn}
+
+  const myrow=h('div','myrow'), hand=h('div','hand');
+  all.forEach(({t,i},n)=>{
+    if(i==='d') hand.append(h('span','gap'));
+    const b=tile(t,'','button');
+    if(done){
+      b.setAttribute('aria-disabled','true');
+      const r=rowMap[t];
+      const isBest=r&&r.s===effCur.bestS&&r.u===effCur.bestU;
+      if(effAns.key===i) b.classList.add(effAns.ok?'right':'wrong');
+      else if(!effAns.ok&&isBest) b.classList.add('right');
+      if(lastOf[t]===n&&r){
+        const box=h('span','ai'+(isBest?' top':''));
+        const lbl=r.s>effCur.bestS?'退向':r.u+'枚';
+        const bar=h('span','bar'), fill=h('i');
+        fill.style.width=(r.s>effCur.bestS?8:Math.round(r.u*100/Math.max(1,effCur.bestU)))+'%';
+        bar.append(fill); box.append(h('span','pn',lbl), bar); b.append(box);
+      }
+    } else {
+      b.dataset.key=i;
+      b.onclick=e=>{
+        e.stopPropagation();
+        if(!TWO_TAP||sel===i) return answerEff(t,i);
+        sel=i; markSel('再点一次打出');
+      };
+    }
+    hand.append(b);
+  });
+  myrow.append(hand); st.append(myrow);
+  if(sel!=null&&!done) markSel('再点一次打出');
+
+  if(done){
+    if(cardOpen){
+      main.classList.add('docked');
+      const card=h('div','card'), head=h('div','head'), bs=h('div');
+      const fold=h('button','btn','收起'); fold.type='button'; fold.onclick=()=>{cardOpen=false; renderStage()};
+      const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
+      bs.append(fold,nx);
+      head.append(h('span','pos',`牌效训练 · ${subLabel} · ${sName(effCur.bestS)}`), bs);
+
+      const res=h('div','result');
+      const r=effAns.row, best=effCur.rows[0];
+      const v=h('div','verdict '+(effAns.ok?'ok':'bad'));
+      const vText=effAns.ok?'最优解！':(r.s>effCur.bestS?'退向听了！':`少了 ${effCur.bestU-r.u} 枚`);
+      v.append(h('strong',null,vText), h('span',null,`你切：${tname(r.cut)}（${sName(r.s)} ${r.u} 枚）　最优：${effCur.bestCuts.map(tname).join(' / ')}（${effCur.bestU} 枚）`));
+      res.append(v);
+
+      // 若切错且同向听，可视化展示漏掉的进张小牌
+      if(!effAns.ok&&r.s===effCur.bestS){
+        const yourSet=new Set(r.tiles.map(x=>x.t));
+        const lost=best.tiles.filter(x=>!yourSet.has(x.t));
+        if(lost.length){
+          const lb=h('div','lost-box');
+          lb.append(h('b',null,`切 ${tname(r.cut)} 比切 ${tname(best.cut)} 漏掉的进张：`));
+          const mt=h('div','mini-tiles');
+          lost.forEach(x=>{const it=h('span','mt'); it.append(tile(x.t,'in'), h('small',null,'×'+x.left)); mt.append(it)});
+          lb.append(mt); res.append(lb);
+        }
+      }
+
+      buildEffExplain(effCur, r).forEach(line=>res.append(h('p',null,line)));
+
+      // 候选切牌表（前 5 个 + 你选的）
+      const show=[];
+      effCur.rows.forEach((x,idx)=>{if(idx<5||x.cut===r.cut) show.push(x)});
+      const w=h('div','optwrap'), tb=h('table');
+      const th=h('tr'); ['切牌','向听','有效牌','进张预览'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+      show.forEach(x=>{
+        const tr=h('tr');
+        const isBest=x.s===effCur.bestS&&x.u===effCur.bestU, isPick=x.cut===r.cut;
+        if(isBest) tr.className='ans'; else if(isPick) tr.className='pick';
+        const c=h('td',null,tname(x.cut));
+        if(isBest) c.append(h('span','tag','最优'));
+        if(isPick&&!isBest) c.append(h('span','tag b','你选'));
+        const ukTxt=x.s>effCur.bestS?'退向':(x.u+' 枚'+(x.us!=null&&x.us!==x.u?`（一般 ${x.us}）`:''));
+        const prev=h('td');
+        if(x.s===effCur.bestS){
+          const mt=h('div','mini-tiles');
+          x.tiles.slice(0,8).forEach(z=>{const it=h('span','mt'); it.append(tile(z.t,'in'), h('small',null,'×'+z.left)); mt.append(it)});
+          if(x.tiles.length>8) mt.append(h('small',null,`等${x.tiles.length}种`));
+          prev.append(mt);
+        } else prev.textContent='—';
+        tr.append(c, h('td',null,sName(x.s)), h('td',null,ukTxt), prev);
+        tb.append(tr);
+      });
+      w.append(tb); res.append(w);
+      card.append(head, res); main.append(card);
+      nx.focus({preventScroll:true});
+    } else {
+      const mini=h('div','mini '+(effAns.ok?'ok':'bad'));
+      const open=h('button','btn','查看解析'); open.type='button'; open.onclick=()=>{cardOpen=true; renderStage()};
+      const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
+      mini.append(h('strong',null,effAns.ok?'最优解':'差一点'), open, nx); st.append(mini);
+      nx.focus({preventScroll:true});
+    }
+  }
+}
+
+function answerEff(t, key){
+  const row=effCur.rows.find(r=>r.cut===base(t));
+  const ok=row.s===effCur.bestS&&row.u===effCur.bestU;
+  effState.tries++;
+  if(ok){effState.ok++; effState.streak++; if(effState.streak>effState.bestStreak) effState.bestStreak=effState.streak}
+  else {effState.streak=0}
+  const now=new Date().toISOString();
+  const exist=effState.mistakes.find(m=>m.id===effCur.id);
+  if(!ok){
+    if(exist){exist.count=(exist.count||1)+1; exist.streak=0; exist.wrongCut=base(t); exist.wrongUk=row.u; exist.lastAt=now}
+    else {
+      effState.mistakes.unshift({id:effCur.id, hand:effCur.hand, draw:effCur.draw, sub:effSub, wrongCut:base(t), bestCuts:effCur.bestCuts, bestUk:effCur.bestU, wrongUk:row.u, count:1, streak:0, lastAt:now});
+      if(effState.mistakes.length>200) effState.mistakes.length=200;
+    }
+  } else if(exist){
+    exist.streak=(exist.streak||0)+1; exist.lastAt=now;
+  }
+  saveEff();
+  effAns={cut:base(t), key, ok, row}; cardOpen=true; sel=null;
+  renderAll();
+}
+
 function renderStage(){
   hlKey=null;
   const main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt');
   main.classList.remove('docked'); main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
+  st.classList.remove('eff-stage');
   st.replaceChildren(); pr.replaceChildren();
+  if(mode==='eff'){renderEffStage(main, st, pr); return}
   if(!hands.length){st.append(h('div','empty','题库还是空的。复盘新牌谱后，错题会加到这里。')); return}
   const q=view(hands.find(x=>x.id===curId));
   if(!q){st.append(h('div','empty','这个范围里没有题目了，都已掌握。')); return}
@@ -580,10 +948,11 @@ function markSel(msg){
 document.getElementById('stage').addEventListener('click',()=>{
   if(hlKey!=null){clearHl(); return}
   if(sel!=null){sel=null; markSel(); return}
-  if(answered&&answered.id===curId&&cardOpen&&!matchMedia('(min-width:1180px) and (min-aspect-ratio:1/1)').matches){cardOpen=false; renderStage()}
+  const hasDone=mode==='eff'?!!effAns:(answered&&answered.id===curId);
+  if(hasDone&&cardOpen&&!matchMedia('(min-width:1180px) and (min-aspect-ratio:1/1)').matches){cardOpen=false; renderStage()}
 });
 const fmtP=p=>p>=.995?'99%':p<.005?(p>0?'<1%':'0%'):Math.round(p*100)+'%';
-function next(){drawNext(); renderAll()}
+function next(){if(mode==='eff'){drawNextEff(); renderAll(); return} drawNext(); renderAll()}
 function answer(q,t,key){
   const ok=isAns(q,t);
   const p=progress[q.id]||{tries:0,ok:0}; p.streak=ok?rec(q.id).streak+1:0; p.tries++; if(ok) p.ok++; p.last=ok; p.lastAt=new Date().toISOString(); progress[q.id]=p; save();
@@ -622,6 +991,13 @@ function renderResult(q){
   return r;
 }
 function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex()}
+document.getElementById('modebtn').onclick=()=>setMode(mode==='eff'?'cuoti':'eff');
+document.getElementById('clear-eff').onclick=()=>{
+  const before=effState.mistakes.length;
+  effState.mistakes=effState.mistakes.filter(m=>(m.streak||0)<MASTER);
+  if(effState.mistakes.length===before) effState.mistakes=[];
+  saveEff(); renderAll();
+};
 document.getElementById('nextbtn').onclick=()=>next();
 document.getElementById('listbtn').onclick=()=>{document.getElementById('sheet').hidden=false};
 document.getElementById('closelist').onclick=()=>{document.getElementById('sheet').hidden=true};
@@ -629,11 +1005,17 @@ document.getElementById('sheet').onclick=e=>{if(e.target.id==='sheet') e.target.
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   const sh=document.getElementById('sheet');
-  if(e.key==='Escape'){ if(!sh.hidden){sh.hidden=true; return} if(answered&&answered.id===curId){cardOpen=!cardOpen; renderStage()} return }
+  if(e.key==='Escape'){
+    if(!sh.hidden){sh.hidden=true; return}
+    const hasDone=mode==='eff'?!!effAns:(answered&&answered.id===curId);
+    if(hasDone){cardOpen=!cardOpen; renderStage()}
+    return;
+  }
   if(!sh.hidden) return;
   if(e.key==='ArrowRight'||e.key==='n'||e.key==='N'){e.preventDefault(); next()}
 });
 
+if(mode==='eff') drawNextEff();
 renderAll();
 (async()=>{
   // 静态网页版（GitHub Pages 等）：没有 claude.ai 运行环境，题库读同目录的 hands.json，记录只存在本浏览器

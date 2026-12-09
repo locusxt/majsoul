@@ -16,7 +16,7 @@
   --font-display:"Noto Serif SC","Songti SC","STSong",serif;
   --font-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 }
-html,body{height:100%}
+html,body{height:100%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6}
 .app{height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;padding-block:10px;
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
@@ -46,10 +46,19 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .main.docked .card{position:static;transform:none;width:min(390px, 32vw);max-height:calc(100dvh - 76px);flex:none}
 }
 @media (max-aspect-ratio:1/1){
+  .app{gap:6px;padding-block:6px;padding-left:max(8px, env(safe-area-inset-left, 0px));padding-right:max(8px, env(safe-area-inset-right, 0px))}
+  header{gap:4px 10px}
+  h1{font-size:17px}
+  .stats{gap:10px;font-size:11px} .stats b{font-size:14px}
+  .chips{margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;padding-bottom:2px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:3px 10px;font-size:12px}
+  .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
-  .stage{--W:min(calc(100vw - 32px), calc((100dvh - 120px) / 1.12), 760px);aspect-ratio:1/1.12;
-    --rw:5cqw; --cs:calc(var(--rw) * 6.7); --cy:48cqw; --dt:41.7cqw; --ds:40.5cqw; --bw:3.6cqw; --hw:6.4cqw; --mw:4.8cqw; --iw:3cqw}
-  .chips{margin-left:0}
+  .stage{--W:min(calc(100vw - 16px), calc((100dvh - 118px) / 1.12), 760px);aspect-ratio:1/1.12;
+    --rw:5cqw; --cs:calc(var(--rw) * 6.7); --cy:46cqw; --dt:40.5cqw; --ds:40.5cqw; --bw:3.5cqw; --hw:6.7cqw; --mw:4.8cqw; --iw:3cqw}
+  .myrow{left:1.5cqw;right:1.5cqw;bottom:2cqw;gap:1cqw}
+  .hand .gap{width:calc(var(--hw) * .28)}
 }
 /* result card sits in the middle of the table; a bottom sheet on portrait screens */
 /* 卡片居中在手牌上方的区域里，不挡手牌和推荐率 */
@@ -266,7 +275,9 @@ function meldEl(m,cls){
   ts.forEach((t,i)=>g.append(tile(t,cls+(called&&i===at?' rot':''))));
   return g;
 }
+let hlKey=null;
 function same(k,on){document.querySelectorAll('#stage .tile[data-k="'+k+'"]').forEach(e=>e.classList.toggle('same',on))}
+function clearHl(){if(hlKey!=null){same(hlKey,false); hlKey=null}}
 let hands=[], filter='全部', curId=null, answered=null, recent=[], cardOpen=true;
 // 触屏没有悬停，点一下就打出容易误触：改成先选中、再点一次确认
 const TWO_TAP=matchMedia('(hover: none)').matches; let sel=null;
@@ -295,8 +306,13 @@ function tile(t,cls='',tag='span'){
   // 牌面图打包在 tiles.js 里（一次请求）；万一没加载到，再按单个文件取
   el.style.setProperty('--img',`url("${window.TILE_SVG&&TILE_SVG[f]||'tiles/'+f+'.svg'}")`);
   el.setAttribute('aria-label',tname(t)); el.title=tname(t);
-  el.addEventListener('mouseenter',()=>same(b,true));
-  el.addEventListener('mouseleave',()=>same(b,false));
+  if(!TWO_TAP){
+    el.addEventListener('mouseenter',()=>same(b,true));
+    el.addEventListener('mouseleave',()=>same(b,false));
+  } else if(tag!=='button'){
+    // 触屏：点牌河/副露/宝牌指示牌可切换全桌同牌高亮，方便数枚数和查现物
+    el.addEventListener('click',e=>{e.stopPropagation(); const next=hlKey===b?null:b; clearHl(); if(next){hlKey=next; same(next,true)}});
+  }
   return el;
 }
 
@@ -373,6 +389,7 @@ const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length
 
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
 function renderStage(){
+  hlKey=null;
   const main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt');
   main.classList.remove('docked'); main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
   st.replaceChildren(); pr.replaceChildren();
@@ -435,13 +452,17 @@ function renderStage(){
     });
   };
   const toggleDiff=e=>{e.stopPropagation(); diffPinned=!diffPinned; setDiff(diffPinned)};
-  con.addEventListener('mouseenter',()=>setDiff(true));
-  con.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+  if(!TWO_TAP){
+    con.addEventListener('mouseenter',()=>setDiff(true));
+    con.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+  }
   con.addEventListener('click',toggleDiff);
   seatEls.forEach(({seat})=>{
     seat.style.cursor='pointer';
-    seat.addEventListener('mouseenter',()=>setDiff(true));
-    seat.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+    if(!TWO_TAP){
+      seat.addEventListener('mouseenter',()=>setDiff(true));
+      seat.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+    }
     seat.addEventListener('click',toggleDiff);
   });
   st.append(t3);
@@ -555,6 +576,7 @@ function markSel(msg){
   if(sel!=null) st.append(h('div','tip',msg));
 }
 document.getElementById('stage').addEventListener('click',()=>{
+  if(hlKey!=null){clearHl(); return}
   if(sel!=null){sel=null; markSel(); return}
   if(answered&&answered.id===curId&&cardOpen&&!matchMedia('(min-width:1180px) and (min-aspect-ratio:1/1)').matches){cardOpen=false; renderStage()}
 });

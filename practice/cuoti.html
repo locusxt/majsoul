@@ -438,7 +438,8 @@ function shantenChiitoi(c){
   for(let i=0;i<34;i++){if(c[i]>=2) pairs++; if(c[i]>=1) kinds++}
   return 6-pairs+Math.max(0,7-kinds);
 }
-const shantenAll=c=>Math.min(shantenStd(c),shantenChiitoi(c));
+// 只有 4 对子以上（七对子 ≤ 2 向听）才纳入七对子路线，避免 2~3 对子的烂牌被伪七对子绑架而乱拆两面/赤宝牌
+const shantenAll=c=>{const s=shantenStd(c), sc=shantenChiitoi(c); return sc<=2?Math.min(s,sc):s};
 
 function countVis(tiles14, doraInd, river){
   const vis=new Int32Array(34);
@@ -453,6 +454,10 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   const vis=countVis(tiles14, doraInd, river);
   const doraBase=doraInd?nextDora(doraInd):null;
   const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));
+  const redOnly=new Set();
+  for(const r of ['5m','5p','5s']){
+    if(tiles14.includes(r+'r')&&!tiles14.includes(r)) redOnly.add(r);
+  }
   const seen=[...new Set(tiles14.map(t=>EFF_IDX[base(t)]))].sort((a,b)=>a-b);
   const rows=[];
   for(const cut of seen){
@@ -471,14 +476,14 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
     }
     c[cut]++;
     const tStr=EFF_ORDER[cut];
-    const isDora=tStr===doraBase;
+    const isDora=tStr===doraBase||redOnly.has(tStr);
     const isYaku=yakuSet.has(tStr);
     const isGuest=cut>=27&&!isYaku;
     const isMid=cut<27&&(cut%9>=2&&cut%9<=6);
-    rows.push({cut:tStr, s, ss, sc, u, us:ss===s?us:null, tiles, isDora, isYaku, isGuest, isMid});
+    rows.push({cut:tStr, s, ss, sc, u, us, tiles, isDora, isRed:redOnly.has(tStr), isYaku, isGuest, isMid});
   }
-  // 天凤牌理排序：向听最小 → 有效枚数最多 → 一般形多 → 留宝牌 → 先切客风 → 先切边张留役牌/中张
-  rows.sort((a,b)=>a.s-b.s||b.u-a.u||(b.us||0)-(a.us||0)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+  // 天凤牌理排序：向听最小 → 有效枚数最多 → 一般形向听更好 → 一般形枚数更多 → 留宝牌/赤宝牌 → 先切客风 → 先切边张留役牌/中张
+  rows.sort((a,b)=>a.s-b.s||b.u-a.u||a.ss-b.ss||b.us-a.us||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
   return rows;
 }
 
@@ -565,10 +570,10 @@ function buildEffExplain(tiles14, rows, ansRow, doraInd){
       lines.push(`结构提示：手里还有孤张字牌 ${tname(best.cut)}，应先切孤张字牌，保留数牌联络。`);
     } else if(doraInd && ansRow.cut===nextDora(doraInd)){
       lines.push(`打点提示：${tname(ansRow.cut)} 是本局宝牌，尽量保留。`);
-    } else if(best.us!=null && best.us!==best.u){
+    } else if(best.ss===best.s && best.us!==best.u){
       lines.push(`结构提示：切 ${tname(best.cut)} 兼顾了七对子进张（共 ${best.u} 枚，纯一般形 ${best.us} 枚）。`);
-    } else if(best.ss>best.s){
-      lines.push(`结构提示：这手牌对子多，走七对子路线（${sName(best.s)}）比一般形更快。`);
+    } else if(best.ss>best.s && pairs.length>=4){
+      lines.push(`结构提示：这手牌已有 ${pairs.length} 组对子，走七对子路线（${sName(best.s)}）比一般形更快。`);
     }
   }
   return lines;
@@ -708,7 +713,7 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
     if(x.isYaku) c.append(h('span','tag','役'));
     if(isBest) c.append(h('span','tag','最优'));
     if(isPick&&!isBest) c.append(h('span','tag b','你切'));
-    const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+(x.us!=null&&x.us!==x.u?`（一般 ${x.us}）`:''));
+    const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+(x.ss===x.s&&x.us!==x.u?`（一般 ${x.us}）`:''));
     const prev=h('td');
     if(x.s===bestS){
       const mt=h('div','mini-tiles');

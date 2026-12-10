@@ -36,9 +36,9 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
 .main{min-height:0;display:grid;place-items:center;position:relative}
 .stage{
-  --W:min(calc(100vw - 32px), calc((100dvh - 66px) * 4 / 3), 1400px);
+  --W:min(calc(100vw - 24px), calc((100dvh - 58px) * 4 / 3), 1440px);
   width:var(--W);aspect-ratio:4/3;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
-  --rw:3.4cqw; --cs:calc(var(--rw) * 6.7); --cy:36cqw; --dt:30.2cqw; --ds:41.5cqw; --bw:3.2cqw; --hw:5.2cqw; --mw:3.8cqw; --iw:2.8cqw;
+  --rw:3.6cqw; --cs:calc(var(--rw) * 6.4); --cy:35.5cqw; --dt:30.2cqw; --ds:42cqw; --bw:3.5cqw; --hw:5.8cqw; --mw:4.3cqw; --iw:3.2cqw;
   border:3px solid #2b2118;
   background:radial-gradient(ellipse 70% 75% at 50% 46%, var(--felt-c), var(--felt-e) 78%, var(--rim));
   box-shadow:inset 0 0 0 1px rgba(242,195,91,.22), inset 0 0 28px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.55)}
@@ -60,11 +60,11 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .chip{flex:none;padding:3px 10px;font-size:12px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
-  .stage{--W:min(calc(100vw - 16px), calc((100dvh - 118px) / 1.12), 760px);aspect-ratio:1/1.12;
-    --rw:5cqw; --cs:calc(var(--rw) * 6.7); --cy:46cqw; --dt:40.5cqw; --ds:40.5cqw; --bw:3.5cqw; --hw:6.2cqw; --mw:4.4cqw; --iw:3cqw}
-  .myrow{left:1.5cqw;right:1.5cqw;bottom:2.8cqw;gap:1cqw}
+  .stage{--W:min(calc(100vw - 8px), calc((100dvh - 96px) / 1.18), 760px);aspect-ratio:1/1.18;
+    --rw:5.4cqw; --cs:calc(var(--rw) * 6.2); --cy:48cqw; --dt:43.5cqw; --ds:43.5cqw; --bw:3.8cqw; --hw:6.7cqw; --mw:4.6cqw; --iw:3.4cqw}
+  .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
   .hand{gap:calc(var(--hw) * .02)}
-  .hand .gap{width:calc(var(--hw) * .28)}
+  .hand .gap{width:calc(var(--hw) * .26)}
 }
 /* result card sits in the middle of the table; a bottom sheet on portrait screens */
 /* 卡片居中在手牌上方的区域里，不挡手牌和推荐率 */
@@ -259,7 +259,9 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-river .tile{cursor:pointer}
 .eff-river .tile.rv-bad{outline:calc(var(--rw) * .075) solid #ff5c5c;box-shadow:0 0 calc(var(--rw) * .35) rgba(255,77,79,.65)}
 .eff-river .tile.rv-bad::before{content:"";position:absolute;right:-.22cqw;top:-.22cqw;width:calc(var(--rw) * .28);height:calc(var(--rw) * .28);border-radius:50%;background:#ff4d4f;border:1px solid #fff;z-index:3;pointer-events:none}
-.wmk{position:absolute;left:50%;bottom:calc(var(--w) * -.32);transform:translateX(-50%);font-style:normal;font-size:calc(var(--w) * .24);line-height:1;color:#ff4d4f;text-shadow:0 1px 2px rgba(0,0,0,.85);pointer-events:none;z-index:3}
+.bmk{position:absolute;left:50%;bottom:calc(var(--w) * -.34);transform:translateX(-50%);display:flex;gap:1px;line-height:1;pointer-events:none;z-index:3}
+.wmk,.dmk{font-style:normal;font-size:calc(var(--w) * .25);line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+.wmk{color:#ff4d4f} .dmk{color:#ffd24d}
 .eff-river .empty-rv{color:var(--muted);font-size:12px;opacity:.85}
 .eff-pairi-panel{min-height:0;overflow:auto;background:rgba(7,16,34,.82);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px;align-content:start}
 .eff-pairi-panel.ok{border-color:rgba(85,214,143,.45)}
@@ -276,7 +278,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-pairi-panel th,.eff-pairi-panel td{padding:4px 8px 4px 0}
 .mini-tiles{display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center}
 .mt{display:inline-flex;align-items:flex-end;gap:1px}
-.mt .tile{--w:19px}
+.mt .tile{--w:22px}
 .mt small{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px}
 .lost-box{padding:5px 8px;border-radius:7px;background:rgba(255,140,114,.1);border:1px solid rgba(255,140,114,.32);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .lost-box b{font-size:12px;color:var(--bad)}
@@ -299,7 +301,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-board{top:15cqw;bottom:calc(var(--hw) * 1.48 + 3cqw);gap:6px}
   .eff-river{padding:5px 7px}
   .eff-pairi-panel{padding:6px 8px;gap:5px}
-  .mt .tile{--w:17px}
+  .mt .tile{--w:20px}
 }
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
@@ -928,15 +930,21 @@ function renderStats(){
   let t=0,o=0; hands.forEach(x=>{const r=rec(x.id); t+=r.tries; o+=r.ok});
   bar.innerHTML=`<span><b id="s-total">${hands.length}</b>题</span><span><b id="s-ok">${ok}</b>已掌握</span><span><b id="s-todo">${hands.length-ok}</b>待练</span><span><b id="s-rate">${t?Math.round(o*100/t)+'%':'–'}</b>累计正确率</span>`;
 }
+function addTileMarks(el, t, windSet){
+  const k=base(t), isW=windSet&&windSet.has(k), isD=DORA.has(k)||t.endsWith('r');
+  if(!isW&&!isD) return;
+  const box=h('span','bmk');
+  if(isW) box.append(h('i','wmk','▲'));
+  if(isD) box.append(h('i','dmk','▲'));
+  el.append(box);
+}
+
 function renderFilters(){
   const box=document.getElementById('filters'); box.replaceChildren();
   if(mode==='eff'){
     EFF_FILTERS.forEach(([k,label])=>{const b=h('button','chip',label); b.type='button'; b.setAttribute('aria-pressed',k===effSub);
       b.onclick=()=>{effSub=k; drawNextEff(); renderAll()}; box.append(b)});
-    return;
   }
-  FILTERS.forEach(f=>{const b=h('button','chip',f); b.type='button'; b.setAttribute('aria-pressed',f===filter);
-    b.onclick=()=>{filter=f; drawNext(); renderAll()}; box.append(b)});
 }
 function renderIndex(){
   const box=document.getElementById('index'), head=document.getElementById('index-head');
@@ -948,7 +956,7 @@ function renderIndex(){
     clearBtn.hidden=!effState.mistakes.length;
     mpszBar.hidden=false; mpszErr.hidden=true;
     head.innerHTML='<tr><th></th><th>手牌</th><th>曾切</th><th>最优</th><th>错/连对</th></tr>';
-    document.getElementById('sheet-foot').textContent='摸打中每次切错的局面（含宝牌指示牌、方位与牌河）会自动记在这里。点击任意一条可立刻重练，连续答对 2 次标绿（已掌握）。';
+    document.getElementById('sheet-foot').textContent='点击任意一条可重练，连对 2 次标绿。';
     if(!effState.mistakes.length){
       const tr=h('tr'); const td=h('td',null,'还没有牌效错题，去「一人摸打」练几局吧！'); td.colSpan=5; td.style.color='var(--muted)'; tr.append(td); box.append(tr); return;
     }
@@ -972,7 +980,7 @@ function renderIndex(){
   clearBtn.hidden=true;
   mpszBar.hidden=true; mpszErr.hidden=true;
   head.innerHTML='<tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr>';
-  document.getElementById('sheet-foot').textContent='随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。';
+  document.getElementById('sheet-foot').textContent='点击任意一题跳转，连对 2 次标绿。';
   const md=d=>d?d.slice(5).replace('-','/'):'–';
   [...hands].sort((a,b)=>(b.added||b.date).localeCompare(a.added||a.date)||b.order-a.order).forEach(x=>{
     const r=rec(x.id), lastAt=(progress[x.id]||{}).lastAt;
@@ -1092,7 +1100,7 @@ function renderEffStage(main, st, pr){
     all.forEach(({t,i},n)=>{
       if(i==='d') hand.append(h('span','gap'));
       const b=tile(t,'','button'), tb=base(t);
-      if(windSetR.has(tb)) b.append(h('i','wmk','▲'));
+      addTileMarks(b, t, windSetR);
       if(done){
         b.setAttribute('aria-disabled','true');
         const r=rowMap[tb], isBest=isBestEffRow(R.rows[0], r);
@@ -1174,7 +1182,7 @@ function renderEffStage(main, st, pr){
   const board=h('div','eff-board');
   const rv=h('div','eff-river');
   if(!G.river.length){
-    rv.append(h('span','empty-rv',`第 1 巡 · 宝牌 ${tname(nextDora(G.doraInd))} · 切牌后下方实时展示天凤牌理`));
+    rv.append(h('span','empty-rv',`宝牌 ${tname(nextDora(G.doraInd))}`));
   } else {
     G.river.forEach((d,k)=>{
       const el=tile(d.t,'rv'+(d.tg?' tg':'')+(d.bad?' rv-bad':''));
@@ -1260,7 +1268,7 @@ function renderEffStage(main, st, pr){
       if(pHint) panel.append(h('p','eff-hint',pHint));
       panel.append(renderPairiTable(fb.rows, r.cut, fb.bestS, fb.bestU, 3));
     } else {
-      panel.append(h('p','ai-note',`当前手牌 ${toMpsz(full14)}（${sName(curS)}）。直接点下方手牌连续摸打，每一步牌理会自动显示在这里，不弹窗打断。`));
+      panel.append(h('p','ai-note',`点击下方手牌开始摸打（${sName(curS)}）`));
     }
   }
   board.append(panel);
@@ -1276,7 +1284,7 @@ function renderEffStage(main, st, pr){
   all.forEach(({t,i})=>{
     if(i==='d') hand.append(h('span','gap'));
     const b=tile(t,'','button');
-    if(windSet.has(base(t))) b.append(h('i','wmk','▲'));
+    addTileMarks(b, t, windSet);
     if(ended){
       b.setAttribute('aria-disabled','true');
     } else {
@@ -1516,7 +1524,7 @@ function renderStage(){
     if(i==='d') hand.append(h('span','gap'));
     const b=tile(t,'', isCall?'span':'button');
     const k=base(t);
-    if(cuotiWindSet.has(k)) b.append(h('i','wmk','▲'));
+    addTileMarks(b, t, cuotiWindSet);
     if(n===riichiHintIdx) b.classList.add('riichi-hint');
     if(callMatchSet.has(k)) b.classList.add('call-hint');
     b.addEventListener('mouseenter',()=>same(k,true)); b.addEventListener('mouseleave',()=>same(k,false));
@@ -1555,8 +1563,7 @@ function renderStage(){
   // prompt in header, result card over the table
   if(done) pr.append(h('span','cat',q.category));
   pr.append(h('span','no','#'+q.order));
-  pr.append(h('span',null, q.type==='riichi'?`摸到 ${tname(q.draw)}，已经能听牌，立直吗？`:isCall?`${q.callFrom}打出 ${tname(q.callTile)}，${q.choices[0]}不${q.choices[0]}？`:q.draw?`摸到 ${tname(q.draw)}，切哪张？`:'副露后，切哪张？'));
-  {const r=rec(q.id); pr.append(h('span','rec', r.tries?`本题 对 ${r.ok} · 错 ${r.bad}`:'第一次做'))}
+  pr.append(h('span',null, q.type==='riichi'?`摸到 ${tname(q.draw)}，立直吗？`:isCall?`${q.callFrom}打出 ${tname(q.callTile)}，${q.choices[0]}吗？`:q.draw?`摸到 ${tname(q.draw)}，切哪张？`:'副露后，切哪张？'));
   document.getElementById('nextbtn').textContent=done?'下一题':'换一题';
   if(done){
     if(cardOpen){
@@ -1564,7 +1571,7 @@ function renderStage(){
       const card=h('div','card'), head=h('div','head'), bs=h('div');
       const fold=h('button','btn','收起'); fold.type='button'; fold.onclick=()=>{cardOpen=false; renderStage()};
       const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
-      bs.append(fold,nx); const r=rec(q.id); head.append(h('span','pos',`#${q.order} · 对局 ${q.date}（${(q.game||'').slice(0,8)}） · ${T.round}${T.honba?' '+T.honba+'本场':''} · ${q.turn} · 本题累计 对 ${r.ok} 次 · 错 ${r.bad} 次 · ${r.streak>=MASTER?'已掌握':r.streak?'再对 1 次算掌握':'连对 2 次算掌握'}`),bs);
+      bs.append(fold,nx); head.append(h('span','pos',`#${q.order} · ${T.round}${T.honba?' '+T.honba+'本场':''} ${q.turn}`),bs);
       card.append(head, renderResult(q)); main.append(card);
       nx.focus({preventScroll:true});
     } else {
@@ -1619,11 +1626,8 @@ function renderResult(q){
   if(q.tags&&q.tags.length){const tg=h('div','tags'); tg.append(h('span','cat',q.category)); q.tags.forEach(t=>tg.append(h('span','tg',t))); r.append(tg)}
   r.append(h('p','lesson',q.lesson));
   if(aisList.length>1){
-    r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的两条数字与色条分别为 ${aisList[0].name}（青条）与 ${aisList[1].name}（紫条）的推荐率。`));
-  } else if(aisList.length===1){
-    r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的数字和数据条是 ${aisList[0].name} 的推荐率，只作对照，解析以下面的分析为准。`));
+    r.append(h('p','ai-note',`青条 ${aisList[0].name} · 紫条 ${aisList[1].name}`));
   }
-  if(permNote()) r.append(h('p','ai-note',permNote()));
   if(q.situation) r.append(h('p','situ',q.situation));
   (q.explain||[]).forEach(t=>r.append(h('p',null,t)));
   if(q.options&&q.options.length){
@@ -1642,7 +1646,6 @@ function renderResult(q){
       tb.append(tr);
     });
     w.append(tb); r.append(w);
-    if(!call) r.append(h('p','ai-note','有效牌已扣除场上能看到的牌；括号里是不算七对子、只看一般形的枚数。'));
   }
   return r;
 }

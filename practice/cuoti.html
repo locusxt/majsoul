@@ -242,38 +242,47 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .dot.ok{background:var(--ok)} .dot.half{background:var(--gold)} .dot.bad{background:var(--bad)}
 .idx small{color:var(--muted);font-size:12px}
 .foot{color:var(--muted);font-size:12px;margin:0}
-/* ---------- 牌效训练器专用样式（连续摸打 + 天凤牌理） ---------- */
-.eff-hud{position:absolute;left:50%;top:2.2cqw;transform:translateX(-50%);display:flex;align-items:center;gap:6px;z-index:3;
-  background:rgba(6,15,32,.82);border:1px solid rgba(127,224,245,.32);border-radius:999px;padding:4px 12px;font-size:12px;color:var(--fg);white-space:nowrap}
-.eff-hud b{color:var(--gold);font-family:var(--font-display)}
-.eff-hud .sep{opacity:.4}
-.eff-pairi-btn{position:absolute;right:1.8cqw;top:1.8cqw;z-index:4;font:inherit;font-size:12px;font-weight:600;padding:5px 11px;border-radius:8px;cursor:pointer;
-  background:rgba(10,24,48,.88);border:1px solid rgba(127,224,245,.45);color:var(--cyan)}
-.eff-pairi-btn:active{background:var(--cyan);color:#061a2b}
-.eff-board{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:min(88%, 520px);display:grid;justify-items:center;gap:10px;z-index:2}
-.eff-river{display:grid;gap:calc(var(--rw) * .16);padding:10px 12px;border-radius:10px;background:rgba(4,12,26,.42);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 2.9);min-width:calc(var(--rw) * 7.2);align-content:start}
-.eff-river .row{display:flex;gap:calc(var(--rw) * .09)}
-.eff-river .empty-rv{color:var(--muted);font-size:12px;place-self:center;opacity:.8}
-.eff-fb{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;padding:6px 12px;border-radius:999px;font-size:12px;
-  background:rgba(6,16,32,.84);border:1px solid var(--line);color:var(--fg);max-width:100%}
-.eff-fb.ok{border-color:rgba(85,214,143,.55);color:var(--ok)}
-.eff-fb.tenpai{border-color:rgba(242,195,91,.65);color:var(--gold)}
+/* ---------- 牌效训练器专用样式（单人连续摸打 + 内嵌实时天凤牌理） ---------- */
+.eff-hud{position:absolute;right:1.6cqw;top:1.6cqw;display:flex;align-items:center;gap:6px;z-index:3;flex-wrap:wrap;justify-content:flex-end}
+.eff-pill{display:inline-flex;align-items:center;gap:5px;background:rgba(6,15,32,.84);border:1px solid rgba(127,224,245,.32);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--fg);white-space:nowrap}
+.eff-pill b{color:var(--gold);font-family:var(--font-display)}
+.eff-pill .sep{opacity:.38}
+.eff-copy-btn{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;
+  background:rgba(10,24,48,.88);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
+.eff-copy-btn:active,.eff-copy-btn.copied{background:var(--ok);border-color:var(--ok);color:#042414}
+.eff-board{position:absolute;left:2cqw;right:2cqw;top:13.5cqw;bottom:calc(var(--hw) * 1.55 + 3.6cqw);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;z-index:2;align-content:start}
+.eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .12) calc(var(--rw) * .08);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
+.eff-river .empty-rv{color:var(--muted);font-size:12px;opacity:.85}
+.eff-pairi-panel{min-height:0;overflow:auto;background:rgba(7,16,34,.82);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px;align-content:start}
+.eff-pairi-panel.ok{border-color:rgba(85,214,143,.45)}
+.eff-pairi-panel.bad{border-color:rgba(255,140,114,.55)}
+.eff-fb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;font-size:13px}
+.eff-fb-head strong{font-family:var(--font-display);font-size:15px}
+.eff-fb-head .ok{color:var(--ok)} .eff-fb-head .bad{color:var(--bad)} .eff-fb-head .gold{color:var(--gold)}
+.eff-fb-head span{color:var(--muted);font-size:12px}
+.eff-waits{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;padding:5px 8px;border-radius:7px;background:rgba(242,195,91,.1);border:1px solid rgba(242,195,91,.35);font-size:12px;color:var(--gold)}
 .eff-stage .myrow{justify-content:center}
-.mini-tiles{display:flex;flex-wrap:wrap;gap:4px 5px;align-items:center;margin-top:2px}
+.eff-pairi-panel table{font-size:12px}
+.eff-pairi-panel th,.eff-pairi-panel td{padding:4px 8px 4px 0}
+.mini-tiles{display:flex;flex-wrap:wrap;gap:3px 4px;align-items:center}
 .mt{display:inline-flex;align-items:flex-end;gap:1px}
-.mt .tile{--w:22px}
-.mt small{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;margin-right:3px}
-.lost-box{padding:8px 10px;border-radius:8px;background:rgba(255,140,114,.1);border:1px solid rgba(255,140,114,.32);display:grid;gap:6px}
-.lost-box b{font-size:13px;color:var(--bad)}
+.mt .tile{--w:19px}
+.mt small{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;margin-right:2px}
+.lost-box{padding:5px 8px;border-radius:7px;background:rgba(255,140,114,.1);border:1px solid rgba(255,140,114,.32);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.lost-box b{font-size:12px;color:var(--bad)}
 .eff-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-.eff-summary div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 4px}
-.eff-summary b{display:block;font-size:18px;color:var(--gold);font-variant-numeric:tabular-nums}
+.eff-summary div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 4px}
+.eff-summary b{display:block;font-size:17px;color:var(--gold);font-variant-numeric:tabular-nums}
 .eff-summary span{font-size:11px;color:var(--muted)}
 .sheet-actions{display:flex;gap:8px;align-items:center}
 @media (max-aspect-ratio:1/1){
-  .eff-hud{top:auto;left:auto;right:1.6cqw;transform:none;top:1.6cqw;padding:3px 9px;font-size:11px}
-  .eff-pairi-btn{top:10.5cqw;right:1.6cqw;padding:4px 9px;font-size:11px}
-  .eff-board{top:46%}
+  .eff-hud{top:1.4cqw;right:1.4cqw;gap:4px}
+  .eff-pill{padding:3px 8px;font-size:11px}
+  .eff-copy-btn{padding:3px 8px;font-size:11px}
+  .eff-board{top:15cqw;bottom:calc(var(--hw) * 1.48 + 3cqw);gap:6px}
+  .eff-river{padding:5px 7px}
+  .eff-pairi-panel{padding:6px 8px;gap:5px}
+  .mt .tile{--w:17px}
 }
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
@@ -380,7 +389,29 @@ function saveEff(){try{localStorage.setItem('mj-eff-v1',JSON.stringify(effState)
 // ---------- 天凤牌理精准引擎（向听 + 有效进张 + 扣除宝牌指示牌与牌河）----------
 const EFF_ORDER=[...[...'mps'].flatMap(s=>[1,2,3,4,5,6,7,8,9].map(n=>n+s)),...'ESWNPFC'];
 const EFF_IDX=Object.fromEntries(EFF_ORDER.map((t,i)=>[t,i]));
+const WIND_T={东:'E',南:'S',西:'W',北:'N'}, HON_Z={E:'1',S:'2',W:'3',N:'4',P:'5',F:'6',C:'7'};
 const effSort=(a,b)=>EFF_IDX[base(a)]-EFF_IDX[base(b)]||(b.length-a.length);
+
+function toMpsz(tiles){
+  const g={m:[],p:[],s:[],z:[]};
+  [...tiles].sort(effSort).forEach(t=>{
+    const b=base(t);
+    if(HON_Z[b]) g.z.push(HON_Z[b]);
+    else g[b[1]].push(t.endsWith('r')?'0':b[0]);
+  });
+  return ['m','p','s','z'].filter(u=>g[u].length).map(u=>g[u].join('')+u).join('');
+}
+
+function copyMpsz(text, btn){
+  const ok=()=>{const old=btn.textContent; btn.textContent='已复制 '+text; btn.classList.add('copied'); setTimeout(()=>{btn.textContent=old; btn.classList.remove('copied')},1400)};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(ok).catch(()=>fallbackCopy(text,ok));
+  } else fallbackCopy(text,ok);
+}
+function fallbackCopy(text, cb){
+  const ta=document.createElement('textarea'); ta.value=text; ta.style.cssText='position:fixed;opacity:0';
+  document.body.append(ta); ta.select(); try{document.execCommand('copy'); cb()}catch(e){} ta.remove();
+}
 function shantenStd(c){
   let best=8;
   function dfs(i,m,t,p){
@@ -413,10 +444,11 @@ function countVis(tiles14, doraInd, river){
   return vis;
 }
 
-function analyzePairi(tiles14, doraInd, river){
+function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   const vis=countVis(tiles14, doraInd, river);
   const doraBase=doraInd?nextDora(doraInd):null;
+  const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));
   const seen=[...new Set(tiles14.map(t=>EFF_IDX[base(t)]))].sort((a,b)=>a-b);
   const rows=[];
   for(const cut of seen){
@@ -436,11 +468,13 @@ function analyzePairi(tiles14, doraInd, river){
     c[cut]++;
     const tStr=EFF_ORDER[cut];
     const isDora=tStr===doraBase;
+    const isYaku=yakuSet.has(tStr);
+    const isGuest=cut>=27&&!isYaku;
     const isMid=cut<27&&(cut%9>=2&&cut%9<=6);
-    rows.push({cut:tStr, s, ss, sc, u, us:ss===s?us:null, tiles, isDora, isMid});
+    rows.push({cut:tStr, s, ss, sc, u, us:ss===s?us:null, tiles, isDora, isYaku, isGuest, isMid});
   }
-  // 天凤牌理排序：向听最小 → 有效枚数最多 → 一般形枚数多 → 尽量不切宝牌 → 先切字牌/边张留中张
-  rows.sort((a,b)=>a.s-b.s||b.u-a.u||(b.us||0)-(a.us||0)||(a.isDora?1:0)-(b.isDora?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+  // 天凤牌理排序：向听最小 → 有效枚数最多 → 一般形多 → 留宝牌 → 先切客风 → 先切边张留役牌/中张
+  rows.sort((a,b)=>a.s-b.s||b.u-a.u||(b.us||0)-(a.us||0)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
   return rows;
 }
 
@@ -498,9 +532,10 @@ function pickEffReview(){
 
 function loadEffReview(m){
   const full=[...m.hand, m.draw];
-  const rows=analyzePairi(full, m.doraInd||null, m.river||[]);
+  const rw=m.roundWind||'东', sw=m.seatWind||'东';
+  const rows=analyzePairi(full, m.doraInd||null, m.river||[], rw, sw);
   const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
-  effRev={id:m.id, hand:[...m.hand], draw:m.draw, doraInd:m.doraInd||null, roundWind:m.roundWind||'东', seatWind:m.seatWind||'东', river:m.river||[], rows, bestS:best.s, bestU:best.u, bestCuts};
+  effRev={id:m.id, hand:[...m.hand], draw:m.draw, doraInd:m.doraInd||null, roundWind:rw, seatWind:sw, river:m.river||[], rows, bestS:best.s, bestU:best.u, bestCuts};
   effRevAns=null; sel=null; cardOpen=true;
 }
 
@@ -598,7 +633,7 @@ function renderIndex(){
       const tr=h('tr'); tr.tabIndex=0;
       const td=(c,t)=>{const e=h('td',c,t); tr.append(e); return e};
       td().append(h('span','dot '+stOf(m)));
-      const ht=td(); ht.textContent=[...m.hand,m.draw].sort(effSort).join(' ');
+      const ht=td(); ht.textContent=toMpsz([...m.hand,m.draw]);
       ht.style.fontFamily='monospace'; ht.style.fontSize='12px';
       td('num',tname(m.wrongCut));
       td(null,m.bestCuts.map(tname).join('/'));
@@ -655,25 +690,26 @@ function view(q){
 const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length?`本题的花色随机对调过（原局的${ch.map(u=>NAME_SUIT[u]+'→'+NAME_SUIT[perm[u]]).join('、')}），牌形和打法都不变。`:''};
 
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
-function renderPairiTable(rows, pickCut, bestS, bestU, limit=6){
+function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
   const sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
   const show=[]; rows.forEach((x,i)=>{if(i<limit||x.cut===pickCut) show.push(x)});
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','向听','有效牌','天凤牌理进张'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const th=h('tr'); ['切牌','向听','有效牌','进张（天凤牌理）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
     const isBest=x.s===bestS&&x.u===bestU, isPick=x.cut===pickCut;
     if(isBest) tr.className='ans'; else if(isPick) tr.className='pick';
     const c=h('td',null,tname(x.cut));
     if(x.isDora) c.append(h('span','tag','宝'));
+    if(x.isYaku) c.append(h('span','tag','役'));
     if(isBest) c.append(h('span','tag','最优'));
-    if(isPick&&!isBest) c.append(h('span','tag b','你选'));
+    if(isPick&&!isBest) c.append(h('span','tag b','你切'));
     const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+(x.us!=null&&x.us!==x.u?`（一般 ${x.us}）`:''));
     const prev=h('td');
     if(x.s===bestS){
       const mt=h('div','mini-tiles');
-      x.tiles.slice(0,9).forEach(z=>{const it=h('span','mt'); it.append(tile(z.t,'in'), h('small',null,'×'+z.left)); mt.append(it)});
-      if(x.tiles.length>9) mt.append(h('small',null,`等${x.tiles.length}种`));
+      x.tiles.slice(0,8).forEach(z=>{const it=h('span','mt'); it.append(tile(z.t,'in'), h('small',null,'×'+z.left)); mt.append(it)});
+      if(x.tiles.length>8) mt.append(h('small',null,`等${x.tiles.length}种`));
       prev.append(mt);
     } else prev.textContent='—';
     tr.append(c, h('td',null,sName(x.s)), h('td',null,ukTxt), prev);
@@ -703,8 +739,11 @@ function renderEffStage(main, st, pr){
     info.append(top); st.append(info);
 
     const hud=h('div','eff-hud');
-    hud.append(h('b',null,'错题回顾'), h('span','sep','·'), h('span',null,`${R.roundWind}场 自风${R.seatWind}`), h('span','sep','·'), h('span',null,sName(R.bestS)));
-    st.append(hud);
+    const pill=h('span','eff-pill');
+    pill.append(h('b',null,'错题回顾'), h('span','sep','·'), h('span',null,`${R.roundWind}场 自${R.seatWind}`), h('span','sep','·'), h('span',null,sName(R.bestS)));
+    const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
+    cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz([...R.hand,R.draw]), cp)};
+    hud.append(pill, cp); st.append(hud);
 
     const board=h('div','eff-board');
     const rv=h('div','eff-river');
@@ -772,14 +811,14 @@ function renderEffStage(main, st, pr){
     return;
   }
 
-  // --- 子模式 1：一人持续摸打（类似 Euophrys + 天凤牌理） ---
+  // --- 子模式 1：一人持续摸打（单人麻将 + 内嵌实时天凤牌理，零弹窗打断） ---
   if(!effGame) newEffGame();
   const G=effGame;
   DORA=new Set([nextDora(G.doraInd)]);
-  const ended=G.won||G.ryukyoku, paused=!!G.pauseErr;
+  const ended=G.won||G.ryukyoku;
   const full14=G.draw?[...G.hand, G.draw]:[...G.hand];
-  const curRows=(!ended&&!paused&&G.draw)?analyzePairi(full14, G.doraInd, G.river):null;
-  const curS=G.won?-1:(curRows?curRows[0].s:(G.pauseErr?G.pauseErr.bestS:0));
+  const curRows=(!ended&&G.draw)?analyzePairi(full14, G.doraInd, G.river, G.roundWind, G.seatWind):null;
+  const curS=G.won?-1:(curRows?curRows[0].s:0);
 
   // 左上角：场风 + 宝牌指示牌
   const info=h('div','info'), top=h('div','top');
@@ -787,45 +826,82 @@ function renderEffStage(main, st, pr){
   const ts=h('div','ts'); for(let i=0;i<5;i++) ts.append(tile(i===0?G.doraInd:'back','in')); top.append(ts);
   info.append(top); st.append(info);
 
-  // 顶部信息胶囊 + 天凤牌理开关
+  // 右上角：场风/自风/巡目/向听 + 一键复制 MPSZ 手牌编码
   const hud=h('div','eff-hud');
-  hud.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了！':sName(curS)));
-  if(effState.streak>=3) hud.append(h('span','sep','·'), h('b',null,`🔥${effState.streak}`));
-  st.append(hud);
+  const pill=h('span','eff-pill');
+  pill.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
+  if(effState.streak>=3) pill.append(h('span','sep','·'), h('b',null,`🔥${effState.streak}`));
+  const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
+  cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz(full14), cp)};
+  hud.append(pill, cp); st.append(hud);
 
-  const pb=h('button','eff-pairi-btn',G.showPairi?'关牌理':'天凤牌理');
-  pb.type='button';
-  pb.onclick=e=>{e.stopPropagation(); G.showPairi=!G.showPairi; cardOpen=true; renderStage()};
-  st.append(pb);
-
-  // 中央：牌河 + 即时反馈条 / 听牌提示
+  // 中央：上方自家牌河 + 下方常驻内嵌「天凤牌理」区（不弹窗打断操作）
   const board=h('div','eff-board');
   const rv=h('div','eff-river');
-  if(!G.river.length) rv.append(h('span','empty-rv',`第 1 巡：点击下方手牌开始摸打（宝牌 ${tname(nextDora(G.doraInd))}）`));
-  else {
-    let row=null;
-    G.river.forEach((d,k)=>{
-      if(!row||k%6===0){row=h('div','row'); rv.append(row)}
-      row.append(tile(d.t,'rv'+(d.tg?' tg':'')));
-    });
+  if(!G.river.length){
+    rv.append(h('span','empty-rv',`第 1 巡 · 宝牌 ${tname(nextDora(G.doraInd))} · 切牌后下方实时展示天凤牌理`));
+  } else {
+    G.river.forEach(d=>rv.append(tile(d.t,'rv'+(d.tg?' tg':''))));
   }
   board.append(rv);
 
-  if(!ended&&!paused){
+  const panel=h('div','eff-pairi-panel'+(G.lastFb&&!ended?(G.lastFb.ok?' ok':' bad'):''));
+  if(ended){
+    const hd=h('div','eff-fb-head');
+    hd.append(h('strong',G.won?'ok':'gold',G.won?`🎉 第 ${G.turn} 巡自摸和牌！`:'18 巡流局结束'));
+    const nx=h('button','btn primary','下一局'); nx.type='button'; nx.style.padding='4px 12px'; nx.style.fontSize='12px'; nx.onclick=next;
+    hd.append(nx); panel.append(hd);
+    const tot=G.log.length, okCnt=G.log.filter(x=>x.ok).length;
+    const rate=tot?Math.round(okCnt*100/tot)+'%':'–';
+    const sum=h('div','eff-summary');
+    sum.innerHTML=`<div><b>${okCnt}/${tot}</b><span>本局最优切</span></div><div><b>${rate}</b><span>牌效最优率</span></div><div><b>${G.tenpaiTurn?'第'+G.tenpaiTurn+'巡':'未听'}</b><span>听牌巡目</span></div>`;
+    panel.append(sum);
+    const errs=G.log.filter(x=>!x.ok);
+    if(!errs.length){
+      panel.append(h('p','ai-note','本局零失误！每一打都是最大有效牌。'));
+    } else {
+      const tb=h('table'); tb.innerHTML='<tr><th>巡目</th><th>你切</th><th>最优</th><th>差距</th></tr>';
+      errs.forEach(e=>{const tr=h('tr'); tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${e.reg?'退向听':'少'+e.lost+'枚'}</td>`; tb.append(tr)});
+      panel.append(tb);
+    }
+  } else {
+    // 听牌待牌提示
     const waits=getWaits13(G.hand, G.doraInd, G.river);
     if(waits.length){
-      const fb=h('div','eff-fb tenpai');
+      const wb=h('div','eff-waits');
       const totW=waits.reduce((a,x)=>a+x.left,0);
-      fb.append(h('strong',null,`听牌中（余 ${totW} 枚）：`));
+      wb.append(h('strong',null,`听牌（余 ${totW} 枚）：`));
       const mt=h('span','mini-tiles');
       waits.forEach(x=>{const it=h('span','mt'); it.append(tile(x.t,'in'),h('small',null,'×'+x.left)); mt.append(it)});
-      fb.append(mt); board.append(fb);
-    } else if(G.lastFb){
-      const fb=h('div','eff-fb ok');
-      fb.append(h('span',null,`✓ 第${G.lastFb.turn}打 切${tname(G.lastFb.cut)} 最优（${sName(G.lastFb.bestS)} ${G.lastFb.bestU} 枚）`));
-      board.append(fb);
+      wb.append(mt); panel.append(wb);
+    }
+    if(G.lastFb){
+      const fb=G.lastFb, r=fb.row, best=fb.rows[0];
+      const hd=h('div','eff-fb-head');
+      const verdict=fb.ok?`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`:(r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`:`✗ 第${fb.turn}打 切${tname(r.cut)} 少了 ${fb.bestU-r.u} 枚`);
+      hd.append(h('strong',fb.ok?'ok':'bad',verdict));
+      const cpPrev=h('button','eff-copy-btn','复制上打牌码'); cpPrev.type='button';
+      cpPrev.onclick=e=>{e.stopPropagation(); copyMpsz(fb.mpsz, cpPrev)};
+      hd.append(cpPrev); panel.append(hd);
+
+      if(!fb.ok&&r.s===fb.bestS){
+        const ys=new Set(r.tiles.map(x=>x.t)), lost=best.tiles.filter(x=>!ys.has(x.t));
+        if(lost.length){
+          const lb=h('div','lost-box'); lb.append(h('b',null,'漏掉进张：'));
+          const mt=h('div','mini-tiles'); lost.forEach(x=>{const it=h('span','mt'); it.append(tile(x.t,'in'),h('small',null,'×'+x.left)); mt.append(it)});
+          lb.append(mt); panel.append(lb);
+        }
+      }
+      if(!fb.ok){
+        const tip=buildEffExplain(fb.full14, fb.rows, r, G.doraInd)[1];
+        if(tip) panel.append(h('p','ai-note',tip));
+      }
+      panel.append(renderPairiTable(fb.rows, r.cut, fb.bestS, fb.bestU, 3));
+    } else {
+      panel.append(h('p','ai-note',`当前手牌 ${toMpsz(full14)}（${sName(curS)}）。直接点下方手牌连续摸打，每一步牌理会自动显示在这里，不弹窗打断。`));
     }
   }
+  board.append(panel);
   st.append(board);
 
   pr.append(h('span','cat',`${G.roundWind}场·自${G.seatWind}`), h('span',null,G.won?'🎉 自摸和牌！':G.ryukyoku?'18 巡流局':`第 ${G.turn} 巡 · 摸到 ${tname(G.draw)}`));
@@ -834,36 +910,13 @@ function renderEffStage(main, st, pr){
   // 底部手牌区
   const all=[...G.hand.map((t,i)=>({t,i})), ...(G.draw?[{t:G.draw,i:'d'}]:[])];
   const myrow=h('div','myrow'), hand=h('div','hand');
-  const pe=G.pauseErr;
-  const rowMap=pe?Object.fromEntries(pe.rows.map(r=>[r.cut,r])):(G.showPairi&&curRows?Object.fromEntries(curRows.map(r=>[r.cut,r])):null);
-  const lastOf={}; all.forEach(({t},n)=>lastOf[base(t)]=n);
-  if(pe){const cn=all.findIndex(({i})=>i===pe.key); if(cn>=0) lastOf[base(all[cn].t)]=cn}
-
-  all.forEach(({t,i},n)=>{
+  all.forEach(({t,i})=>{
     if(i==='d') hand.append(h('span','gap'));
-    const b=tile(t,'','button'), tb=base(t);
-    if(ended||paused){
+    const b=tile(t,'','button');
+    if(ended){
       b.setAttribute('aria-disabled','true');
-      if(pe){
-        const r=rowMap[tb], isBest=r&&r.s===pe.bestS&&r.u===pe.bestU;
-        if(pe.key===i) b.classList.add('wrong');
-        else if(isBest) b.classList.add('right');
-        if(lastOf[tb]===n&&r){
-          const box=h('span','ai'+(isBest?' top':''));
-          const bar=h('span','bar'), fill=h('i');
-          fill.style.width=(r.s>pe.bestS?8:Math.round(r.u*100/Math.max(1,pe.bestU)))+'%';
-          bar.append(fill); box.append(h('span','pn',r.s>pe.bestS?'退向':r.u+'枚'), bar); b.append(box);
-        }
-      }
     } else {
       b.dataset.key=i;
-      if(G.showPairi&&rowMap&&lastOf[tb]===n&&rowMap[tb]){
-        const r=rowMap[tb], bestS=curRows[0].s, bestU=curRows[0].u, isBest=r.s===bestS&&r.u===bestU;
-        const box=h('span','ai'+(isBest?' top':''));
-        const bar=h('span','bar'), fill=h('i');
-        fill.style.width=(r.s>bestS?8:Math.round(r.u*100/Math.max(1,bestU)))+'%';
-        bar.append(fill); box.append(h('span','pn',r.s>bestS?'退向':r.u+'枚'), bar); b.append(box);
-      }
       b.onclick=e=>{
         e.stopPropagation();
         if(!TWO_TAP||sel===i) return playEffDiscard(t,i);
@@ -873,67 +926,7 @@ function renderEffStage(main, st, pr){
     hand.append(b);
   });
   myrow.append(hand); st.append(myrow);
-  if(sel!=null&&!ended&&!paused) markSel('再点一次打出');
-
-  // --- 卡片展示：失误即时牌理 / 整局结算 / 主动查看天凤牌理 ---
-  if(ended){
-    main.classList.add('docked');
-    const card=h('div','card'), head=h('div','head'), bs=h('div');
-    const nx=h('button','btn primary','下一局'); nx.type='button'; nx.onclick=next;
-    bs.append(nx);
-    head.append(h('span','pos',G.won?`🎉 第 ${G.turn} 巡自摸和牌！`:'18 巡流局结束'), bs);
-    const res=h('div','result');
-    const tot=G.log.length, okCnt=G.log.filter(x=>x.ok).length;
-    const rate=tot?Math.round(okCnt*100/tot)+'%':'–';
-    const sum=h('div','eff-summary');
-    sum.innerHTML=`<div><b>${okCnt}/${tot}</b><span>本局最优切</span></div><div><b>${rate}</b><span>牌效最优率</span></div><div><b>${G.tenpaiTurn?'第'+G.tenpaiTurn+'巡':'未听'}</b><span>听牌巡目</span></div>`;
-    res.append(sum);
-    const errs=G.log.filter(x=>!x.ok);
-    if(!errs.length){
-      res.append(h('p','lesson','本局零失误！每一打都是最大有效牌。'));
-    } else {
-      res.append(h('p','lesson',`本局共 ${errs.length} 处牌效失误，均已自动加入「错题记录」供随时回顾。`));
-      const tb=h('table'); tb.innerHTML='<tr><th>巡目</th><th>你切</th><th>最优</th><th>差距</th></tr>';
-      errs.forEach(e=>{const tr=h('tr'); tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${e.reg?'退向听':'少'+e.lost+'枚'}</td>`; tb.append(tr)});
-      res.append(tb);
-    }
-    card.append(head, res); main.append(card); nx.focus({preventScroll:true});
-  } else if(pe){
-    if(cardOpen){
-      main.classList.add('docked');
-      const card=h('div','card'), head=h('div','head'), bs=h('div');
-      const fixBtn=h('button','btn primary','改切最优'); fixBtn.type='button'; fixBtn.onclick=()=>resumeEffGame(true);
-      const keepBtn=h('button','btn','按我切的继续'); keepBtn.type='button'; keepBtn.onclick=()=>resumeEffGame(false);
-      bs.append(keepBtn, fixBtn);
-      head.append(h('span','pos',`第 ${G.turn} 打 · 天凤牌理对比`), bs);
-
-      const res=h('div','result'), r=pe.row, best=pe.rows[0];
-      const v=h('div','verdict bad');
-      v.append(h('strong',null,r.s>pe.bestS?'退向听了！':`少了 ${pe.bestU-r.u} 枚`),
-        h('span',null,`你切：${tname(r.cut)}（${r.u} 枚）　最优：${pe.bestCuts.map(tname).join(' / ')}（${pe.bestU} 枚）`));
-      res.append(v);
-      if(r.s===pe.bestS){
-        const ys=new Set(r.tiles.map(x=>x.t)), lost=best.tiles.filter(x=>!ys.has(x.t));
-        if(lost.length){const lb=h('div','lost-box'); lb.append(h('b',null,`切 ${tname(r.cut)} 比切 ${tname(best.cut)} 漏掉的进张：`)); const mt=h('div','mini-tiles'); lost.forEach(x=>{const it=h('span','mt'); it.append(tile(x.t,'in'),h('small',null,'×'+x.left)); mt.append(it)}); lb.append(mt); res.append(lb)}
-      }
-      buildEffExplain(full14, pe.rows, r, G.doraInd).forEach(l=>res.append(h('p',null,l)));
-      res.append(renderPairiTable(pe.rows, r.cut, pe.bestS, pe.bestU, 5));
-      card.append(head, res); main.append(card); fixBtn.focus({preventScroll:true});
-    } else {
-      const mini=h('div','mini bad');
-      const open=h('button','btn','查看牌理'); open.type='button'; open.onclick=()=>{cardOpen=true; renderStage()};
-      const fixBtn=h('button','btn primary','改切最优'); fixBtn.type='button'; fixBtn.onclick=()=>resumeEffGame(true);
-      mini.append(h('strong',null,'有更优解'), open, fixBtn); st.append(mini);
-    }
-  } else if(G.showPairi&&curRows){
-    main.classList.add('docked');
-    const card=h('div','card'), head=h('div','head'), bs=h('div');
-    const cl=h('button','btn','关闭'); cl.type='button'; cl.onclick=()=>{G.showPairi=false; renderStage()};
-    bs.append(cl); head.append(h('span','pos',`第 ${G.turn} 巡 · 实时天凤牌理（${sName(curRows[0].s)}）`), bs);
-    const res=h('div','result');
-    res.append(renderPairiTable(curRows, null, curRows[0].s, curRows[0].u, 7));
-    card.append(head, res); main.append(card);
-  }
+  if(sel!=null&&!ended) markSel('再点一次打出');
 }
 
 function commitEffDiscard(tileStr, key){
@@ -945,13 +938,10 @@ function commitEffDiscard(tileStr, key){
   G.river.push({t:cutTile, tg:actualIdx===13});
   G.hand=full.sort(effSort);
   G.draw=null;
-  G.pauseErr=null;
 
-  // 检查是否听牌
   const c13=new Int32Array(34); G.hand.forEach(x=>c13[EFF_IDX[base(x)]]++);
   if(shantenAll(c13)===0&&!G.tenpaiTurn) G.tenpaiTurn=G.turn;
 
-  // 推进下一巡摸牌
   if(G.turn>=G.maxTurns||!G.wall.length){
     G.ryukyoku=true; effState.games=(effState.games||0)+1; saveEff(); return;
   }
@@ -966,7 +956,7 @@ function commitEffDiscard(tileStr, key){
 function playEffDiscard(t, key){
   const G=effGame;
   const full=[...G.hand, G.draw];
-  const rows=analyzePairi(full, G.doraInd, G.river);
+  const rows=analyzePairi(full, G.doraInd, G.river, G.roundWind, G.seatWind);
   const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
   const row=rows.find(r=>r.cut===base(t));
   const ok=row.s===best.s&&row.u===best.u;
@@ -977,15 +967,10 @@ function playEffDiscard(t, key){
 
   G.log.push({turn:G.turn, cut:t, bestCuts, ok, reg:row.s>best.s, lost:best.u-row.u});
 
-  if(ok){
-    G.lastFb={ok:true, turn:G.turn, cut:t, bestS:best.s, bestU:best.u, bestCuts};
-    saveEff();
-    commitEffDiscard(t, key);
-    sel=null; renderAll();
-  } else {
+  if(!ok){
     // 自动记入牌效错题本（保留当时的宝牌指示牌、方位与牌河）
     const now=new Date().toISOString();
-    const id=[...full].sort(effSort).join('')+'_'+(G.doraInd||'');
+    const id=toMpsz(full)+'_'+(G.doraInd||'');
     const exist=effState.mistakes.find(m=>m.id===id);
     if(exist){exist.count=(exist.count||1)+1; exist.streak=0; exist.wrongCut=base(t); exist.wrongUk=row.u; exist.lastAt=now}
     else {
@@ -993,22 +978,11 @@ function playEffDiscard(t, key){
         river:G.river.map(x=>({t:x.t,tg:x.tg})), wrongCut:base(t), bestCuts, bestUk:best.u, wrongUk:row.u, count:1, streak:0, lastAt:now});
       if(effState.mistakes.length>200) effState.mistakes.length=200;
     }
-    saveEff();
-    G.pauseErr={cut:t, key, row, rows, bestS:best.s, bestU:best.u, bestCuts};
-    cardOpen=true; sel=null; renderAll();
   }
-}
-
-function resumeEffGame(useBest){
-  const G=effGame, pe=G.pauseErr; if(!pe) return;
-  if(useBest){
-    const bestCut=pe.bestCuts[0];
-    G.lastFb={ok:true, turn:G.turn, cut:bestCut, bestS:pe.bestS, bestU:pe.bestU, bestCuts:pe.bestCuts};
-    commitEffDiscard(bestCut, null);
-  } else {
-    G.lastFb=null;
-    commitEffDiscard(pe.cut, pe.key);
-  }
+  // 无论对错，直接按实际打出的牌继续摸打，并在上方内嵌牌理区实时展示本打牌理
+  G.lastFb={ok, turn:G.turn, cut:t, row, rows, bestS:best.s, bestU:best.u, bestCuts, full14:[...full], mpsz:toMpsz(full)};
+  saveEff();
+  commitEffDiscard(t, key);
   sel=null; renderAll();
 }
 

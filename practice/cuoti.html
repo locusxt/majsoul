@@ -529,11 +529,59 @@ function evalWinYaku(tiles14, drawTile, doraInd, roundWind, seatWind){
   return {fan:totalFan, tier, list};
 }
 
-function copyMpsz(text, btn){
-  const ok=()=>{const old=btn.textContent; btn.textContent='已复制 '+text; btn.classList.add('copied'); setTimeout(()=>{btn.textContent=old; btn.classList.remove('copied')},1400)};
+function copyMpsz(text, btn, okLabel){
+  const ok=()=>{const old=btn.textContent; btn.textContent=okLabel||('已复制 '+text); btn.classList.add('copied'); setTimeout(()=>{btn.textContent=old; btn.classList.remove('copied')},1400)};
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(ok).catch(()=>fallbackCopy(text,ok));
   } else fallbackCopy(text,ok);
+}
+
+function buildEffLogText(G){
+  const sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
+  const full14=G.draw?[...G.hand,G.draw]:[...G.hand];
+  let status='进行中';
+  if(G.won&&G.draw){
+    const yk=evalWinYaku([...G.hand,G.draw], G.draw, G.doraInd, G.roundWind, G.seatWind);
+    status=`第${G.turn}巡自摸和牌(${yk.tier} ${yk.fan}番: ${yk.list.join('、')})`;
+  } else if(G.ryukyoku){
+    status=`${G.maxTurns}巡流局`;
+  }
+  const lines=[
+    `【牌效训练日志】${G.roundWind}场 自风${G.seatWind} | 宝牌指示牌: ${tname(G.doraInd)}(宝牌${tname(nextDora(G.doraInd))}) | 第${G.turn}/${G.maxTurns}巡 | ${status}`,
+    `当前手牌: ${toMpsz(full14)}${G.draw?' (摸 '+tname(G.draw)+')':''}`,
+    `牌河: ${G.river.length?G.river.map(d=>tname(d.t)+(d.tg?'*':'')).join(' '):'空'}`
+  ];
+  const steps=G.river.filter(d=>d.fb);
+  if(steps.length){
+    lines.push('--- 摸打记录 ---');
+    steps.forEach(d=>{
+      const fb=d.fb, r=fb.row, best=fb.rows[0];
+      const top3=fb.rows.slice(0,3).map(x=>`${tname(x.cut)}${x.s>fb.bestS?'(退向)':x.u+'枚'+(x.u2?`/2步${x.u2}`:'')}`).join(' / ');
+      if(fb.ok){
+        const tag=fb.warn==='u2'?`1步并列·2步较差(最优${tname(best.cut)} 2步${best.u2})`:'最优';
+        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [${tag}] (${sName(r.s)} ${r.u}枚)${fb.warn?' | 前3: '+top3:''}`);
+      } else {
+        const why=fb.reason==='reg'||r.s>fb.bestS?'退向听':fb.reason==='dora'?'误切宝牌':fb.reason==='yaku'?'先切役牌':fb.reason==='furiten'?'振听':'少'+(fb.bestU-r.u)+'枚';
+        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [失误:${why}] | 最优: ${fb.bestCuts.map(tname).join('/')}(${sName(fb.bestS)} ${fb.bestU}枚) | 前3: ${top3}`);
+      }
+    });
+  }
+  return lines.join('\n');
+}
+
+function buildEffRevLogText(R, ans){
+  const sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
+  const lines=[
+    `【牌效错题】${R.roundWind}场 自风${R.seatWind} | 宝牌指示牌: ${R.doraInd?`${tname(R.doraInd)}(宝牌${tname(nextDora(R.doraInd))})`:'无'} | ${sName(R.bestS)}`,
+    `手牌: ${toMpsz([...R.hand,R.draw])} (摸 ${tname(R.draw)})`,
+    `牌河: ${R.river.length?R.river.map(d=>tname(d.t||d)).join(' '):'空'}`
+  ];
+  if(ans){
+    const top3=R.rows.slice(0,3).map(x=>`${tname(x.cut)}${x.s>R.bestS?'(退向)':x.u+'枚'+(x.u2?`/2步${x.u2}`:'')}`).join(' / ');
+    lines.push(`我切: ${tname(ans.cut)} (${ans.ok?'最优':'失误'}) | 最优: ${R.bestCuts.map(tname).join('/')}(${R.bestU}枚)`);
+    lines.push(`牌理前3: ${top3}`);
+  }
+  return lines.join('\n');
 }
 function fallbackCopy(text, cb){
   const ta=document.createElement('textarea'); ta.value=text; ta.style.cssText='position:fixed;opacity:0';
@@ -1018,7 +1066,9 @@ function renderEffStage(main, st, pr){
     pill.append(h('b',null,'错题回顾'), h('span','sep','·'), h('span',null,`${R.roundWind}场 自${R.seatWind}`), h('span','sep','·'), h('span',null,sName(R.bestS)));
     const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
     cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz([...R.hand,R.draw]), cp)};
-    hud.append(pill, cp); st.append(hud);
+    const cpl=h('button','eff-copy-btn','复制日志'); cpl.type='button';
+    cpl.onclick=e=>{e.stopPropagation(); copyMpsz(buildEffRevLogText(R, effRevAns), cpl, '已复制日志')};
+    hud.append(pill, cp, cpl); st.append(hud);
 
     const board=h('div','eff-board');
     const rv=h('div','eff-river');
@@ -1111,7 +1161,9 @@ function renderEffStage(main, st, pr){
   if(effState.streak>=3) pill.append(h('span','sep','·'), h('b',null,`🔥${effState.streak}`));
   const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
   cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz(full14), cp)};
-  hud.append(pill, cp); st.append(hud);
+  const cpl=h('button','eff-copy-btn','复制日志'); cpl.type='button';
+  cpl.onclick=e=>{e.stopPropagation(); copyMpsz(buildEffLogText(G), cpl, '已复制日志')};
+  hud.append(pill, cp, cpl); st.append(hud);
 
   // 中央：上方自家牌河 + 下方常驻内嵌「天凤牌理」区（不弹窗打断操作）
   const board=h('div','eff-board');
@@ -1133,8 +1185,11 @@ function renderEffStage(main, st, pr){
   if(ended){
     const hd=h('div','eff-fb-head');
     hd.append(h('strong',G.won?'ok':'gold',G.won?`🎉 第 ${G.turn} 巡自摸和牌！`:'18 巡流局结束'));
+    const hbtns=h('div','sheet-actions');
+    const cplEnd=h('button','eff-copy-btn','复制日志'); cplEnd.type='button';
+    cplEnd.onclick=e=>{e.stopPropagation(); copyMpsz(buildEffLogText(G), cplEnd, '已复制日志')};
     const nx=h('button','btn primary','下一局'); nx.type='button'; nx.style.padding='4px 12px'; nx.style.fontSize='12px'; nx.onclick=next;
-    hd.append(nx); panel.append(hd);
+    hbtns.append(cplEnd, nx); hd.append(hbtns); panel.append(hd);
     if(G.won&&G.draw){
       const yk=evalWinYaku([...G.hand,G.draw], G.draw, G.doraInd, G.roundWind, G.seatWind);
       const yb=h('div','eff-yaku');

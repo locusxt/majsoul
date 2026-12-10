@@ -74,7 +74,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .card .head .pos{flex:1 1 12em}
 .btn{white-space:nowrap}
 /* 收起后的小条：结论 + 展开 + 下一题，放在牌桌右上角 */
-.mini{position:absolute;right:1.6cqw;top:1.6cqw;z-index:5;display:flex;align-items:center;gap:8px;background:rgba(10,20,38,.92);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.mini{position:absolute;right:1.6cqw;top:1.6cqw;z-index:15;display:flex;align-items:center;gap:8px;background:rgba(10,20,38,.92);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
 .mini strong{font-family:var(--font-display);font-size:16px;margin-right:4px}
 .mini.ok strong{color:var(--ok)} .mini.bad strong{color:var(--bad)}
 .mini .btn{padding:5px 12px;font-size:13px}
@@ -121,9 +121,12 @@ button.tile[aria-disabled]{cursor:default}
 .ai{position:absolute;left:50%;bottom:calc(100% + var(--w) * .12);transform:translateX(-50%);width:100%;display:grid;justify-items:center;gap:calc(var(--w) * .06);
   pointer-events:none;font-family:var(--font-body);line-height:1}
 .ai .pn{font-size:max(10px, calc(var(--w) * .24));font-variant-numeric:tabular-nums;color:var(--muted)}
+.ai .pn.s2{font-size:max(9px, calc(var(--w) * .21));color:#c8a8f0}
 .ai .bar{width:86%;height:max(3px, calc(var(--w) * .08));background:rgba(255,255,255,.14);border-radius:99px;overflow:hidden}
 .ai .bar i{display:block;height:100%;background:var(--cyan);border-radius:inherit}
-.ai.top .pn{color:var(--cyan);font-weight:700}
+.ai .bar.s2 i{background:#d4a5ff}
+.ai.top .pn:not(.s2){color:var(--cyan);font-weight:700}
+.ai .pn.s2.top2{color:#e5c8ff;font-weight:700}
 .act .ai{--w:calc(var(--hw) * 1.4);bottom:auto;top:calc(100% + .3cqw);width:60%}
 .ai-note{color:var(--muted);font-size:12px;margin:0}
 
@@ -1131,8 +1134,9 @@ function renderEffStage(main, st, pr){
         card.append(head, res); main.append(card); nx.focus({preventScroll:true});
       } else {
         const mini=h('div','mini '+(effRevAns.ok?'ok':'bad'));
-        const open=h('button','btn','查看牌理'); open.type='button'; open.onclick=()=>{cardOpen=true; renderStage()};
-        const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
+        mini.onclick=e=>e.stopPropagation();
+        const open=h('button','btn','查看牌理'); open.type='button'; open.onclick=e=>{e.stopPropagation(); cardOpen=true; renderStage()};
+        const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=e=>{e.stopPropagation(); next()};
         mini.append(h('strong',null,effRevAns.ok?'最优解':'差一点'), open, nx); st.append(mini);
       }
     }
@@ -1468,8 +1472,12 @@ function renderStage(){
   const myrow=h('div','myrow'), hand=h('div','hand');
   const all=[...q.hand.map((t,i)=>({t,i})), ...(q.draw?[{t:q.draw,i:'d'}]:[])];
   let pickMarked=false;
-  // Mortal 推荐率：同一种牌只在最后一张上标一次
-  const AI=done&&q.ai?Object.fromEntries(q.ai.map(x=>[x.a,x.p])):null, aiTop=q.ai&&q.ai.length?q.ai[0].a:null;
+  // NAGA / Mortal 推荐率：支持双蛇同时展示，同一种牌只在最后一张上标一次
+  const aisList=(done&&q.ais&&q.ais.length)?q.ais:(done&&q.ai&&q.ai.length?[{name:q.aiName||'Mortal',probs:q.ai}]:[]);
+  const AI=aisList[0]?Object.fromEntries(aisList[0].probs.map(x=>[x.a,x.p])):null;
+  const aiTop=aisList[0]&&aisList[0].probs.length?aisList[0].probs[0].a:null;
+  const AI2=aisList[1]?Object.fromEntries(aisList[1].probs.map(x=>[x.a,x.p])):null;
+  const ai2Top=aisList[1]&&aisList[1].probs.length?aisList[1].probs[0].a:null;
   // 同种牌有多张时，数字优先标在你点的那张，其次是实战切的那张，否则标最后一张
   const lastOf={}; all.forEach(({t},n)=>lastOf[t]=n);
   if(done && !isCall){
@@ -1479,9 +1487,16 @@ function renderStage(){
   const aiEl=(key,mark)=>{
     const box=h('span','ai'+(key===aiTop?' top':''));
     if(mark) box.append(h('span','mark','实战'));
-    if(AI&&key!=null){const p=AI[key]||0, bar=h('span','bar'), fill=h('i');
+    if(AI&&key!=null){
+      const p=AI[key]||0, bar=h('span','bar'), fill=h('i');
       fill.style.width=(p*100).toFixed(1)+'%'; bar.append(fill);
-      box.append(h('span','pn',fmtP(p)), bar)}
+      box.append(h('span','pn',fmtP(p)), bar);
+      if(AI2){
+        const p2=AI2[key]||0, bar2=h('span','bar s2'), fill2=h('i');
+        fill2.style.width=(p2*100).toFixed(1)+'%'; bar2.append(fill2);
+        box.append(h('span','pn s2'+(key===ai2Top?' top2':''),fmtP(p2)), bar2);
+      }
+    }
     return box;
   };
   // 立直题标记听牌宣言切牌；副露题高亮手里可用来碰/吃的候选牌
@@ -1553,8 +1568,9 @@ function renderStage(){
       nx.focus({preventScroll:true});
     } else {
       const mini=h('div','mini '+(answered.ok?'ok':'bad'));
-      const open=h('button','btn','查看解析'); open.type='button'; open.onclick=()=>{cardOpen=true; renderStage()};
-      const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=next;
+      mini.onclick=e=>e.stopPropagation();
+      const open=h('button','btn','查看解析'); open.type='button'; open.onclick=e=>{e.stopPropagation(); cardOpen=true; renderStage()};
+      const nx=h('button','btn primary','下一题'); nx.type='button'; nx.onclick=e=>{e.stopPropagation(); next()};
       mini.append(h('strong',null,answered.ok?'答对了':'不对'), open, nx); st.append(mini);
       nx.focus({preventScroll:true});
     }
@@ -1595,24 +1611,32 @@ function renderResult(q){
   const call=q.type!=='discard', nm=x=>call?(x==='不碰'?'跳过':x):tname(x);
   const v=h('div','verdict '+(answered.ok?'ok':'bad'));
   v.append(h('strong',null,answered.ok?'答对了':'不对'));
-  const aiLabel=q.aiName||'Mortal';
-  v.append(h('span',null,`你选：${nm(answered.t)}　正解：${q.answers.map(nm).join(' 或 ')}　实战：${nm(q.pick)}`+(q.ai&&q.ai.length?`　${aiLabel}：${nm(q.ai[0].a)} ${fmtP(q.ai[0].p)}`:'')));
+  const aisList=(q.ais&&q.ais.length)?q.ais:(q.ai&&q.ai.length?[{name:q.aiName||'Mortal',probs:q.ai}]:[]);
+  const aiSummary=aisList.map(m=>m.probs.length?`　${m.name}：${nm(m.probs[0].a)} ${fmtP(m.probs[0].p)}`:'').join('');
+  v.append(h('span',null,`你选：${nm(answered.t)}　正解：${q.answers.map(nm).join(' 或 ')}　实战：${nm(q.pick)}`+aiSummary));
   r.append(v);
   if(q.tags&&q.tags.length){const tg=h('div','tags'); tg.append(h('span','cat',q.category)); q.tags.forEach(t=>tg.append(h('span','tg',t))); r.append(tg)}
   r.append(h('p','lesson',q.lesson));
-  if(q.ai&&q.ai.length) r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的数字和数据条是 ${aiLabel} 的推荐率，只作对照，解析以下面的分析为准。`));
+  if(aisList.length>1){
+    r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的两条数字与色条分别为 ${aisList[0].name}（青条）与 ${aisList[1].name}（紫条）的推荐率。`));
+  } else if(aisList.length===1){
+    r.append(h('p','ai-note',(call?'按钮下方':'手牌上方')+`的数字和数据条是 ${aisList[0].name} 的推荐率，只作对照，解析以下面的分析为准。`));
+  }
   if(permNote()) r.append(h('p','ai-note',permNote()));
   if(q.situation) r.append(h('p','situ',q.situation));
   (q.explain||[]).forEach(t=>r.append(h('p',null,t)));
   if(q.options&&q.options.length){
     const w=h('div','optwrap'); const tb=h('table');
     const hasSafe=q.options.some(o=>o.safe);
-    const th=h('tr'); [call?'选择':'切牌','向听','有效牌',hasSafe?'备注':null].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
+    const shortAi=s=>s.replace(/^NAGA\((.+)\)$/,'$1').replace(/^白蛇·/,'').replace(/^黑蛇·/,'');
+    const aiMaps=aisList.map(m=>{const mp={}; m.probs.forEach(x=>{const k=call?x.a:base(x.a); mp[k]=(mp[k]||0)+x.p}); return mp});
+    const th=h('tr'); [call?'选择':'切牌','向听','有效牌',...aisList.map(m=>shortAi(m.name)),hasSafe?'备注':null].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
     q.options.forEach(o=>{
       const tr=h('tr'); const a=q.answers.some(x=>base(x)===base(o.cut)); const pk=base(q.pick)===base(o.cut);
       if(a) tr.className='ans'; else if(pk) tr.className='pick';
       const c=h('td',null,nm(o.cut)); if(a) c.append(h('span','tag','正解')); if(pk) c.append(h('span','tag b','实战'));
       tr.append(c, h('td',null,['听牌','一向听','二向听','三向听','四向听'][o.shanten]??o.shanten), h('td',null,o.ukeire==null?'—':o.ukeire+' 枚'+(o.ukStd!=null&&o.ukStd!==o.ukeire?`（一般形 ${o.ukStd}）`:'')));
+      aiMaps.forEach(mp=>{const k=call?o.cut:base(o.cut); tr.append(h('td',null,fmtP(mp[k]||0)))});
       if(hasSafe) tr.append(h('td',null,o.safe||''));
       tb.append(tr);
     });

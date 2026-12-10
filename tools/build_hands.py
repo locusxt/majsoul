@@ -158,13 +158,20 @@ def build(q,rep,st):
     if len(es)>1 and q['type']=='riichi':
         es=[e for e in es if (e['actual']['type']=='reach')==(o['pick']=='立直')] or es
     if len(es)==1:
-        acc={}
-        for x in es[0]['details']:
-            a=x['action']; t=a['type']
-            if q['type']=='riichi': k='立直' if t=='reach' else '不立直'
-            else: k=a['pai'] if t=='dahai' else {'pon':'碰','chi':'吃','daiminkan':'杠','none':'不碰','reach':'立直'}.get(t,t)
-            acc[k]=acc.get(k,0)+x['prob']
-        o['ai']=[{'a':k,'p':round(v,4)} for k,v in sorted(acc.items(),key=lambda x:-x[1])]
+        def _pack(dets):
+            acc={}
+            for x in dets:
+                a=x['action']; t=a['type']
+                if q['type']=='riichi': k='立直' if t=='reach' else '不立直'
+                else: k=a['pai'] if t=='dahai' else {'pon':'碰','chi':'吃','daiminkan':'杠','none':'不碰','reach':'立直'}.get(t,t)
+                acc[k]=acc.get(k,0)+x['prob']
+            return [{'a':k,'p':round(v,4)} for k,v in sorted(acc.items(),key=lambda x:-x[1])]
+        o['ai']=_pack(es[0]['details'])
+        if es[0].get('details_all') and rep.get('ai_names'):
+            ais=[]
+            for nm,dets in zip(rep['ai_names'], es[0]['details_all']):
+                if dets: ais.append({'name':nm,'probs':_pack(dets)})
+            if ais: o['ais']=ais
     else: print(f"  ! {q['id']}: Mortal 记录匹配到 {len(es)} 条，跳过推荐率")
     # 解析里的「N 枚」要能在选项表里找到
     nums={x for r in o.get('options',[]) for x in (r.get('ukeire'),r.get('ukStd')) if x is not None}

@@ -82,8 +82,52 @@ def get_dahai_probs(turn: dict, m: int) -> list[float] | None:
 
 
 def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -> dict:
-    raw_snake = naga["naga_types"].get(str(primary_model), "ニシキ")
+    naga_types = naga["naga_types"]
+    num_models = len(naga_types)
+    raw_snake = naga_types.get(str(primary_model), "ニシキ")
     short_zh = SNAKE_ZH.get(raw_snake, (raw_snake, raw_snake))[0]
+    ai_names = [
+        f"NAGA({SNAKE_ZH.get(naga_types.get(str(m), ''), (naga_types.get(str(m), str(m)), ''))[0]})"
+        for m in range(num_models)
+    ]
+
+    def _reach_details(turn, m, real_dahai):
+        arr = turn.get("reach") or []
+        if m >= len(arr) or arr[m] is None:
+            return None
+        r_raw = arr[m]
+        r_prob = r_raw / 10000.0 if r_raw > 1.0 else r_raw
+        return [
+            {"action": {"type": "reach"}, "prob": round(r_prob, 4)},
+            {"action": {"type": "dahai", "pai": real_dahai}, "prob": round(1.0 - r_prob, 4)},
+        ]
+
+    def _dahai_details(turn, m, hand):
+        probs = get_dahai_probs(turn, m)
+        if not probs:
+            return None
+        details = []
+        for i, p in enumerate(probs):
+            if p > 0.0001:
+                t_name = TILES[i]
+                if t_name in ("5m", "5p", "5s") and (t_name + "r") in hand and t_name not in hand:
+                    t_name = t_name + "r"
+                details.append({"action": {"type": "dahai", "pai": t_name}, "prob": round(p, 4)})
+        details.sort(key=lambda x: -x["prob"])
+        return details
+
+    def _huro_details(turn, m):
+        h_list = (turn.get("huro") or {}).get(str(me)) or []
+        if m >= len(h_list) or not h_list[m]:
+            return None
+        h_probs = h_list[m]
+        tot = sum(h_probs.values()) or 1.0
+        kind_map = {0: "none", 1: "chi", 2: "chi", 3: "chi", 4: "pon", 5: "daiminkan"}
+        agg = {}
+        for k_str, v in h_probs.items():
+            act_t = kind_map.get(int(k_str), "none")
+            agg[act_t] = agg.get(act_t, 0.0) + v / tot
+        return [{"action": {"type": k}, "prob": round(v, 4)} for k, v in sorted(agg.items(), key=lambda x: -x[1])]
 
     mjai_log = []
     review_kyokus = []
@@ -116,57 +160,41 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                     hand.remove(msg["pai"])
 
             if "reach" in turn and a == me and t_idx + 1 < len(kyoku):
-                r_raw = turn["reach"][primary_model]
-                if r_raw is not None:
+                d_all = [_reach_details(turn, m, msg.get("real_dahai")) for m in range(num_models)]
+                if d_all[primary_model]:
                     nxt = kyoku[t_idx + 1]["info"]["msg"]
-                    r_prob = r_raw / 10000.0 if r_raw > 1.0 else r_raw
                     entries.append({
                         "state": {"tehai": list(hand)},
                         "tile": msg.get("pai"),
                         "actual": {"type": "reach"} if nxt["type"] == "reach" else {"type": "dahai", "pai": msg.get("real_dahai")},
-                        "details": [
-                            {"action": {"type": "reach"}, "prob": round(r_prob, 4)},
-                            {"action": {"type": "dahai", "pai": msg.get("real_dahai")}, "prob": round(1.0 - r_prob, 4)},
-                        ],
+                        "details": d_all[primary_model],
+                        "details_all": d_all,
                     })
 
             if a == me and msg.get("real_dahai") is not None:
-                probs = get_dahai_probs(turn, primary_model)
-                if probs:
-                    details = []
-                    for i, p in enumerate(probs):
-                        if p > 0.0001:
-                            t_name = TILES[i]
-                            if t_name in ("5m", "5p", "5s") and (t_name + "r") in hand and t_name not in hand:
-                                t_name = t_name + "r"
-                            details.append({"action": {"type": "dahai", "pai": t_name}, "prob": round(p, 4)})
-                    details.sort(key=lambda x: -x["prob"])
+                d_all = [_dahai_details(turn, m, hand) for m in range(num_models)]
+                if d_all[primary_model]:
                     entries.append({
                         "state": {"tehai": list(hand)},
                         "tile": msg.get("pai") if tp == "tsumo" else None,
                         "actual": {"type": "dahai", "pai": msg["real_dahai"]},
-                        "details": details,
+                        "details": d_all[primary_model],
+                        "details_all": d_all,
                     })
 
             if "huro" in turn and str(me) in turn["huro"] and t_idx + 1 < len(kyoku):
-                h_probs = turn["huro"][str(me)][primary_model]
-                if h_probs:
+                d_all = [_huro_details(turn, m) for m in range(num_models)]
+                if d_all[primary_model]:
                     nxt = kyoku[t_idx + 1]["info"]["msg"]
                     if nxt["type"] == "reach_accepted" and t_idx + 2 < len(kyoku):
                         nxt = kyoku[t_idx + 2]["info"]["msg"]
-                    tot = sum(h_probs.values()) or 1.0
-                    kind_map = {0: "none", 1: "chi", 2: "chi", 3: "chi", 4: "pon", 5: "daiminkan"}
-                    agg = {}
-                    for k_str, v in h_probs.items():
-                        act_t = kind_map.get(int(k_str), "none")
-                        agg[act_t] = agg.get(act_t, 0.0) + v / tot
-                    details = [{"action": {"type": k}, "prob": round(v, 4)} for k, v in sorted(agg.items(), key=lambda x: -x[1])]
                     actual_t = nxt["type"] if nxt.get("actor") == me and nxt["type"] in ("chi", "pon", "daiminkan") else "none"
                     entries.append({
                         "state": {"tehai": list(hand)},
                         "tile": msg["pai"],
                         "actual": {"type": actual_t},
-                        "details": details,
+                        "details": d_all[primary_model],
+                        "details_all": d_all,
                     })
 
             if tp == "dahai" and a == me and msg["pai"] in hand:
@@ -177,6 +205,7 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
     return {
         "player_id": me,
         "ai_name": f"NAGA({short_zh})",
+        "ai_names": ai_names,
         "source_url": f"https://naga.dmv.nico/htmls/report_viewer.html?report_id={report_id}&tw={me}",
         "mjai_log": mjai_log,
         "review": {"kyokus": review_kyokus},

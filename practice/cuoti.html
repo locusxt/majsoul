@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .stage{
   --W:min(calc(100vw - 24px), calc((100dvh - 58px) * 4 / 3), 1440px);
   width:var(--W);aspect-ratio:4/3;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
-  --rw:3.6cqw; --cs:calc(var(--rw) * 6.4); --cy:35.5cqw; --dt:30.2cqw; --ds:42cqw; --bw:3.5cqw; --hw:5.8cqw; --mw:4.3cqw; --iw:3.2cqw;
+  --rw:3.2cqw; --cs:calc(var(--rw) * 6.9); --cy:35.5cqw; --dt:30.5cqw; --ds:41.5cqw; --bw:3.3cqw; --hw:5.8cqw; --mw:4.3cqw; --iw:3.2cqw;
   border:3px solid #2b2118;
   background:radial-gradient(ellipse 70% 75% at 50% 46%, var(--felt-c), var(--felt-e) 78%, var(--rim));
   box-shadow:inset 0 0 0 1px rgba(242,195,91,.22), inset 0 0 28px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.55)}
@@ -61,7 +61,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
   .stage{--W:min(calc(100vw - 8px), calc((100dvh - 96px) / 1.18), 760px);aspect-ratio:1/1.18;
-    --rw:5.4cqw; --cs:calc(var(--rw) * 6.2); --cy:48cqw; --dt:43.5cqw; --ds:43.5cqw; --bw:3.8cqw; --hw:6.7cqw; --mw:4.6cqw; --iw:3.4cqw}
+    --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:41.5cqw; --ds:42.5cqw; --bw:3.6cqw; --hw:6.7cqw; --mw:4.6cqw; --iw:3.4cqw}
   .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
   .hand{gap:calc(var(--hw) * .02)}
   .hand .gap{width:calc(var(--hw) * .26)}
@@ -163,8 +163,8 @@ button.tile[aria-disabled]{cursor:default}
 .seat .sc.behind{color:var(--cyan)}
 .stick{position:absolute;left:0;top:calc(var(--cs) / 2 + var(--rw) * .1);transform:translateX(-50%);width:calc(var(--cs) * .58);height:calc(var(--cs) * .052);border-radius:1cqw;background:var(--face);box-shadow:0 .2cqw .4cqw rgba(0,0,0,.45)}
 .stick::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--cs) * .036);height:calc(var(--cs) * .036);border-radius:50%;background:#d4231a;transform:translate(-50%,-50%)}
-.river{position:absolute;left:calc(var(--cs) / -2);top:calc(var(--cs) / 2 + var(--rw) * .56);display:grid;gap:calc(var(--rw) * .12)}
-.river .row{display:flex;align-items:flex-end;gap:calc(var(--rw) * .07)}
+.river{position:absolute;left:calc(var(--cs) / -2);top:calc(var(--cs) / 2 + var(--rw) * .65);display:grid;gap:calc(var(--rw) * .18)}
+.river .row{display:flex;align-items:flex-end;gap:calc(var(--rw) * .1)}
 .ohand{position:absolute;top:var(--dt);left:0;transform:translateX(-50%);display:flex;align-items:flex-end;gap:calc(var(--bw) * .5)}
 .p1 .ohand,.p3 .ohand{top:var(--ds)}
 .ohand .bks{display:flex;gap:1px}
@@ -255,7 +255,8 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   background:rgba(10,24,48,.88);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
 .eff-copy-btn:active,.eff-copy-btn.copied{background:var(--ok);border-color:var(--ok);color:#042414}
 .eff-board{position:absolute;left:2cqw;right:2cqw;top:13.5cqw;bottom:calc(var(--hw) * 1.55 + 3.6cqw);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;z-index:2;align-content:start}
-.eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .18) calc(var(--rw) * .1);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
+.eff-stage{--rw:4cqw}
+.eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .28) calc(var(--rw) * .16);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
 .eff-river .tile{cursor:pointer}
 .eff-river .tile.rv-bad{outline:calc(var(--rw) * .075) solid #ff5c5c;box-shadow:0 0 calc(var(--rw) * .35) rgba(255,77,79,.65)}
 .eff-river .tile.rv-bad::before{content:"";position:absolute;right:-.22cqw;top:-.22cqw;width:calc(var(--rw) * .28);height:calc(var(--rw) * .28);border-radius:50%;background:#ff4d4f;border:1px solid #fff;z-index:3;pointer-events:none}
@@ -299,6 +300,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-pill{padding:3px 8px;font-size:11px}
   .eff-copy-btn{padding:3px 8px;font-size:11px}
   .eff-board{top:15cqw;bottom:calc(var(--hw) * 1.48 + 3cqw);gap:6px}
+  .eff-stage{--rw:5.2cqw}
   .eff-river{padding:5px 7px}
   .eff-pairi-panel{padding:6px 8px;gap:5px}
   .mt .tile{--w:20px}

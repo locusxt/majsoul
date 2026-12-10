@@ -449,11 +449,33 @@ function countVis(tiles14, doraInd, river){
   return vis;
 }
 
+function isTenpaiFuriten(c13, rSet){
+  for(const r of rSet){
+    if(c13[r]>=4) continue;
+    c13[r]++;
+    const win=shantenAll(c13)===-1;
+    c13[r]--;
+    if(win) return true;
+  }
+  return false;
+}
+function hasNonFuritenTenpai(c14, rSet){
+  for(let j=0;j<34;j++){
+    if(c14[j]===0) continue;
+    c14[j]--;
+    const ok=shantenAll(c14)===0&&!isTenpaiFuriten(c14, rSet);
+    c14[j]++;
+    if(ok) return true;
+  }
+  return false;
+}
+
 function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   const vis=countVis(tiles14, doraInd, river);
   const doraBase=doraInd?nextDora(doraInd):null;
   const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));
+  const riverSet=new Set((river||[]).map(d=>EFF_IDX[base(d.t||d)]));
   const redOnly=new Set();
   for(const r of ['5m','5p','5s']){
     if(tiles14.includes(r+'r')&&!tiles14.includes(r)) redOnly.add(r);
@@ -463,14 +485,21 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   for(const cut of seen){
     c[cut]--;
     const s=shantenAll(c), ss=shantenStd(c), sc=shantenChiitoi(c);
-    let u=0, us=0; const tiles=[];
+    const rWithCut=new Set(riverSet); rWithCut.add(cut);
+    const furiten0=(s===0)&&isTenpaiFuriten(c, rWithCut);
+    let u=0, us=0, uF=0; const tiles=[];
     for(let i=0;i<34;i++){
       if(c[i]>=4) continue;
       const left=Math.max(0,4-vis[i]);
       if(left<=0) continue;
       c[i]++;
       const ns=shantenAll(c), nss=shantenStd(c);
-      if(ns<s){u+=left; tiles.push({t:EFF_ORDER[i],left})}
+      if(ns<s){
+        u+=left;
+        const isF=furiten0||(s===1&&rWithCut.size>0&&!hasNonFuritenTenpai(c, rWithCut));
+        if(isF) uF+=left;
+        tiles.push({t:EFF_ORDER[i],left,f:isF});
+      }
       if(nss<ss) us+=left;
       c[i]--;
     }
@@ -480,10 +509,12 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
     const isYaku=yakuSet.has(tStr);
     const isGuest=cut>=27&&!isYaku;
     const isMid=cut<27&&(cut%9>=2&&cut%9<=6);
-    rows.push({cut:tStr, s, ss, sc, u, us, tiles, isDora, isRed:redOnly.has(tStr), isYaku, isGuest, isMid});
+    // 振听进张只能自摸，折算为 0.25 倍权重（确保非振听优先于振听）
+    const uScore=(u-uF)+uF*0.25;
+    rows.push({cut:tStr, s, ss, sc, u, us, uF, uScore, furiten0, tiles, isDora, isRed:redOnly.has(tStr), isYaku, isGuest, isMid});
   }
-  // 天凤牌理排序：向听最小 → 有效枚数最多 → 一般形向听更好 → 一般形枚数更多 → 留宝牌/赤宝牌 → 先切客风 → 先切边张留役牌/中张
-  rows.sort((a,b)=>a.s-b.s||b.u-a.u||a.ss-b.ss||b.us-a.us||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+  // 天凤牌理排序：向听最小 → 振听折算有效分最高 → 总枚数 → 一般形向听/枚数 → 留宝牌 → 先切客风 → 留役牌/中张
+  rows.sort((a,b)=>a.s-b.s||b.uScore-a.uScore||b.u-a.u||a.ss-b.ss||b.us-a.us||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
   return rows;
 }
 
@@ -557,8 +588,12 @@ function buildEffExplain(tiles14, rows, ansRow, doraInd){
 
   if(ansRow.s>best.s){
     lines.push(`切 ${tname(ansRow.cut)} 会把手牌从「${sName(best.s)}」退回「${sName(ansRow.s)}」，直接慢了一步。`);
-  } else if(ansRow.u<best.u){
-    lines.push(`同为「${sName(best.s)}」，最优切 ${bestCuts.map(tname).join(' 或 ')} 有 ${best.u} 枚有效牌，你切 ${tname(ansRow.cut)} 只有 ${ansRow.u} 枚（少了 ${best.u-ansRow.u} 枚）。`);
+  } else if(ansRow.uScore<best.uScore){
+    if(ansRow.uF>0&&ansRow.u>=best.u){
+      lines.push(`切 ${tname(ansRow.cut)} 表面有 ${ansRow.u} 枚，但其中 ${ansRow.uF} 枚进张会变成振听（非振听仅 ${ansRow.u-ansRow.uF} 枚），不如切 ${bestCuts.map(tname).join(' 或 ')}（非振听 ${best.u-best.uF} 枚）。`);
+    } else {
+      lines.push(`同为「${sName(best.s)}」，最优切 ${bestCuts.map(tname).join(' 或 ')} 有 ${best.u} 枚有效牌，你切 ${tname(ansRow.cut)} 只有 ${ansRow.u} 枚（少了 ${best.u-ansRow.u} 枚）。`);
+    }
   } else {
     lines.push(`切 ${tname(ansRow.cut)} 保持「${sName(best.s)}」最大有效进张（${best.u} 枚）。`);
   }
@@ -706,14 +741,16 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
   const th=h('tr'); ['切牌','向听','有效牌','进张（天凤牌理）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
-    const isBest=x.s===bestS&&x.u===bestU, isPick=x.cut===pickCut;
+    const isBest=x.s===bestS&&x.uScore===rows[0].uScore, isPick=x.cut===pickCut;
     if(isBest) tr.className='ans'; else if(isPick) tr.className='pick';
     const c=h('td',null,tname(x.cut));
     if(x.isDora) c.append(h('span','tag','宝'));
     if(x.isYaku) c.append(h('span','tag','役'));
+    if(x.furiten0) c.append(h('span','tag b','振听'));
     if(isBest) c.append(h('span','tag','最优'));
     if(isPick&&!isBest) c.append(h('span','tag b','你切'));
-    const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+(x.ss===x.s&&x.us!==x.u?`（一般 ${x.us}）`:''));
+    const fNote=(!x.furiten0&&x.uF>0)?`（振听${x.uF}）`:(x.ss===x.s&&x.us!==x.u?`（一般${x.us}）`:'');
+    const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+fNote);
     const prev=h('td');
     if(x.s===bestS){
       const mt=h('div','mini-tiles');
@@ -894,7 +931,7 @@ function renderEffStage(main, st, pr){
     if(G.lastFb){
       const fb=G.lastFb, r=fb.row, best=fb.rows[0];
       const hd=h('div','eff-fb-head');
-      const verdict=fb.ok?`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`:(r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`:`✗ 第${fb.turn}打 切${tname(r.cut)} 少了 ${fb.bestU-r.u} 枚`);
+      const verdict=fb.ok?`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`:(r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`:r.furiten0?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听！`:(r.uF>0&&r.u>=fb.bestU?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听进张过多（${r.uF} 枚振听）`:`✗ 第${fb.turn}打 切${tname(r.cut)} 少了 ${fb.bestU-r.u} 枚`));
       hd.append(h('strong',fb.ok?'ok':'bad',verdict));
       const cpPrev=h('button','eff-copy-btn','复制上打牌码'); cpPrev.type='button';
       cpPrev.onclick=e=>{e.stopPropagation(); copyMpsz(fb.mpsz, cpPrev)};
@@ -994,9 +1031,9 @@ function playEffDiscard(t, key){
   const full=[...G.hand, G.draw];
   const snap={hand:[...G.hand], draw:G.draw, wall:[...G.wall], turn:G.turn, tenpaiTurn:G.tenpaiTurn, log:G.log.map(x=>({...x})), lastFb:G.lastFb};
   const rows=analyzePairi(full, G.doraInd, G.river, G.roundWind, G.seatWind);
-  const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
+  const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.uScore===best.uScore).map(r=>r.cut);
   const row=rows.find(r=>r.cut===base(t));
-  const ok=row.s===best.s&&row.u===best.u;
+  const ok=row.s===best.s&&row.uScore===best.uScore;
 
   effState.tries++;
   if(ok){effState.ok++; effState.streak++; if(effState.streak>effState.bestStreak) effState.bestStreak=effState.streak}

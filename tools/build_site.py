@@ -7,10 +7,19 @@ shutil.rmtree(out,ignore_errors=True); os.makedirs(out)
 page=open(os.path.join(src,'cuoti.html'),encoding='utf-8').read()
 head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+      '<meta name="theme-color" content="#081224">'
+      '<meta name="apple-mobile-web-app-capable" content="yes">'
+      '<meta name="mobile-web-app-capable" content="yes">'
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
+      '<meta name="apple-mobile-web-app-title" content="雀魂错题">'
+      '<link rel="manifest" href="manifest.webmanifest">'
+      '<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">'
+      '<link rel="icon" type="image/png" href="icon-180.png">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
-open(os.path.join(out,'index.html'),'w',encoding='utf-8').write(head+page+'</body></html>')
-shutil.copy(os.path.join(src,'hands.json'),out)
+sw_reg="<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script>"
+open(os.path.join(out,'index.html'),'w',encoding='utf-8').write(head+page+sw_reg+'</body></html>')
+for fn in ('hands.json','tiles.js','manifest.webmanifest','sw.js','icon-180.png','icon-512.png'):
+    shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
-shutil.copy(os.path.join(src,'tiles.js'),out)
 open(os.path.join(out,'.nojekyll'),'w').close()
 print('site →',os.path.abspath(out))

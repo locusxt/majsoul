@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#13294d"/>
+      <stop offset="100%" stop-color="#071122"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#5cc8f0" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#5cc8f0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#fffef9"/>
+      <stop offset="100%" stop-color="#eee3cb"/>
+    </linearGradient>
+    <linearGradient id="jade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2c7a62"/>
+      <stop offset="100%" stop-color="#184a3c"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffe29a"/>
+      <stop offset="50%" stop-color="#e5b34c"/>
+      <stop offset="100%" stop-color="#b57f24"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <rect x="20" y="20" width="472" height="472" rx="92" fill="none" stroke="url(#gold)" stroke-width="6" stroke-opacity="0.55"/>
+
+  <!-- Tile shadow -->
+  <rect x="122" y="88" width="272" height="366" rx="34" fill="#000" fill-opacity="0.45"/>
+  <!-- Tile jade back -->
+  <rect x="118" y="82" width="276" height="364" rx="34" fill="url(#jade)"/>
+  <!-- Tile ivory face -->
+  <rect x="118" y="64" width="276" height="354" rx="32" fill="url(#face)"/>
+  <rect x="121" y="67" width="270" height="348" rx="29" fill="none" stroke="#fff" stroke-width="3" stroke-opacity="0.7"/>
+
+  <!-- Classic Red Dragon (中) -->
+  <g fill="#c92229">
+    <!-- Outer frame (口) -->
+    <path d="M168 158 C168 148 176 142 188 142 L324 142 C336 142 344 148 344 158 L336 254 C335 264 327 270 316 270 L196 270 C185 270 177 264 176 254 Z M204 174 L208 238 L304 238 L308 174 Z"/>
+    <!-- Vertical stroke (丨) -->
+    <path d="M238 98 C238 90 245 86 256 86 C267 86 274 90 274 98 L272 374 C272 384 265 390 256 390 C247 390 240 384 240 374 Z"/>
+  </g>
+</svg>

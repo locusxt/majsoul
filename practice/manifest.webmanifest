@@ -1,0 +1,13 @@
+{
+  "name": "雀魂错题本 · 牌效训练器",
+  "short_name": "雀魂错题",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081224",
+  "theme_color": "#081224",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

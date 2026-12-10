@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .stage{
   --W:min(calc(100vw - 24px), calc((100dvh - 58px) * 4 / 3), 1440px);
   width:var(--W);aspect-ratio:4/3;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
-  --rw:3.2cqw; --cs:calc(var(--rw) * 6.9); --cy:35.5cqw; --dt:30.5cqw; --ds:41.5cqw; --bw:3.3cqw; --hw:5.8cqw; --mw:4.3cqw; --iw:3.2cqw;
+  --rw:3.2cqw; --cs:calc(var(--rw) * 6.9); --cy:35.5cqw; --dt:30.5cqw; --ds:42cqw; --bw:4cqw; --hw:5.6cqw; --mw:4.2cqw; --iw:3.2cqw;
   border:3px solid #2b2118;
   background:radial-gradient(ellipse 70% 75% at 50% 46%, var(--felt-c), var(--felt-e) 78%, var(--rim));
   box-shadow:inset 0 0 0 1px rgba(242,195,91,.22), inset 0 0 28px rgba(0,0,0,.45), 0 12px 32px rgba(0,0,0,.55)}
@@ -61,7 +61,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
   .stage{--W:min(calc(100vw - 8px), calc((100dvh - 96px) / 1.18), 760px);aspect-ratio:1/1.18;
-    --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:41.5cqw; --ds:42.5cqw; --bw:3.6cqw; --hw:6.7cqw; --mw:4.6cqw; --iw:3.4cqw}
+    --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:42cqw; --ds:43cqw; --bw:4.4cqw; --hw:6.35cqw; --mw:4.4cqw; --iw:3.4cqw}
   .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
   .hand{gap:calc(var(--hw) * .02)}
   .hand .gap{width:calc(var(--hw) * .26)}
@@ -91,7 +91,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   border-radius:calc(var(--w) * .12);
   box-shadow:inset 0 calc(var(--w) * -.03) 0 rgba(0,0,0,.08), 0 calc(var(--w) * .09) 0 var(--back), 0 calc(var(--w) * .13) calc(var(--w) * .12) rgba(0,0,0,.45)}
 .tile.back{background:linear-gradient(170deg, var(--back), var(--back2));box-shadow:0 calc(var(--w) * .09) 0 var(--face2), 0 calc(var(--w) * .13) calc(var(--w) * .12) rgba(0,0,0,.45)}
-.tile.rv{--w:var(--rw)} .tile.bk{--w:var(--bw);height:calc(var(--w) * .9)} .tile.om{--w:var(--bw)} .tile.in{--w:var(--iw)} .tile.my{--w:var(--mw)}
+.tile.rv{--w:var(--rw)} .tile.bk{--w:var(--bw);height:calc(var(--w) * 1.05)} .tile.om{--w:var(--bw)} .tile.in{--w:var(--iw)} .tile.my{--w:var(--mw)}
 .hand .tile{box-shadow:inset 0 calc(var(--w) * .04) 0 rgba(255,255,255,.85), inset 0 calc(var(--w) * -.04) 0 rgba(0,0,0,.1), 0 calc(var(--w) * .1) 0 var(--back), 0 calc(var(--w) * .15) calc(var(--w) * .14) rgba(0,0,0,.5)}
 .tile.tg{filter:brightness(.74) saturate(.78)}
 .tile.dora::after,.tile.same::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none}

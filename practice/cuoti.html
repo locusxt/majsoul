@@ -259,7 +259,9 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-river .empty-rv{color:var(--muted);font-size:12px;opacity:.85}
 .eff-pairi-panel{min-height:0;overflow:auto;background:rgba(7,16,34,.82);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px;align-content:start}
 .eff-pairi-panel.ok{border-color:rgba(85,214,143,.45)}
+.eff-pairi-panel.warn{border-color:rgba(242,195,91,.55)}
 .eff-pairi-panel.bad{border-color:rgba(255,140,114,.55)}
+.eff-hint{margin:0;font-size:12px;color:var(--gold);line-height:1.5}
 .eff-fb-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;font-size:13px}
 .eff-fb-head strong{font-family:var(--font-display);font-size:15px}
 .eff-fb-head .ok{color:var(--ok)} .eff-fb-head .bad{color:var(--bad)} .eff-fb-head .gold{color:var(--gold)}
@@ -745,40 +747,87 @@ function pickEffReview(){
   loadEffReview(m);
 }
 
+function isBestEffRow(best, r){
+  if(!best||!r) return false;
+  if(r.s!==best.s||r.uScore!==best.uScore) return false;
+  if(r.isDora&&!best.isDora) return false;
+  if(r.isYaku&&best.isGuest) return false;
+  return true;
+}
+
+function judgeEffCut(rows, row){
+  const best=rows[0];
+  if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
+  if(row.uScore<best.uScore){
+    const reason=(row.furiten0||(row.uF>0&&row.u>=best.u))?'furiten':'uke';
+    return {ok:false, reason, warn:null};
+  }
+  if(row.isDora&&!best.isDora) return {ok:false, reason:'dora', warn:null};
+  if(row.isYaku&&best.isGuest) return {ok:false, reason:'yaku', warn:null};
+  if(best.u2&&row.u2&&(best.u2-row.u2)>=2) return {ok:true, reason:null, warn:'u2'};
+  return {ok:true, reason:null, warn:null};
+}
+
+function getPracticalHint(tiles14, rows, ansRow){
+  const best=rows[0];
+  if(!best||!best.isYaku||best.s<2) return null;
+  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
+  if(c[EFF_IDX[best.cut]]!==1) return null;
+  const isoTerms=[];
+  for(let su=0;su<3;su++){
+    const i1=su*9, i9=su*9+8;
+    if(c[i1]===1&&c[i1+1]===0&&c[i1+2]===0) isoTerms.push(EFF_ORDER[i1]);
+    if(c[i9]===1&&c[i9-1]===0&&c[i9-2]===0) isoTerms.push(EFF_ORDER[i9]);
+  }
+  if(!isoTerms.length) return null;
+  if(isoTerms.includes(ansRow.cut)){
+    return `实战提示：纯门清牌效切役牌 ${tname(best.cut)} 多 ${best.u-ansRow.u} 枚；不过四人实战若打算碰役牌加速，先切孤张 ${tname(ansRow.cut)} 留役牌也很常见。`;
+  }
+  if(ansRow.cut===best.cut){
+    return `实战提示：门清模式切役牌 ${tname(best.cut)} 牌效最大；四人实战中若想留役牌碰牌加速，常会先切孤张 ${isoTerms.map(tname).join('/')}。`;
+  }
+  return null;
+}
+
 function loadEffReview(m){
   const full=[...m.hand, m.draw];
   const rw=m.roundWind||'东', sw=m.seatWind||'东';
   const rows=analyzePairi(full, m.doraInd||null, m.river||[], rw, sw);
-  const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
+  const best=rows[0], bestCuts=rows.filter(r=>isBestEffRow(best,r)).map(r=>r.cut);
   effRev={id:m.id, hand:[...m.hand], draw:m.draw, doraInd:m.doraInd||null, roundWind:rw, seatWind:sw, river:m.river||[], rows, bestS:best.s, bestU:best.u, bestCuts};
   effRevAns=null; sel=null; cardOpen=true;
 }
 
 function buildEffExplain(tiles14, rows, ansRow, doraInd){
   const best=rows[0], sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
-  const bestCuts=rows.filter(r=>r.s===best.s&&r.u===best.u).map(r=>r.cut);
+  const bestCuts=rows.filter(r=>isBestEffRow(best,r)).map(r=>r.cut);
+  const j=judgeEffCut(rows, ansRow);
   const lines=[];
   const cnt={}; tiles14.forEach(t=>{const b=base(t); cnt[b]=(cnt[b]||0)+1});
   const pairs=Object.keys(cnt).filter(k=>cnt[k]>=2);
 
-  if(ansRow.s>best.s){
+  if(j.reason==='reg'){
     lines.push(`切 ${tname(ansRow.cut)} 会把手牌从「${sName(best.s)}」退回「${sName(ansRow.s)}」，直接慢了一步。`);
-  } else if(ansRow.uScore<best.uScore){
-    if(ansRow.uF>0&&ansRow.u>=best.u){
-      lines.push(`切 ${tname(ansRow.cut)} 表面有 ${ansRow.u} 枚，但其中 ${ansRow.uF} 枚进张会变成振听（非振听仅 ${ansRow.u-ansRow.uF} 枚），不如切 ${bestCuts.map(tname).join(' 或 ')}（非振听 ${best.u-best.uF} 枚）。`);
-    } else {
-      lines.push(`同为「${sName(best.s)}」，最优切 ${bestCuts.map(tname).join(' 或 ')} 有 ${best.u} 枚有效牌，你切 ${tname(ansRow.cut)} 只有 ${ansRow.u} 枚（少了 ${best.u-ansRow.u} 枚）。`);
-    }
+  } else if(j.reason==='furiten'){
+    lines.push(`切 ${tname(ansRow.cut)} 表面有 ${ansRow.u} 枚，但其中 ${ansRow.uF} 枚进张会变成振听（非振听仅 ${ansRow.u-ansRow.uF} 枚），不如切 ${bestCuts.map(tname).join(' 或 ')}（非振听 ${best.u-best.uF} 枚）。`);
+  } else if(j.reason==='uke'){
+    lines.push(`同为「${sName(best.s)}」，最优切 ${bestCuts.map(tname).join(' 或 ')} 有 ${best.u} 枚有效牌，你切 ${tname(ansRow.cut)} 只有 ${ansRow.u} 枚（少了 ${best.u-ansRow.u} 枚）。`);
+  } else if(j.reason==='dora'){
+    lines.push(`同为「${sName(best.s)}」${best.u} 枚进张，但 ${tname(ansRow.cut)} 是${ansRow.isRed?'赤宝牌':'宝牌'}，应改切 ${bestCuts.map(tname).join(' 或 ')} 保留打点。`);
+  } else if(j.reason==='yaku'){
+    lines.push(`同为「${sName(best.s)}」${best.u} 枚进张，但 ${tname(ansRow.cut)} 是役牌，应先切客风 ${bestCuts.map(tname).join(' 或 ')} 保留役牌。`);
+  } else if(j.warn==='u2'){
+    lines.push(`1 步进张并列 ${best.u} 枚，但切 ${tname(best.cut)} 的两步平均进张（${best.u2} 枚）高于切 ${tname(ansRow.cut)}（${ansRow.u2} 枚），好形改良更好。`);
   } else {
     lines.push(`切 ${tname(ansRow.cut)} 保持「${sName(best.s)}」最大有效进张（${best.u} 枚）。`);
   }
 
-  if(ansRow.cut!==best.cut){
+  if(ansRow.cut!==best.cut && j.reason!=='dora' && j.reason!=='yaku'){
     if(cnt[ansRow.cut]===2 && pairs.length===1){
       lines.push(`结构提示：${tname(ansRow.cut)} 是手里唯一的雀头，拆唯一雀头容易直接退向听或大幅丢进张。`);
     } else if(EFF_IDX[best.cut]>=27 && cnt[best.cut]===1 && EFF_IDX[ansRow.cut]<27){
       lines.push(`结构提示：手里还有孤张字牌 ${tname(best.cut)}，应先切孤张字牌，保留数牌联络。`);
-    } else if(doraInd && ansRow.cut===nextDora(doraInd)){
+    } else if(ansRow.isDora||(doraInd && ansRow.cut===nextDora(doraInd))){
       lines.push(`打点提示：${tname(ansRow.cut)} 是本局宝牌，尽量保留。`);
     } else if(best.ss===best.s && best.us!==best.u){
       lines.push(`结构提示：切 ${tname(best.cut)} 兼顾了七对子进张（共 ${best.u} 枚，纯一般形 ${best.us} 枚）。`);
@@ -786,6 +835,8 @@ function buildEffExplain(tiles14, rows, ansRow, doraInd){
       lines.push(`结构提示：这手牌已有 ${pairs.length} 组对子，走七对子路线（${sName(best.s)}）比一般形更快。`);
     }
   }
+  const ph=getPracticalHint(tiles14, rows, ansRow);
+  if(ph) lines.push(ph);
   return lines;
 }
 
@@ -919,7 +970,7 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
   const th=h('tr'); ['切牌','向听','有效牌','进张（天凤牌理）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
-    const isBest=x.s===bestS&&x.uScore===rows[0].uScore, isPick=x.cut===pickCut;
+    const isBest=isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
     if(isBest) tr.className='ans'; else if(isPick) tr.className='pick';
     const c=h('td',null,tname(x.cut));
     if(x.isDora) c.append(h('span','tag','宝'));
@@ -990,7 +1041,7 @@ function renderEffStage(main, st, pr){
       if(windSetR.has(tb)) b.append(h('i','wmk','▲'));
       if(done){
         b.setAttribute('aria-disabled','true');
-        const r=rowMap[tb], isBest=r&&r.s===R.bestS&&r.u===R.bestU;
+        const r=rowMap[tb], isBest=isBestEffRow(R.rows[0], r);
         if(effRevAns.key===i) b.classList.add(effRevAns.ok?'right':'wrong');
         else if(!effRevAns.ok&&isBest) b.classList.add('right');
         if(lastOf[tb]===n&&r){
@@ -1017,7 +1068,8 @@ function renderEffStage(main, st, pr){
         bs.append(fold,nx); head.append(h('span','pos',`错题回顾 · ${R.roundWind}场 自风${R.seatWind}`), bs);
         const res=h('div','result'), r=effRevAns.row, best=R.rows[0];
         const v=h('div','verdict '+(effRevAns.ok?'ok':'bad'));
-        v.append(h('strong',null,effRevAns.ok?'最优解！':(r.s>R.bestS?'退向听了！':`少了 ${R.bestU-r.u} 枚`)),
+        const rvTitle=effRevAns.ok?(effRevAns.warn==='u2'?'1步并列（2步较差）':'最优解！'):(effRevAns.reason==='reg'?'退向听了！':effRevAns.reason==='dora'?'同进张误切宝牌！':effRevAns.reason==='yaku'?'应先切客风留役牌！':effRevAns.reason==='furiten'?'振听进张过多！':`少了 ${R.bestU-r.u} 枚`);
+        v.append(h('strong',null,rvTitle),
           h('span',null,`你切：${tname(r.cut)}（${r.u} 枚）　最优：${R.bestCuts.map(tname).join(' / ')}（${R.bestU} 枚）`));
         res.append(v);
         if(!effRevAns.ok&&r.s===R.bestS){
@@ -1076,7 +1128,8 @@ function renderEffStage(main, st, pr){
   }
   board.append(rv);
 
-  const panel=h('div','eff-pairi-panel'+(G.lastFb&&!ended?(G.lastFb.ok?' ok':' bad'):''));
+  const panelCls=G.lastFb&&!ended?(G.lastFb.ok?(G.lastFb.warn?' warn':' ok'):' bad'):'';
+  const panel=h('div','eff-pairi-panel'+panelCls);
   if(ended){
     const hd=h('div','eff-fb-head');
     hd.append(h('strong',G.won?'ok':'gold',G.won?`🎉 第 ${G.turn} 巡自摸和牌！`:'18 巡流局结束'));
@@ -1099,7 +1152,7 @@ function renderEffStage(main, st, pr){
       panel.append(h('p','ai-note','本局零失误！每一打都是最大有效牌。'));
     } else {
       const tb=h('table'); tb.innerHTML='<tr><th>巡目</th><th>你切</th><th>最优</th><th>差距</th></tr>';
-      errs.forEach(e=>{const tr=h('tr'); tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${e.reg?'退向听':'少'+e.lost+'枚'}</td>`; tb.append(tr)});
+      errs.forEach(e=>{const tr=h('tr'); const gap=e.reason==='reg'||e.reg?'退向听':e.reason==='dora'?'误切宝牌':e.reason==='yaku'?'先切役牌':e.reason==='furiten'?'振听':'少'+e.lost+'枚'; tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${gap}</td>`; tb.append(tr)});
       panel.append(tb);
     }
   } else {
@@ -1116,13 +1169,19 @@ function renderEffStage(main, st, pr){
     if(G.lastFb){
       const fb=G.lastFb, r=fb.row, best=fb.rows[0];
       const hd=h('div','eff-fb-head');
-      const verdict=fb.ok?`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`:(r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`:r.furiten0?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听！`:(r.uF>0&&r.u>=fb.bestU?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听进张过多（${r.uF} 枚振听）`:`✗ 第${fb.turn}打 切${tname(r.cut)} 少了 ${fb.bestU-r.u} 枚`));
-      hd.append(h('strong',fb.ok?'ok':'bad',verdict));
+      const verdict=fb.ok
+        ?(fb.warn==='u2'?`✓ 第${fb.turn}打 切${tname(r.cut)} 1步并列（2步较差）`:`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`)
+        :(fb.reason==='reg'||r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`
+          :fb.reason==='dora'?`✗ 第${fb.turn}打 切${tname(r.cut)} 同进张误切宝牌！`
+          :fb.reason==='yaku'?`✗ 第${fb.turn}打 切${tname(r.cut)} 应先切客风留役牌！`
+          :r.furiten0?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听！`
+          :(r.uF>0&&r.u>=fb.bestU?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听进张过多（${r.uF} 枚振听）`:`✗ 第${fb.turn}打 切${tname(r.cut)} 少了 ${fb.bestU-r.u} 枚`));
+      hd.append(h('strong',fb.ok?(fb.warn?'gold':'ok'):'bad',verdict));
       const cpPrev=h('button','eff-copy-btn','复制上打牌码'); cpPrev.type='button';
       cpPrev.onclick=e=>{e.stopPropagation(); copyMpsz(fb.mpsz, cpPrev)};
       hd.append(cpPrev); panel.append(hd);
 
-      if(!fb.ok&&r.s===fb.bestS){
+      if(!fb.ok&&r.s===fb.bestS&&fb.reason!=='dora'&&fb.reason!=='yaku'){
         const ys=new Set(r.tiles.map(x=>x.t)), lost=best.tiles.filter(x=>!ys.has(x.t));
         if(lost.length){
           const lb=h('div','lost-box'); lb.append(h('b',null,'漏掉进张：'));
@@ -1131,9 +1190,14 @@ function renderEffStage(main, st, pr){
         }
       }
       if(!fb.ok){
-        const tip=buildEffExplain(fb.full14, fb.rows, r, G.doraInd)[1];
-        if(tip) panel.append(h('p','ai-note',tip));
+        const ex=buildEffExplain(fb.full14, fb.rows, r, G.doraInd);
+        const note=(fb.reason==='dora'||fb.reason==='yaku')?ex[0]:ex[1];
+        if(note&&!note.startsWith('实战提示：')) panel.append(h('p','ai-note',note));
+      } else if(fb.warn==='u2'){
+        panel.append(h('p','eff-hint',`两步提示：1步并列 ${r.u} 枚，但切 ${tname(best.cut)} 的两步平均进张（${best.u2} 枚）高于切 ${tname(r.cut)}（${r.u2} 枚），好形改良更好。`));
       }
+      const pHint=getPracticalHint(fb.full14, fb.rows, r);
+      if(pHint) panel.append(h('p','eff-hint',pHint));
       panel.append(renderPairiTable(fb.rows, r.cut, fb.bestS, fb.bestU, 3));
     } else {
       panel.append(h('p','ai-note',`当前手牌 ${toMpsz(full14)}（${sName(curS)}）。直接点下方手牌连续摸打，每一步牌理会自动显示在这里，不弹窗打断。`));
@@ -1216,15 +1280,15 @@ function playEffDiscard(t, key){
   const full=[...G.hand, G.draw];
   const snap={hand:[...G.hand], draw:G.draw, wall:[...G.wall], turn:G.turn, tenpaiTurn:G.tenpaiTurn, log:G.log.map(x=>({...x})), lastFb:G.lastFb};
   const rows=analyzePairi(full, G.doraInd, G.river, G.roundWind, G.seatWind);
-  const best=rows[0], bestCuts=rows.filter(r=>r.s===best.s&&r.uScore===best.uScore).map(r=>r.cut);
+  const best=rows[0], bestCuts=rows.filter(r=>isBestEffRow(best,r)).map(r=>r.cut);
   const row=rows.find(r=>r.cut===base(t));
-  const ok=row.s===best.s&&row.uScore===best.uScore;
+  const j=judgeEffCut(rows, row), ok=j.ok;
 
   effState.tries++;
   if(ok){effState.ok++; effState.streak++; if(effState.streak>effState.bestStreak) effState.bestStreak=effState.streak}
   else {effState.streak=0}
 
-  G.log.push({turn:G.turn, cut:t, bestCuts, ok, reg:row.s>best.s, lost:best.u-row.u});
+  G.log.push({turn:G.turn, cut:t, bestCuts, ok, reason:j.reason, reg:row.s>best.s, lost:best.u-row.u});
 
   if(!ok){
     // 自动记入牌效错题本（保留当时的宝牌指示牌、方位与牌河）
@@ -1238,7 +1302,7 @@ function playEffDiscard(t, key){
       if(effState.mistakes.length>200) effState.mistakes.length=200;
     }
   }
-  const fb={ok, turn:G.turn, cut:t, row, rows, bestS:best.s, bestU:best.u, bestCuts, full14:[...full], mpsz:toMpsz(full)};
+  const fb={ok, reason:j.reason, warn:j.warn, turn:G.turn, cut:t, row, rows, bestS:best.s, bestU:best.u, bestCuts, full14:[...full], mpsz:toMpsz(full)};
   // 无论对错，直接按实际打出的牌继续摸打，并在上方内嵌牌理区实时展示本打牌理
   G.lastFb=fb;
   saveEff();
@@ -1249,7 +1313,7 @@ function playEffDiscard(t, key){
 function answerEffReview(t, key){
   const R=effRev;
   const row=R.rows.find(r=>r.cut===base(t));
-  const ok=row.s===R.bestS&&row.u===R.bestU;
+  const j=judgeEffCut(R.rows, row), ok=j.ok;
   effState.tries++;
   if(ok){effState.ok++; effState.streak++; if(effState.streak>effState.bestStreak) effState.bestStreak=effState.streak}
   else {effState.streak=0}
@@ -1261,7 +1325,7 @@ function answerEffReview(t, key){
     exist.lastAt=now;
   }
   saveEff();
-  effRevAns={cut:base(t), key, ok, row}; cardOpen=true; sel=null; renderAll();
+  effRevAns={cut:base(t), key, ok, reason:j.reason, warn:j.warn, row}; cardOpen=true; sel=null; renderAll();
 }
 
 function renderStage(){

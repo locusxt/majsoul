@@ -278,6 +278,13 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-summary div{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 4px}
 .eff-summary b{display:block;font-size:17px;color:var(--gold);font-variant-numeric:tabular-nums}
 .eff-summary span{font-size:11px;color:var(--muted)}
+.eff-yaku{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:6px 8px;border-radius:8px;background:rgba(242,195,91,.12);border:1px solid rgba(242,195,91,.4);font-size:12px}
+.eff-yaku b{color:var(--gold);font-family:var(--font-display);font-size:14px;margin-right:4px}
+.eff-yaku .yk{padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--fg);font-size:11px}
+.mpsz-bar{display:flex;gap:8px;align-items:center}
+.mpsz-bar input{flex:1;min-width:0;font:inherit;font-family:monospace;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--fg)}
+.mpsz-bar input:focus{outline:2px solid var(--cyan);border-color:transparent}
+.mpsz-err{color:var(--bad);font-size:12px;margin:0}
 .sheet-actions{display:flex;gap:8px;align-items:center}
 @media (max-aspect-ratio:1/1){
   .eff-hud{top:1.4cqw;right:1.4cqw;gap:4px}
@@ -305,6 +312,8 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-in" role="dialog" aria-label="全部题目">
     <div class="sheet-h"><b id="sheet-title">全部题目</b><div class="sheet-actions"><button class="btn" type="button" id="clear-eff" hidden>清空已掌握</button><button class="btn" type="button" id="closelist">关闭</button></div></div>
+    <div class="mpsz-bar" id="mpsz-bar" hidden><input type="text" id="mpsz-input" placeholder="输入14张牌码 如 677m440778p06779s" autocomplete="off" spellcheck="false"><button class="btn primary" type="button" id="mpsz-load">导入开打</button></div>
+    <p class="mpsz-err" id="mpsz-err" hidden></p>
     <table class="index"><thead id="index-head"><tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr></thead><tbody id="index"></tbody></table>
     <p class="foot" id="sheet-foot">随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。</p>
   </div>
@@ -404,6 +413,118 @@ function toMpsz(tiles){
     else g[b[1]].push(t.endsWith('r')?'0':b[0]);
   });
   return ['m','p','s','z'].filter(u=>g[u].length).map(u=>g[u].join('')+u).join('');
+}
+
+const Z_HON={'1':'E','2':'S','3':'W','4':'N','5':'P','6':'F','7':'C'};
+function parseMpsz(str){
+  const s=(str||'').trim().toLowerCase().replace(/\s+/g,'');
+  const out=[]; let buf=[];
+  for(const ch of s){
+    if(ch>='0'&&ch<='9'){buf.push(ch); continue}
+    if(ch==='m'||ch==='p'||ch==='s'){
+      if(!buf.length) return {err:'花色前缺少数字'};
+      for(const d of buf){
+        if(d==='0') out.push('5'+ch+'r');
+        else out.push(d+ch);
+      }
+      buf=[];
+    } else if(ch==='z'){
+      if(!buf.length) return {err:'z 前缺少数字'};
+      for(const d of buf){
+        if(!Z_HON[d]) return {err:`字牌只能是 1~7z（收到 ${d}z）`};
+        out.push(Z_HON[d]);
+      }
+      buf=[];
+    } else return {err:`无法识别字符 "${ch}"`};
+  }
+  if(buf.length) return {err:'末尾数字缺少花色（m/p/s/z）'};
+  if(out.length!==14) return {err:`需要正好 14 张牌（当前 ${out.length} 张）`};
+  const cnt=new Int32Array(34);
+  for(const t of out){const i=EFF_IDX[base(t)]; if(++cnt[i]>4) return {err:`${tname(t)} 超过 4 张`}}
+  return {tiles:out};
+}
+
+function evalWinYaku(tiles14, drawTile, doraInd, roundWind, seatWind){
+  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
+  const doraBase=doraInd?nextDora(doraInd):null;
+  const doraCnt=doraBase?tiles14.filter(t=>base(t)===doraBase).length:0;
+  const redCnt=tiles14.filter(t=>t.endsWith('r')).length;
+  const isTanyao=tiles14.every(t=>{const i=EFF_IDX[base(t)]; return i<27&&i%9>=1&&i%9<=7});
+  const suitsUsed=new Set(tiles14.map(t=>EFF_IDX[base(t)]<27?Math.floor(EFF_IDX[base(t)]/9):3));
+  const numSuits=[0,1,2].filter(s=>suitsUsed.has(s)).length;
+  const isChinitsu=numSuits===1&&!suitsUsed.has(3);
+  const isHonitsu=numSuits===1&&suitsUsed.has(3);
+
+  let best={fan:0, list:[]};
+  const tryScore=(list, fan)=>{if(fan>best.fan) best={fan, list}};
+
+  // 1. 七对子
+  if(shantenChiitoi(c)===-1){
+    const y=['门清自摸','七对子']; let f=3;
+    if(isTanyao){y.push('断幺九'); f+=1}
+    if(isChinitsu){y.push('清一色'); f+=6} else if(isHonitsu){y.push('混一色'); f+=3}
+    tryScore(y, f);
+  }
+
+  // 2. 标准形枚举所有合法 4 面子 + 1 雀头
+  const rwIdx=WIND_T[roundWind]?EFF_IDX[WIND_T[roundWind]]:-1;
+  const swIdx=WIND_T[seatWind]?EFF_IDX[WIND_T[seatWind]]:-1;
+  const drawIdx=EFF_IDX[base(drawTile)];
+  const melds=[];
+  function dfsWin(i, pairIdx){
+    while(i<34&&c[i]===0) i++;
+    if(i>=34){
+      if(melds.length!==4||pairIdx<0) return;
+      const y=['门清自摸']; let f=1;
+      const seqs=melds.filter(m=>m.t==='s'), trips=melds.filter(m=>m.t==='k');
+      // 役牌
+      const zName={27:'东',28:'南',29:'西',30:'北',31:'白',32:'发',33:'中'};
+      trips.forEach(m=>{
+        if(m.i>=31){y.push(`役牌·${zName[m.i]}`); f+=1}
+        if(m.i===rwIdx){y.push(`场风·${roundWind}`); f+=1}
+        if(m.i===swIdx){y.push(`自风·${seatWind}`); f+=1}
+      });
+      if(isTanyao){y.push('断幺九'); f+=1}
+      // 平和：4顺子 + 非役牌雀头 + 自摸牌组成两面听
+      const pairIsYaku=pairIdx>=31||pairIdx===rwIdx||pairIdx===swIdx;
+      const twoSided=seqs.some(m=>(drawIdx===m.i&&m.i%9<=5)||(drawIdx===m.i+2&&m.i%9>=1));
+      if(seqs.length===4&&!pairIsYaku&&twoSided){y.push('平和'); f+=1}
+      // 一杯口 / 两杯口
+      const seqCnt={}; seqs.forEach(m=>seqCnt[m.i]=(seqCnt[m.i]||0)+1);
+      const dupPairs=Object.values(seqCnt).reduce((a,v)=>a+Math.floor(v/2),0);
+      if(dupPairs===2){y.push('两杯口'); f+=3} else if(dupPairs===1){y.push('一杯口'); f+=1}
+      // 三暗刻 / 对对和
+      if(trips.length===4){y.push('四暗刻'); f+=13}
+      else if(trips.length===3){y.push('三暗刻'); f+=2}
+      // 一气通贯
+      for(let su=0;su<3;su++){
+        if(seqCnt[su*9]&&seqCnt[su*9+3]&&seqCnt[su*9+6]){y.push('一气通贯'); f+=2; break}
+      }
+      // 三色同顺
+      for(let n=0;n<=6;n++){
+        if(seqCnt[n]&&seqCnt[9+n]&&seqCnt[18+n]){y.push('三色同顺'); f+=2; break}
+      }
+      // 全带幺
+      const isTerm=idx=>idx<27&&(idx%9===0||idx%9===8);
+      const hasTermOrHon=m=>m.t==='k'?(m.i>=27||isTerm(m.i)):(m.i%9===0||m.i%9===6);
+      const hasPureTerm=m=>m.t==='k'?isTerm(m.i):(m.i%9===0||m.i%9===6);
+      if(seqs.length>0&&melds.every(hasPureTerm)&&isTerm(pairIdx)){y.push('纯全带幺九'); f+=3}
+      else if(seqs.length>0&&melds.every(hasTermOrHon)&&(pairIdx>=27||isTerm(pairIdx))){y.push('混全带幺九'); f+=2}
+      if(isChinitsu){y.push('清一色'); f+=6} else if(isHonitsu){y.push('混一色'); f+=3}
+      tryScore(y, f);
+      return;
+    }
+    if(c[i]>=3){c[i]-=3; melds.push({t:'k',i}); dfsWin(i,pairIdx); melds.pop(); c[i]+=3}
+    if(i<27&&i%9<=6&&c[i+1]>0&&c[i+2]>0){c[i]--;c[i+1]--;c[i+2]--; melds.push({t:'s',i}); dfsWin(i,pairIdx); melds.pop(); c[i]++;c[i+1]++;c[i+2]++}
+    if(pairIdx<0&&c[i]>=2){c[i]-=2; dfsWin(i,i); c[i]+=2}
+  }
+  dfsWin(0,-1);
+
+  const list=[...best.list]; let totalFan=best.fan;
+  if(doraCnt){list.push(`宝牌 ${doraCnt}`); totalFan+=doraCnt}
+  if(redCnt){list.push(`赤宝牌 ${redCnt}`); totalFan+=redCnt}
+  const tier=totalFan>=13?'累计役满':totalFan>=11?'三倍满':totalFan>=8?'倍满':totalFan>=6?'跳满':totalFan>=5?'满贯':`${totalFan} 番`;
+  return {fan:totalFan, tier, list};
 }
 
 function copyMpsz(text, btn){
@@ -515,6 +636,45 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   }
   // 天凤牌理排序：向听最小 → 振听折算有效分最高 → 总枚数 → 一般形向听/枚数 → 留宝牌 → 先切客风 → 留役牌/中张
   rows.sort((a,b)=>a.s-b.s||b.uScore-a.uScore||b.u-a.u||a.ss-b.ss||b.us-a.us||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+
+  // 同向听、同有效分并列时（1~2 向听），计算两步平均进张（好形改良率）作为决胜排序
+  const b0=rows[0];
+  if(b0&&b0.s>=1&&b0.s<=2){
+    const tied=rows.filter(r=>r.s===b0.s&&r.uScore===b0.uScore);
+    if(tied.length>=2&&tied.length<=5){
+      tied.forEach(r=>{
+        const ci=EFF_IDX[r.cut]; c[ci]--;
+        let sum2=0;
+        for(const d of r.tiles){
+          const di=EFF_IDX[d.t]; c[di]++;
+          let bestNext=0;
+          for(let j=0;j<34;j++){
+            if(c[j]===0) continue;
+            c[j]--;
+            const s2=shantenAll(c);
+            if(s2===b0.s-1){
+              let un=0;
+              for(let k=0;k<34;k++){
+                if(c[k]>=4) continue;
+                const l2=Math.max(0,4-vis[k]-(k===di?1:0));
+                if(!l2) continue;
+                c[k]++;
+                if(shantenAll(c)<s2) un+=l2;
+                c[k]--;
+              }
+              if(un>bestNext) bestNext=un;
+            }
+            c[j]++;
+          }
+          sum2+=d.left*bestNext;
+          c[di]--;
+        }
+        c[ci]++;
+        r.u2=r.u?Math.round(sum2/r.u*10)/10:0;
+      });
+      rows.sort((a,b)=>a.s-b.s||b.uScore-a.uScore||(b.u2||0)-(a.u2||0)||b.u-a.u||a.ss-b.ss||b.us-a.us||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+    }
+  }
   return rows;
 }
 
@@ -542,6 +702,21 @@ function buildWall136(){
   }
   for(let i=w.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [w[i],w[j]]=[w[j],w[i]]}
   return w;
+}
+
+function loadCustomMpszGame(tiles14){
+  const wall=buildWall136();
+  for(const t of tiles14){
+    let i=wall.indexOf(t);
+    if(i<0) i=wall.findIndex(x=>base(x)===base(t));
+    if(i>=0) wall.splice(i,1);
+  }
+  const doraInd=wall.pop();
+  const draw=tiles14[13], hand=tiles14.slice(0,13).sort(effSort);
+  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
+  effSub='play';
+  effGame={roundWind:'东', seatWind:'南', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
+    tenpaiTurn:null, won:shantenAll(c)===-1, ryukyoku:false, log:[], lastFb:null};
 }
 
 function newEffGame(){
@@ -663,10 +838,12 @@ function renderFilters(){
 function renderIndex(){
   const box=document.getElementById('index'), head=document.getElementById('index-head');
   const clearBtn=document.getElementById('clear-eff');
+  const mpszBar=document.getElementById('mpsz-bar'), mpszErr=document.getElementById('mpsz-err');
   box.replaceChildren();
   if(mode==='eff'){
     document.getElementById('sheet-title').textContent=`牌效错题记录（${effState.mistakes.length}）`;
     clearBtn.hidden=!effState.mistakes.length;
+    mpszBar.hidden=false; mpszErr.hidden=true;
     head.innerHTML='<tr><th></th><th>手牌</th><th>曾切</th><th>最优</th><th>错/连对</th></tr>';
     document.getElementById('sheet-foot').textContent='摸打中每次切错的局面（含宝牌指示牌、方位与牌河）会自动记在这里。点击任意一条可立刻重练，连续答对 2 次标绿（已掌握）。';
     if(!effState.mistakes.length){
@@ -690,6 +867,7 @@ function renderIndex(){
   }
   document.getElementById('sheet-title').textContent='全部题目';
   clearBtn.hidden=true;
+  mpszBar.hidden=true; mpszErr.hidden=true;
   head.innerHTML='<tr><th></th><th>编号</th><th>加入时间</th><th>对局</th><th>题目</th><th>记录</th><th>上次做</th></tr>';
   document.getElementById('sheet-foot').textContent='随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。';
   const md=d=>d?d.slice(5).replace('-','/'):'–';
@@ -749,7 +927,7 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
     if(x.furiten0) c.append(h('span','tag b','振听'));
     if(isBest) c.append(h('span','tag','最优'));
     if(isPick&&!isBest) c.append(h('span','tag b','你切'));
-    const fNote=(!x.furiten0&&x.uF>0)?`（振听${x.uF}）`:(x.ss===x.s&&x.us!==x.u?`（一般${x.us}）`:'');
+    const fNote=(!x.furiten0&&x.uF>0)?`（振听${x.uF}）`:(x.u2?`（2步${x.u2}）`:(x.ss===x.s&&x.us!==x.u?`（一般${x.us}）`:''));
     const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+fNote);
     const prev=h('td');
     if(x.s===bestS){
@@ -904,6 +1082,13 @@ function renderEffStage(main, st, pr){
     hd.append(h('strong',G.won?'ok':'gold',G.won?`🎉 第 ${G.turn} 巡自摸和牌！`:'18 巡流局结束'));
     const nx=h('button','btn primary','下一局'); nx.type='button'; nx.style.padding='4px 12px'; nx.style.fontSize='12px'; nx.onclick=next;
     hd.append(nx); panel.append(hd);
+    if(G.won&&G.draw){
+      const yk=evalWinYaku([...G.hand,G.draw], G.draw, G.doraInd, G.roundWind, G.seatWind);
+      const yb=h('div','eff-yaku');
+      yb.append(h('b',null,`${yk.tier}（${yk.fan}番）`));
+      yk.list.forEach(name=>yb.append(h('span','yk',name)));
+      panel.append(yb);
+    }
     const tot=G.log.length, okCnt=G.log.filter(x=>x.ok).length;
     const rate=tot?Math.round(okCnt*100/tot)+'%':'–';
     const sum=h('div','eff-summary');
@@ -1325,6 +1510,17 @@ document.getElementById('clear-eff').onclick=()=>{
   if(effState.mistakes.length===before) effState.mistakes=[];
   saveEff(); renderAll();
 };
+const doMpszLoad=()=>{
+  const inp=document.getElementById('mpsz-input'), errEl=document.getElementById('mpsz-err');
+  const res=parseMpsz(inp.value);
+  if(res.err){errEl.textContent=res.err; errEl.hidden=false; return}
+  errEl.hidden=true; inp.value='';
+  loadCustomMpszGame(res.tiles);
+  document.getElementById('sheet').hidden=true;
+  renderAll();
+};
+document.getElementById('mpsz-load').onclick=doMpszLoad;
+document.getElementById('mpsz-input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault(); doMpszLoad()}};
 document.getElementById('nextbtn').onclick=()=>next();
 document.getElementById('listbtn').onclick=()=>{document.getElementById('sheet').hidden=false};
 document.getElementById('closelist').onclick=()=>{document.getElementById('sheet').hidden=true};

@@ -93,10 +93,18 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
 
     def _reach_details(turn, m, real_dahai):
         arr = turn.get("reach") or []
-        if m >= len(arr) or arr[m] is None:
+        r_prob = None
+        if m < len(arr) and arr[m] is not None:
+            r_raw = arr[m]
+            r_prob = r_raw / 10000.0 if r_raw > 1.0 else r_raw
+        else:
+            dd = turn.get("dahai_detail")
+            if dd and m < len(dd) and dd[m] is not None and len(dd[m]) >= 2:
+                s0, s1 = sum(dd[m][0]), sum(dd[m][1])
+                if s0 + s1 > 0:
+                    r_prob = s1 / (s0 + s1)
+        if r_prob is None:
             return None
-        r_raw = arr[m]
-        r_prob = r_raw / 10000.0 if r_raw > 1.0 else r_raw
         return [
             {"action": {"type": "reach"}, "prob": round(r_prob, 4)},
             {"action": {"type": "dahai", "pai": real_dahai}, "prob": round(1.0 - r_prob, 4)},
@@ -345,7 +353,16 @@ def analyze_player(naga: dict, me: int) -> None:
             # 2. Reach evaluation
             if a == me and "reach" in turn and t_idx + 1 < len(kyoku):
                 nxt = kyoku[t_idx + 1]["info"]["msg"]
-                r_vals = [(x / 10000.0 if x > 1.0 else x) if x is not None else None for x in turn["reach"]]
+                r_vals = []
+                dd_all = turn.get("dahai_detail") or []
+                for m in range(num_models):
+                    x = turn["reach"][m] if m < len(turn["reach"]) else None
+                    if x is not None:
+                        r_vals.append(x / 10000.0 if x > 1.0 else x)
+                    elif m < len(dd_all) and dd_all[m] is not None and len(dd_all[m]) >= 2 and (sum(dd_all[m][0]) + sum(dd_all[m][1])) > 0:
+                        r_vals.append(sum(dd_all[m][1]) / (sum(dd_all[m][0]) + sum(dd_all[m][1])))
+                    else:
+                        r_vals.append(None)
                 if any(p is not None and ((p > 0.5 and nxt["type"] not in ("reach", "ankan")) or (p < 0.5 and nxt["type"] == "reach")) for p in r_vals):
                     print(f"  [立直分歧] {k_str} 第{nd+1}打 实战={'立直' if nxt['type']=='reach' else '不立直'} | 手牌={' '.join(sorted(hands[me], key=idx))} | 推荐率={[round(x*100,1) if x is not None else None for x in r_vals]}")
 

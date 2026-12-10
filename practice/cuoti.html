@@ -254,7 +254,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-copy-btn{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;
   background:rgba(10,24,48,.88);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
 .eff-copy-btn:active,.eff-copy-btn.copied{background:var(--ok);border-color:var(--ok);color:#042414}
-.eff-board{position:absolute;left:2cqw;right:2cqw;top:13.5cqw;bottom:calc(var(--hw) * 1.55 + 3.6cqw);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;z-index:2;align-content:start}
+.eff-board{position:absolute;left:2cqw;right:2cqw;top:8.2cqw;bottom:calc(var(--hw) * 1.55 + 3.6cqw);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;z-index:2;align-content:start}
 .eff-stage{--rw:4cqw}
 .eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .28) calc(var(--rw) * .16);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
 .eff-river .tile{cursor:pointer}
@@ -299,7 +299,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-hud{top:1.4cqw;right:1.4cqw;gap:4px}
   .eff-pill{padding:3px 8px;font-size:11px}
   .eff-copy-btn{padding:3px 8px;font-size:11px}
-  .eff-board{top:15cqw;bottom:calc(var(--hw) * 1.48 + 3cqw);gap:6px}
+  .eff-board{top:9.5cqw;bottom:calc(var(--hw) * 1.48 + 3.6cqw);gap:6px}
   .eff-stage{--rw:5.2cqw}
   .eff-river{padding:5px 7px}
   .eff-pairi-panel{padding:6px 8px;gap:5px}
@@ -554,8 +554,9 @@ function buildEffLogText(G){
   } else if(G.ryukyoku){
     status=`${G.maxTurns}巡流局`;
   }
+  const doraPart=G.doraInd?` | 宝牌指示牌: ${tname(G.doraInd)}(宝牌${tname(nextDora(G.doraInd))})`:'';
   const lines=[
-    `【牌效训练日志】${G.roundWind}场 自风${G.seatWind} | 宝牌指示牌: ${tname(G.doraInd)}(宝牌${tname(nextDora(G.doraInd))}) | 第${G.turn}/${G.maxTurns}巡 | ${status}`,
+    `【牌效训练日志】${G.roundWind}场 自风${G.seatWind}${doraPart} | 第${G.turn}/${G.maxTurns}巡 | ${status}`,
     `当前手牌: ${toMpsz(full14)}${G.draw?' (摸 '+tname(G.draw)+')':''}`,
     `牌河: ${G.river.length?G.river.map(d=>tname(d.t)+(d.tg?'*':'')).join(' '):'空'}`
   ];
@@ -754,41 +755,35 @@ function buildWall136(){
   const w=[];
   for(let i=0;i<34;i++){
     const t=EFF_ORDER[i];
-    for(let k=0;k<4;k++){
-      w.push((k===0&&(t==='5m'||t==='5p'||t==='5s'))?t+'r':t);
-    }
+    for(let k=0;k<4;k++) w.push(t);
   }
   for(let i=w.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [w[i],w[j]]=[w[j],w[i]]}
   return w;
 }
 
 function loadCustomMpszGame(tiles14){
+  const norm14=tiles14.map(base);
   const wall=buildWall136();
-  for(const t of tiles14){
-    let i=wall.indexOf(t);
-    if(i<0) i=wall.findIndex(x=>base(x)===base(t));
+  for(const t of norm14){
+    const i=wall.indexOf(t);
     if(i>=0) wall.splice(i,1);
   }
-  const doraInd=wall.pop();
-  const draw=tiles14[13], hand=tiles14.slice(0,13).sort(effSort);
-  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
+  const draw=norm14[13], hand=norm14.slice(0,13).sort(effSort);
+  const c=new Int32Array(34); norm14.forEach(t=>c[EFF_IDX[t]]++);
   effSub='play';
-  effGame={roundWind:'东', seatWind:'南', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
+  effGame={roundWind:'东', seatWind:'东', doraInd:null, wall, hand, draw, river:[], turn:1, maxTurns:18,
     tenpaiTurn:null, won:shantenAll(c)===-1, ryukyoku:false, log:[], lastFb:null};
 }
 
 function newEffGame(){
   for(let tries=0;tries<30;tries++){
     const wall=buildWall136();
-    const doraInd=wall.pop();
     const hand=wall.splice(0,13).sort(effSort);
     const draw=wall.pop();
     const c=new Int32Array(34); [...hand,draw].forEach(t=>c[EFF_IDX[base(t)]]++);
     if(shantenAll(c)===-1) continue; // 跳过天和
-    const roundWind=Math.random()<0.5?'东':'南';
-    const seatWind=['东','南','西','北'][Math.floor(Math.random()*4)];
-    effGame={roundWind, seatWind, doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
-      tenpaiTurn:null, won:false, ryukyoku:false, log:[], lastFb:null, pauseErr:null, showPairi:false};
+    effGame={roundWind:'东', seatWind:'东', doraInd:null, wall, hand, draw, river:[], turn:1, maxTurns:18,
+      tenpaiTurn:null, won:false, ryukyoku:false, log:[], lastFb:null};
     return;
   }
 }
@@ -1068,12 +1063,7 @@ function renderEffStage(main, st, pr){
       return;
     }
     const R=effRev, done=!!effRevAns;
-    DORA=R.doraInd?new Set([nextDora(R.doraInd)]):new Set();
-    // 左上角场风 + 宝牌指示牌
-    const info=h('div','info'), top=h('div','top');
-    top.append(h('span','wind',R.roundWind));
-    const ts=h('div','ts'); for(let i=0;i<5;i++) ts.append(tile(i===0&&R.doraInd?R.doraInd:'back','in')); top.append(ts);
-    info.append(top); st.append(info);
+    DORA=new Set();
 
     const hud=h('div','eff-hud');
     const pill=h('span','eff-pill');
@@ -1157,19 +1147,13 @@ function renderEffStage(main, st, pr){
   // --- 子模式 1：一人持续摸打（单人麻将 + 内嵌实时天凤牌理，零弹窗打断） ---
   if(!effGame) newEffGame();
   const G=effGame;
-  DORA=new Set([nextDora(G.doraInd)]);
+  DORA=new Set();
   const ended=G.won||G.ryukyoku;
   const full14=G.draw?[...G.hand, G.draw]:[...G.hand];
-  const curRows=(!ended&&G.draw)?analyzePairi(full14, G.doraInd, G.river, G.roundWind, G.seatWind):null;
+  const curRows=(!ended&&G.draw)?analyzePairi(full14, null, G.river, G.roundWind, G.seatWind):null;
   const curS=G.won?-1:(curRows?curRows[0].s:0);
 
-  // 左上角：场风 + 宝牌指示牌
-  const info=h('div','info'), top=h('div','top');
-  top.append(h('span','wind',G.roundWind));
-  const ts=h('div','ts'); for(let i=0;i<5;i++) ts.append(tile(i===0?G.doraInd:'back','in')); top.append(ts);
-  info.append(top); st.append(info);
-
-  // 右上角：场风/自风/巡目/向听 + 一键复制 MPSZ 手牌编码
+  // 右上角：场风/自风/巡目/向听 + 一键复制 MPSZ / 日志
   const hud=h('div','eff-hud');
   const pill=h('span','eff-pill');
   pill.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
@@ -1184,7 +1168,7 @@ function renderEffStage(main, st, pr){
   const board=h('div','eff-board');
   const rv=h('div','eff-river');
   if(!G.river.length){
-    rv.append(h('span','empty-rv',`宝牌 ${tname(nextDora(G.doraInd))}`));
+    rv.append(h('span','empty-rv','第 1 巡 · 纯牌效'));
   } else {
     G.river.forEach((d,k)=>{
       const el=tile(d.t,'rv'+(d.tg?' tg':'')+(d.bad?' rv-bad':''));

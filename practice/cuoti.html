@@ -149,12 +149,18 @@ button.tile[aria-disabled]{cursor:default}
   background:linear-gradient(90deg, transparent, #ffd26a 25%, #ff9d2e 50%, #ffd26a 75%, transparent);
   box-shadow:0 0 1.1cqw rgba(255,180,60,.85);animation:turnglow 2.2s ease-in-out infinite}
 @keyframes turnglow{0%,100%{opacity:.65}50%{opacity:1}}
-.console .mid{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:calc(var(--cs) * .03)}
-.console .rd{font-family:var(--font-display);font-weight:900;font-size:calc(var(--cs) * .175);color:var(--cyan);line-height:1.05;text-shadow:0 0 1cqw rgba(127,224,245,.5)}
-.console .left{font-size:calc(var(--cs) * .09);color:var(--fg);opacity:.9;font-variant-numeric:tabular-nums}
+.console .mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:calc(var(--cs) * .035)}
+.console .rd-row{display:flex;align-items:baseline;gap:calc(var(--cs) * .045);line-height:1}
+.console .rd{font-family:var(--font-display);font-weight:900;font-size:calc(var(--cs) * .135);color:var(--cyan);line-height:1;text-shadow:0 0 1cqw rgba(127,224,245,.5)}
+.console .left{font-size:calc(var(--cs) * .082);color:var(--fg);opacity:.88;font-variant-numeric:tabular-nums}
+.console .cdora{display:flex;align-items:center;justify-content:center;gap:calc(var(--cs) * .025)}
+.console .cdora small{font-size:calc(var(--cs) * .072);color:var(--gold);font-weight:700;margin-right:calc(var(--cs) * .01)}
+.console .cdora .tile.in{--w:calc(var(--cs) * .135)}
+.console .ccnt{display:flex;gap:calc(var(--cs) * .07);font-size:calc(var(--cs) * .072);color:var(--muted);font-variant-numeric:tabular-nums;line-height:1}
+.console .ccnt b{color:var(--fg);font-weight:600}
 .pivot{position:absolute;left:50%;top:var(--cy);width:0;height:0}
 .pivot.p1{transform:rotate(-90deg)} .pivot.p2{transform:rotate(180deg)} .pivot.p3{transform:rotate(90deg)}
-.seat{position:absolute;left:0;top:calc(var(--cs) * .28);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--cs) * .045);white-space:nowrap;font-variant-numeric:tabular-nums}
+.seat{position:absolute;left:0;top:calc(var(--cs) * .33);transform:translateX(-50%);display:flex;align-items:center;gap:calc(var(--cs) * .04);white-space:nowrap;font-variant-numeric:tabular-nums}
 .seat .wd{font-family:var(--font-display);font-weight:900;font-size:calc(var(--cs) * .095);color:var(--muted);line-height:1.15;padding:0 calc(var(--cs) * .025);border-radius:.3cqw}
 .seat.oya .wd{background:#c8322b;color:#fff4d2;box-shadow:0 0 .5cqw rgba(220,60,45,.55)}
 .seat .sc{font-size:calc(var(--cs) * .102);font-weight:700;color:var(--fg)}
@@ -1395,18 +1401,22 @@ function renderStage(){
   const T=q.table, isCall=q.type!=='discard', done=answered&&answered.id===q.id;
   DORA=new Set(T.dora.map(nextDora));
 
-  // top-left: round wind, dora indicators, honba / kyotaku
-  const info=h('div','info'), top=h('div','top');
-  top.append(h('span','wind',T.round[0]));
-  const ts=h('div','ts'); for(let i=0;i<5;i++) ts.append(tile(T.dora[i]||'back','in')); top.append(ts);
-  const cnt=h('div','cnt'); cnt.append(h('span',null,'×'+T.honba)); const kt=h('span','kt','×'+T.kyotaku); cnt.append(kt);
-  info.append(top,cnt); st.append(info);
-
-  // table top: console, rivers, opponents
+  // table top: console (含局数/余牌/宝牌指示牌/本场供托), rivers, opponents
   const t3=h('div','top3d');
   const con=h('div','console'), mid=h('div','mid');
-  con.title='悬停或点击查看与自家分差';
-  mid.append(h('div','rd',T.round), h('div','left',`余 ${T.left}`));
+  con.title='点击查看与自家分差';
+  const rdRow=h('div','rd-row');
+  rdRow.append(h('span','rd',T.round), h('span','left',`余${T.left}`));
+  const cd=h('div','cdora');
+  cd.append(h('small',null,'指示'));
+  T.dora.forEach(d=>cd.append(tile(d,'in')));
+  mid.append(rdRow, cd);
+  if(T.honba||T.kyotaku){
+    const cc=h('div','ccnt');
+    if(T.honba) cc.append(h('span',null,`本${T.honba}`));
+    if(T.kyotaku) cc.append(h('span',null,`供${T.kyotaku}`));
+    mid.append(cc);
+  }
   con.append(mid); t3.append(con);
   const callSeat=isCall?['自己','下家','对家','上家'].indexOf(q.callFrom):-1;
   const rankOf=sc=>1+T.seats.filter(x=>x.score>sc).length;

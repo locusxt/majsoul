@@ -167,8 +167,12 @@ button.tile[aria-disabled]{cursor:default}
 .seat.me .sc{color:var(--gold)}
 .seat .sc.ahead{color:#ff9c7a}
 .seat .sc.behind{color:var(--cyan)}
-.stick{position:absolute;left:0;top:calc(var(--cs) / 2 + var(--rw) * .1);transform:translateX(-50%);width:calc(var(--cs) * .58);height:calc(var(--cs) * .052);border-radius:1cqw;background:var(--face);box-shadow:0 .2cqw .4cqw rgba(0,0,0,.45)}
+.seat .rtag{font-size:calc(var(--cs) * .068);font-weight:700;padding:0 calc(var(--cs) * .03);border-radius:.35cqw;background:#e03131;color:#fff;box-shadow:0 0 .6cqw rgba(255,60,60,.8);line-height:1.25}
+.stick{position:absolute;left:0;top:calc(var(--cs) / 2 + var(--rw) * .1);transform:translateX(-50%);width:calc(var(--cs) * .58);height:calc(var(--cs) * .052);border-radius:1cqw;background:var(--face);box-shadow:0 0 .7cqw rgba(255,65,65,.8), 0 .2cqw .4cqw rgba(0,0,0,.45)}
 .stick::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--cs) * .036);height:calc(var(--cs) * .036);border-radius:50%;background:#d4231a;transform:translate(-50%,-50%)}
+.pivot.riichi .ohand .bks{filter:drop-shadow(0 0 .9cqw rgba(255,58,58,.95)) drop-shadow(0 0 1.8cqw rgba(255,40,40,.65));animation:riichiglow 1.8s ease-in-out infinite}
+.pivot.riichi .ohand .tile.bk{outline:.22cqw solid rgba(255,95,95,.9);box-shadow:0 calc(var(--w) * .09) 0 var(--face2), 0 0 .8cqw rgba(255,60,60,.85)}
+@keyframes riichiglow{0%,100%{filter:drop-shadow(0 0 .75cqw rgba(255,58,58,.85)) drop-shadow(0 0 1.5cqw rgba(255,40,40,.5))}50%{filter:drop-shadow(0 0 1.25cqw rgba(255,80,80,1)) drop-shadow(0 0 2.4cqw rgba(255,45,45,.8))}}
 .river{position:absolute;left:calc(var(--cs) / -2);top:calc(var(--cs) / 2 + var(--rw) * .65);display:grid;gap:calc(var(--rw) * .18)}
 .river .row{display:flex;align-items:flex-end;gap:calc(var(--rw) * .1)}
 .ohand{position:absolute;top:var(--dt);left:0;transform:translateX(-50%);display:flex;align-items:flex-end;gap:calc(var(--bw) * .5)}
@@ -311,7 +315,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-pairi-panel{padding:6px 8px;gap:5px}
   .mt .tile{--w:20px}
 }
-@media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
+@media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}.pivot.riichi .ohand .bks{animation:none}}
 </style>
 
 <div class="app">
@@ -1422,10 +1426,12 @@ function renderStage(){
   const rankOf=sc=>1+T.seats.filter(x=>x.score>sc).length;
   const seatEls=[];
   T.seats.forEach((s,i)=>{
-    const pv=h('div','pivot p'+i);
+    const pv=h('div','pivot p'+i+(s.riichi?' riichi':''));
     const seat=h('div','seat'+(s.oya?' oya':'')+(i===0?' me':''));
     const wd=h('span','wd',s.wind), sc=h('span','sc',s.score);
-    seat.append(wd, sc); seat.title=s.label; pv.append(seat);
+    seat.append(wd, sc);
+    if(s.riichi) seat.append(h('span','rtag','立直'));
+    seat.title=s.label; pv.append(seat);
     seatEls.push({i, s, seat, wd, sc});
     if(s.riichi) pv.append(h('div','stick'));
     const rv=h('div','river'); let row=null;

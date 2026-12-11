@@ -6899,5 +6899,963 @@
   "added": "2026-12-11",
   "aiName": "NAGA(锦)",
   "game": "0e65df5c"
+ },
+ {
+  "id": "20261212-E1-0-4",
+  "date": "2026-12-12",
+  "category": "牌效",
+  "type": "discard",
+  "situation": "东1局 0 本场第 4 打，你是南家。宝牌指示牌 2m（宝牌 3m），刚摸到第二张 9p，手牌 4555668m 226799p 7s。",
+  "answers": [
+   "9p"
+  ],
+  "lesson": "已有完整断幺骨架与雀头（22p）时，果断拆掉多余的幺九对子（99p），不要切中张浮牌 7s 留 99p",
+  "explain": [
+   "牌效分析：切 7s 表面显示 2 向听 31 枚（一般形 22 枚），主要是因为 99p 凑出了七对子 4 对子且手牌 6 搭溢出；但实际走一般形时 99p 只是多余的边张对子，切 9p（2 向听 15 枚）后下巡即可顺手拆净 9p。",
+   "役种与打点：手牌 455566m + 22p + 67p 已经是极其漂亮的断幺九骨架（且宝牌 3m 就在 45m 旁边），留着 99p 不仅破坏断幺九、和 67p 毫无协同，还占着多余搭子位；保留中张 7s 摸 5678s 还能补出断幺好形。",
+   "NAGA 推荐：锦(平衡) 切 9p 79.4% / 切 8m 19.8%（切 7s 仅 0.8%）；白蛇·阿南塔(超避四) 切 9p 55.8% / 切 8m 44.2%（切 7s 为 0.0%）。"
+  ],
+  "src": {
+   "kyoku": "E1-0",
+   "discard": 4
+  },
+  "tags": [
+   "断幺路线",
+   "搭子溢出",
+   "孤张取舍"
+  ],
+  "table": {
+   "round": "东1局",
+   "honba": 0,
+   "kyotaku": 0,
+   "left": 59,
+   "dora": [
+    "2m"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "南",
+     "score": 25000,
+     "river": [
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "C",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "下家",
+     "wind": "西",
+     "score": 25000,
+     "river": [
+      {
+       "t": "1s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "F",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "北",
+     "score": 25000,
+     "river": [
+      {
+       "t": "S",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "上家",
+     "wind": "东",
+     "score": 25000,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "S",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [
+      {
+       "t": [
+        "F",
+        "F",
+        "F"
+       ],
+       "f": 1
+      }
+     ],
+     "riichi": false,
+     "oya": true
+    }
+   ]
+  },
+  "hand": [
+   "4m",
+   "5m",
+   "5m",
+   "5m",
+   "6m",
+   "6m",
+   "8m",
+   "2p",
+   "2p",
+   "6p",
+   "7p",
+   "9p",
+   "7s"
+  ],
+  "draw": "9p",
+  "pick": "7s",
+  "turn": "第4打",
+  "options": [
+   {
+    "cut": "5m",
+    "shanten": 2,
+    "ukeire": 31,
+    "ukStd": 19
+   },
+   {
+    "cut": "8m",
+    "shanten": 2,
+    "ukeire": 31,
+    "ukStd": 22
+   },
+   {
+    "cut": "7s",
+    "shanten": 2,
+    "ukeire": 31,
+    "ukStd": 22
+   },
+   {
+    "cut": "9p",
+    "shanten": 2,
+    "ukeire": 15,
+    "ukStd": 15
+   }
+  ],
+  "ai": [
+   {
+    "a": "9p",
+    "p": 0.7944
+   },
+   {
+    "a": "8m",
+    "p": 0.1977
+   },
+   {
+    "a": "7s",
+    "p": 0.0077
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "9p",
+      "p": 0.7944
+     },
+     {
+      "a": "8m",
+      "p": 0.1977
+     },
+     {
+      "a": "7s",
+      "p": 0.0077
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "9p",
+      "p": 0.5582
+     },
+     {
+      "a": "8m",
+      "p": 0.4416
+     }
+    ]
+   }
+  ],
+  "order": 24,
+  "added": "2026-12-12",
+  "aiName": "NAGA(锦)",
+  "game": "56b33e83"
+ },
+ {
+  "id": "20261212-E1-0-6",
+  "date": "2026-12-12",
+  "category": "牌效",
+  "type": "discard",
+  "situation": "东1局 0 本场第 6 打，你是南家。宝牌指示牌 2m（宝牌 3m），刚摸到孤张白，手牌 4555668m 226789p 白。",
+  "answers": [
+   "P"
+  ],
+  "lesson": "进张相同时保留四连形（6789p）的改良弹性，直接摸切孤张生张字牌（白）",
+  "explain": [
+   "牌效分析：切白与切 9p 当前都是 1 向听 7 枚，眼前有效牌数相同；但 6789p 是完整的四连形，摸到 5p、6p、9p 等牌都有好形顺子延伸或换雀头的弹性。",
+   "手牌已经是 1 向听、随时准备进攻立直，孤张白毫无进攻价值且越晚切越危险，直接摸切白远好于留白切 9p。",
+   "NAGA 推荐：锦(平衡) 切白 98.5%（切 9p 仅 1.5%）；白蛇·阿南塔(超避四) 切白 99.3%（切 9p 仅 0.7%）。"
+  ],
+  "src": {
+   "kyoku": "E1-0",
+   "discard": 6
+  },
+  "tags": [
+   "四连形",
+   "孤张取舍",
+   "字牌"
+  ],
+  "table": {
+   "round": "东1局",
+   "honba": 0,
+   "kyotaku": 0,
+   "left": 51,
+   "dora": [
+    "2m"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "南",
+     "score": 25000,
+     "river": [
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "C",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "7s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9p",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "下家",
+     "wind": "西",
+     "score": 25000,
+     "river": [
+      {
+       "t": "1s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "F",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "8s",
+       "tg": true,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "北",
+     "score": 25000,
+     "river": [
+      {
+       "t": "S",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "2m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "3s",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "上家",
+     "wind": "东",
+     "score": 25000,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "S",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "C",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "6p",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [
+      {
+       "t": [
+        "F",
+        "F",
+        "F"
+       ],
+       "f": 1
+      }
+     ],
+     "riichi": false,
+     "oya": true
+    }
+   ]
+  },
+  "hand": [
+   "4m",
+   "5m",
+   "5m",
+   "5m",
+   "6m",
+   "6m",
+   "8m",
+   "2p",
+   "2p",
+   "6p",
+   "7p",
+   "8p",
+   "9p"
+  ],
+  "draw": "P",
+  "pick": "9p",
+  "turn": "第6打",
+  "options": [
+   {
+    "cut": "P",
+    "shanten": 1,
+    "ukeire": 7,
+    "ukStd": 7
+   },
+   {
+    "cut": "6p",
+    "shanten": 1,
+    "ukeire": 7,
+    "ukStd": 7
+   },
+   {
+    "cut": "9p",
+    "shanten": 1,
+    "ukeire": 7,
+    "ukStd": 7
+   }
+  ],
+  "ai": [
+   {
+    "a": "P",
+    "p": 0.9849
+   },
+   {
+    "a": "9p",
+    "p": 0.015
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "P",
+      "p": 0.9849
+     },
+     {
+      "a": "9p",
+      "p": 0.015
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "P",
+      "p": 0.9926
+     },
+     {
+      "a": "9p",
+      "p": 0.0073
+     }
+    ]
+   }
+  ],
+  "order": 25,
+  "added": "2026-12-12",
+  "aiName": "NAGA(锦)",
+  "game": "56b33e83"
+ },
+ {
+  "id": "20261212-S2-1-4",
+  "date": "2026-12-12",
+  "category": "牌效",
+  "type": "discard",
+  "situation": "南2局 1 本场第 4 打，你是亲家 40600 分 1 位。手牌 1114577m 3344777s 已是一向听。",
+  "answers": [
+   "4m"
+  ],
+  "lesson": "4577m 复合形要切 4m 留 577m（保 6m 嵌张与 7m 刻子），切 5m 会直接丢掉 6m 进张",
+  "explain": [
+   "牌效分析：切 4m 保持 1 向听 17 枚（保留 577m 复合形，摸 6m 成顺子、摸 7m 成暗刻，兼顾 3344s 的 2345s 进张），而实战切 5m 只剩 14 枚，把 4m 和 77m 彻底拆断，白白丢掉了全部 6m 进张。",
+   "4577m 在已经有 111m、777s 两组暗刻和 3344s 时，切 4m 留 577m 是最基础的复合形牌理：既保留 6m 联络，又不损失 7m 对子。",
+   "NAGA 推荐：锦(平衡) 切 4m 96.9%（切 5m 仅 2.5%）；白蛇·阿南塔(超避四) 切 4m 99.6%（切 5m 仅 0.4%）。"
+  ],
+  "src": {
+   "kyoku": "S2-1",
+   "discard": 4
+  },
+  "tags": [
+   "复合形",
+   "牌效",
+   "一向听"
+  ],
+  "table": {
+   "round": "南2局",
+   "honba": 1,
+   "kyotaku": 0,
+   "left": 57,
+   "dora": [
+    "8p"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "东",
+     "score": 40600,
+     "river": [
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": true
+    },
+    {
+     "label": "下家",
+     "wind": "南",
+     "score": 33900,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "西",
+     "score": 22400,
+     "river": [
+      {
+       "t": "1m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "4m",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "6m",
+       "tg": true,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "上家",
+     "wind": "北",
+     "score": 3100,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    }
+   ]
+  },
+  "hand": [
+   "1m",
+   "1m",
+   "4m",
+   "5m",
+   "7m",
+   "7m",
+   "3s",
+   "3s",
+   "4s",
+   "4s",
+   "7s",
+   "7s",
+   "7s"
+  ],
+  "draw": "1m",
+  "pick": "5m",
+  "turn": "第4打",
+  "options": [
+   {
+    "cut": "3s",
+    "shanten": 1,
+    "ukeire": 19,
+    "ukStd": 19
+   },
+   {
+    "cut": "4s",
+    "shanten": 1,
+    "ukeire": 19,
+    "ukStd": 19
+   },
+   {
+    "cut": "4m",
+    "shanten": 1,
+    "ukeire": 17,
+    "ukStd": 17
+   },
+   {
+    "cut": "5m",
+    "shanten": 1,
+    "ukeire": 14,
+    "ukStd": 14
+   }
+  ],
+  "ai": [
+   {
+    "a": "4m",
+    "p": 0.9691
+   },
+   {
+    "a": "5m",
+    "p": 0.0248
+   },
+   {
+    "a": "4s",
+    "p": 0.0053
+   },
+   {
+    "a": "3s",
+    "p": 0.0006
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "4m",
+      "p": 0.9691
+     },
+     {
+      "a": "5m",
+      "p": 0.0248
+     },
+     {
+      "a": "4s",
+      "p": 0.0053
+     },
+     {
+      "a": "3s",
+      "p": 0.0006
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "4m",
+      "p": 0.9964
+     },
+     {
+      "a": "5m",
+      "p": 0.0035
+     }
+    ]
+   }
+  ],
+  "order": 26,
+  "added": "2026-12-12",
+  "aiName": "NAGA(锦)",
+  "game": "56b33e83"
+ },
+ {
+  "id": "20261212-S2-1-5",
+  "date": "2026-12-12",
+  "category": "牌效",
+  "type": "discard",
+  "situation": "南2局 1 本场第 5 打，你是亲家 40600 分 1 位。宝牌指示牌 8p（宝牌 9p），刚摸到孤张 7p，手牌 111477m 7p 3344777s。",
+  "answers": [
+   "7p"
+  ],
+  "lesson": "同样一向听 13 枚时，保留与万子有联络的 4m（摸 3m/5m/6m 均有改良），直接摸切完全孤立的 7p",
+  "explain": [
+   "牌效分析：切 7p 与切 4m 眼前都是 1 向听 13 枚，但两张浮牌的改良价值完全不同。",
+   "4m 不仅居中靠张广（摸 2356m 都能变出好形搭子或和 77m 连成 4577m / 4677m），且 7p 在筒子里完全孤立又紧邻宝牌 9p（晚切危险度更高）；直接摸切 7p 留 4m 攻守兼优。",
+   "NAGA 推荐：锦(平衡) 切 7p 98.3%（切 4m 仅 1.7%）；白蛇·阿南塔(超避四) 切 7p 95.0%（切 4m 仅 5.0%）。"
+  ],
+  "src": {
+   "kyoku": "S2-1",
+   "discard": 5
+  },
+  "tags": [
+   "孤张取舍",
+   "改良",
+   "一向听"
+  ],
+  "table": {
+   "round": "南2局",
+   "honba": 1,
+   "kyotaku": 0,
+   "left": 53,
+   "dora": [
+    "8p"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "东",
+     "score": 40600,
+     "river": [
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "5m",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": true
+    },
+    {
+     "label": "下家",
+     "wind": "南",
+     "score": 33900,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9s",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "1s",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "西",
+     "score": 22400,
+     "river": [
+      {
+       "t": "1m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "4m",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "6m",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "6s",
+       "tg": true,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "上家",
+     "wind": "北",
+     "score": 3100,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "N",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "2s",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    }
+   ]
+  },
+  "hand": [
+   "1m",
+   "1m",
+   "1m",
+   "4m",
+   "7m",
+   "7m",
+   "3s",
+   "3s",
+   "4s",
+   "4s",
+   "7s",
+   "7s",
+   "7s"
+  ],
+  "draw": "7p",
+  "pick": "4m",
+  "turn": "第5打",
+  "options": [
+   {
+    "cut": "7p",
+    "shanten": 1,
+    "ukeire": 13,
+    "ukStd": 13
+   },
+   {
+    "cut": "4m",
+    "shanten": 1,
+    "ukeire": 13,
+    "ukStd": 13
+   },
+   {
+    "cut": "1m",
+    "shanten": 1,
+    "ukeire": 5,
+    "ukStd": null
+   }
+  ],
+  "ai": [
+   {
+    "a": "7p",
+    "p": 0.9826
+   },
+   {
+    "a": "4m",
+    "p": 0.0173
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "7p",
+      "p": 0.9826
+     },
+     {
+      "a": "4m",
+      "p": 0.0173
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "7p",
+      "p": 0.9504
+     },
+     {
+      "a": "4m",
+      "p": 0.0495
+     }
+    ]
+   }
+  ],
+  "order": 27,
+  "added": "2026-12-12",
+  "aiName": "NAGA(锦)",
+  "game": "56b33e83"
  }
 ]

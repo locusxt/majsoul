@@ -16,12 +16,12 @@
   --font-display:"Noto Serif SC","Songti SC","STSong",serif;
   --font-body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
 }
-html,body{height:100%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html,body{height:100%;margin:0;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6}
-.app{height:100%;box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;
-  padding-top:max(10px, env(safe-area-inset-top, 0px));padding-bottom:max(10px, env(safe-area-inset-bottom, 0px));
-  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.app{height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;
+  padding-top:max(8px, env(safe-area-inset-top, 0px));padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));
+  padding-left:max(14px, env(safe-area-inset-left, 0px));padding-right:max(14px, env(safe-area-inset-right, 0px))}
+header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
 h1{margin:0;display:flex;align-items:center;gap:8px}
 .modebtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:.06em;color:var(--gold);padding:2px 4px;border-radius:8px}
 .modebtn .sw{font-family:var(--font-body);font-weight:600;font-size:11px;letter-spacing:0;padding:2px 8px;border-radius:999px;background:rgba(127,224,245,.14);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
@@ -34,10 +34,9 @@ h1{margin:0;display:flex;align-items:center;gap:8px}
 .chip[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700}
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
-.main{min-height:0;display:grid;place-items:center;position:relative;container-type:size}
+.main{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;place-items:center;position:relative}
 .stage{
-  --W:min(100cqw, calc(100cqh * 4 / 3), 1440px);
-  width:var(--W);aspect-ratio:4/3;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
+  width:min(100%, 1440px);aspect-ratio:4/3;box-sizing:border-box;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
   --rw:3.2cqw; --cs:calc(var(--rw) * 6.9); --cy:35.5cqw; --dt:30.5cqw; --ds:42cqw; --bw:4cqw; --hw:5.6cqw; --mw:4.2cqw; --iw:3.2cqw;
   border:3px solid #2b2118;
   background:radial-gradient(ellipse 70% 75% at 50% 46%, var(--felt-c), var(--felt-e) 78%, var(--rim));
@@ -60,7 +59,7 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .chip{flex:none;padding:3px 10px;font-size:12px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{place-items:start center}
-  .stage{--W:min(100cqw, calc(100cqh / 1.18), 760px);aspect-ratio:1/1.18;
+  .stage{width:min(100%, 760px);aspect-ratio:1/1.18;
     --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:42cqw; --ds:43cqw; --bw:4.4cqw; --hw:6.35cqw; --mw:4.4cqw; --iw:3.4cqw}
   .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
   .hand{gap:calc(var(--hw) * .02)}
@@ -1778,7 +1777,22 @@ function renderResult(q){
   }
   return r;
 }
-function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex()}
+function fitStage(){
+  const main=document.querySelector('.main'), st=document.getElementById('stage');
+  if(!main||!st) return;
+  const w=main.clientWidth, h=main.clientHeight;
+  if(!w||!h) return;
+  const portrait=window.innerWidth<=window.innerHeight;
+  const ratio=portrait?(1/1.18):(4/3), maxW=portrait?760:1440;
+  const sw=Math.max(240, Math.floor(Math.min(w, h*ratio, maxW)));
+  st.style.width=sw+'px'; st.style.height=Math.floor(sw/ratio)+'px';
+}
+if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(fitStage).observe(document.querySelector('.main'));
+}
+window.addEventListener('resize', fitStage);
+
+function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex(); fitStage()}
 document.getElementById('modebtn').onclick=()=>setMode(mode==='eff'?'cuoti':'eff');
 document.getElementById('clear-eff').onclick=()=>{
   const before=effState.mistakes.length;

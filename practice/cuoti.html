@@ -1747,16 +1747,28 @@ function renderResult(q){
   if(q.situation) r.append(h('p','situ',q.situation));
   (q.explain||[]).forEach(t=>r.append(h('p',null,t)));
   if(q.options&&q.options.length){
+    let evMap=null;
+    if(!call&&window.KobalabMajiang&&q.draw&&!(q.table.seats[0].melds&&q.table.seats[0].melds.length)&&q.hand.length===13){
+      const ck=q.id+'_'+JSON.stringify(perm);
+      if(!renderResult._ev||renderResult._ev.k!==ck){
+        try{
+          const rows=analyzePairi([...q.hand,q.draw], q.table.dora[0]||null, q.table.seats[0].river||[], q.table.round[0], q.table.seats[0].wind);
+          renderResult._ev={k:ck, mp:rows[0]&&rows[0].hasEv?Object.fromEntries(rows.map(x=>[x.cut,x.ev])):null};
+        }catch(e){renderResult._ev={k:ck, mp:null}}
+      }
+      evMap=renderResult._ev.mp;
+    }
     const w=h('div','optwrap'); const tb=h('table');
     const hasSafe=q.options.some(o=>o.safe);
     const shortAi=s=>s.replace(/^NAGA\((.+)\)$/,'$1').replace(/^白蛇·/,'').replace(/^黑蛇·/,'');
     const aiMaps=aisList.map(m=>{const mp={}; m.probs.forEach(x=>{const k=call?x.a:base(x.a); mp[k]=(mp[k]||0)+x.p}); return mp});
-    const th=h('tr'); [call?'选择':'切牌','向听','有效牌',...aisList.map(m=>shortAi(m.name)),hasSafe?'备注':null].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
+    const th=h('tr'); [call?'选择':'切牌','向听','有效牌',evMap?'期望EV':null,...aisList.map(m=>shortAi(m.name)),hasSafe?'备注':null].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
     q.options.forEach(o=>{
       const tr=h('tr'); const a=q.answers.some(x=>base(x)===base(o.cut)); const pk=base(q.pick)===base(o.cut);
       if(a) tr.className='ans'; else if(pk) tr.className='pick';
       const c=h('td',null,nm(o.cut)); if(a) c.append(h('span','tag','正解')); if(pk) c.append(h('span','tag b','实战'));
       tr.append(c, h('td',null,['听牌','一向听','二向听','三向听','四向听'][o.shanten]??o.shanten), h('td',null,o.ukeire==null?'—':o.ukeire+' 枚'+(o.ukStd!=null&&o.ukStd!==o.ukeire?`（一般形 ${o.ukStd}）`:'')));
+      if(evMap) tr.append(h('td',null,evMap[base(o.cut)]!=null?String(evMap[base(o.cut)]):'—'));
       aiMaps.forEach(mp=>{const k=call?o.cut:base(o.cut); tr.append(h('td',null,fmtP(mp[k]||0)))});
       if(hasSafe) tr.append(h('td',null,o.safe||''));
       tb.append(tr);

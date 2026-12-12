@@ -718,8 +718,10 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
     const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));
     const redOnly=new Set();
     for(const r of ['5m','5p','5s']){if(tiles14.includes(r+'r')&&!tiles14.includes(r)) redOnly.add(r)}
-    const seen=new Set(), rows=[];
-    for(const p of sp.get_dapai()){
+    const seen=new Set(), cands=[];
+    // 黑 5 排在赤 5 前面，避免手里同时有黑 5 和赤 5 时误评估「切赤 5 留黑 5」
+    const dapaiList=[...sp.get_dapai()].sort((a,b)=>(a[1]==='0'?1:0)-(b[1]==='0'?1:0));
+    for(const p of dapaiList){
       const raw=p.replace(/_$/,'');
       const b=base(fromKoba(raw));
       if(seen.has(b)) continue; seen.add(b);
@@ -734,18 +736,21 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
       }
       const rWithCut=new Set(riverSet); rWithCut.add(b);
       const furiten0=(s===0)&&tiles.some(x=>rWithCut.has(x.t));
-      const evRaw=s<=2?ai.eval_shoupai(sp2, paishu):u;
-      const ev=Math.round(evRaw||0);
       const isDora=b===doraBase||redOnly.has(b);
       const isYaku=yakuSet.has(b);
       const isGuest=EFF_IDX[b]>=27&&!isYaku;
       const isMid=EFF_IDX[b]<27&&(EFF_IDX[b]%9>=2&&EFF_IDX[b]%9<=6);
       const uScore=furiten0?u*0.25:u;
-      rows.push({cut:b, s, ss, sc:Majiang.Util.xiangting_qidui(sp2), u, us:u, uF:furiten0?u:0, uScore, furiten0, tiles, ev, hasEv:false, isDora, isRed:redOnly.has(b), isYaku, isGuest, isMid});
+      cands.push({sp2, row:{cut:b, s, ss, sc:Majiang.Util.xiangting_qidui(sp2), u, us:u, uF:furiten0?u:0, uScore, furiten0, tiles, ev:0, hasEv:false, isDora, isRed:redOnly.has(b), isYaku, isGuest, isMid}});
     }
-    const minS=Math.min(...rows.map(r=>r.s));
+    const minS=Math.min(...cands.map(x=>x.row.s));
     const useEv=minS<=2;
-    rows.forEach(r=>{r.hasEv=useEv});
+    const rows=cands.map(({sp2, row})=>{
+      row.hasEv=useEv;
+      // 仅对最优向听候选跑递归 EV，避免退向听废切拖慢手机端响应
+      row.ev=(useEv&&row.s===minS)?Math.round(ai.eval_shoupai(sp2, paishu)||0):0;
+      return row;
+    });
     if(useEv){
       rows.sort((a,b)=>(a.s-b.s)||(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
     } else {
@@ -839,10 +844,25 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
   return rows;
 }
 
+function shantenTiles(tiles){
+  if(window.KobalabMajiang){
+    const {Majiang}=window.KobalabMajiang;
+    return Majiang.Util.xiangting(Majiang.Shoupai.fromString(toKobaHand(tiles)));
+  }
+  const c=new Int32Array(34); tiles.forEach(t=>c[EFF_IDX[base(t)]]++);
+  return shantenAll(c);
+}
+
 function getWaits13(hand13, doraInd, river){
+  const vis=countVis(hand13, doraInd, river);
+  if(window.KobalabMajiang){
+    const {Majiang}=window.KobalabMajiang;
+    const sp=Majiang.Shoupai.fromString(toKobaHand(hand13));
+    if(Majiang.Util.xiangting(sp)!==0) return [];
+    return (Majiang.Util.tingpai(sp)||[]).map(kt=>{const tb=base(fromKoba(kt)); return {t:tb, left:Math.max(0,4-vis[EFF_IDX[tb]])}}).filter(x=>x.left>0);
+  }
   const c=new Int32Array(34); hand13.forEach(t=>c[EFF_IDX[base(t)]]++);
   if(shantenAll(c)!==0) return [];
-  const vis=countVis(hand13, doraInd, river);
   const out=[];
   for(let i=0;i<34;i++){
     if(c[i]>=4) continue;
@@ -875,7 +895,7 @@ function loadCustomMpszGame(tiles14){
   const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   effSub='play';
   effGame={roundWind:'东', seatWind:'东', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
-    tenpaiTurn:null, won:shantenAll(c)===-1, ryukyoku:false, log:[], lastFb:null};
+    tenpaiTurn:null, won:shantenTiles(tiles14)===-1, ryukyoku:false, log:[], lastFb:null};
 }
 
 function newEffGame(){
@@ -884,8 +904,7 @@ function newEffGame(){
     const doraInd=wall.pop();
     const hand=wall.splice(0,13).sort(effSort);
     const draw=wall.pop();
-    const c=new Int32Array(34); [...hand,draw].forEach(t=>c[EFF_IDX[base(t)]]++);
-    if(shantenAll(c)===-1) continue; // 跳过天和
+    if(shantenTiles([...hand,draw])===-1) continue; // 跳过天和
     effGame={roundWind:'东', seatWind:'东', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
       tenpaiTurn:null, won:false, ryukyoku:false, log:[], lastFb:null};
     return;
@@ -1223,8 +1242,10 @@ function renderEffStage(main, st, pr){
         if(lastOf[tb]===n&&r){
           const box=h('span','ai'+(isBest?' top':''));
           const bar=h('span','bar'), fill=h('i');
-          fill.style.width=(r.s>R.bestS?8:Math.round(r.u*100/Math.max(1,R.bestU)))+'%';
-          bar.append(fill); box.append(h('span','pn',r.s>R.bestS?'退向':r.u+'枚'), bar); b.append(box);
+          const b0=R.rows[0];
+          const pct=r.s>R.bestS?8:(b0.hasEv&&b0.ev>0?Math.round(r.ev*100/b0.ev):Math.round(r.u*100/Math.max(1,R.bestU)));
+          fill.style.width=Math.max(6,Math.min(100,pct))+'%';
+          bar.append(fill); box.append(h('span','pn',r.s>R.bestS?'退向':(b0.hasEv?String(r.ev):r.u+'枚')), bar); b.append(box);
         }
       } else {
         b.dataset.key=i;
@@ -1244,7 +1265,7 @@ function renderEffStage(main, st, pr){
         bs.append(fold,nx); head.append(h('span','pos',`错题回顾 · ${R.roundWind}场 自风${R.seatWind}`), bs);
         const res=h('div','result'), r=effRevAns.row, best=R.rows[0];
         const v=h('div','verdict '+(effRevAns.ok?'ok':'bad'));
-        const rvTitle=effRevAns.ok?(effRevAns.warn==='u2'?'1步并列（2步较差）':'最优解！'):(effRevAns.reason==='reg'?'退向听了！':effRevAns.reason==='dora'?'同进张误切宝牌！':effRevAns.reason==='yaku'?'应先切客风留役牌！':effRevAns.reason==='furiten'?'振听进张过多！':`少了 ${R.bestU-r.u} 枚`);
+        const rvTitle=effRevAns.ok?(effRevAns.warn==='ev'?'可接受（EV略低）':effRevAns.warn==='u2'?'1步并列（2步较差）':'最优解！'):(effRevAns.reason==='reg'?'退向听了！':effRevAns.reason==='ev'?`期望打点偏低（EV ${r.ev} vs ${best.ev}）`:effRevAns.reason==='dora'?'同进张误切宝牌！':effRevAns.reason==='yaku'?'应先切客风留役牌！':effRevAns.reason==='furiten'?'振听进张过多！':`少了 ${R.bestU-r.u} 枚`);
         v.append(h('strong',null,rvTitle),
           h('span',null,`你切：${tname(r.cut)}（${r.u} 枚）　最优：${R.bestCuts.map(tname).join(' / ')}（${R.bestU} 枚）`));
         res.append(v);
@@ -1272,13 +1293,12 @@ function renderEffStage(main, st, pr){
   DORA=G.doraInd?new Set([nextDora(G.doraInd)]):new Set();
   const ended=G.won||G.ryukyoku;
   const full14=G.draw?[...G.hand, G.draw]:[...G.hand];
-  const curRows=(!ended&&G.draw)?analyzePairi(full14, G.doraInd, G.river, G.roundWind, G.seatWind):null;
-  const curS=G.won?-1:(curRows?curRows[0].s:0);
+  const curS=G.won?-1:shantenTiles(full14);
 
-  // 右上角：场风/自风/宝牌/巡目/向听 + 一键复制 MPSZ / 日志
+  // 右上角：宝牌/巡目/向听 + 一键复制 MPSZ / 日志（紧凑单行不遮挡牌河）
   const hud=h('div','eff-hud');
   const pill=h('span','eff-pill');
-  pill.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), ...(G.doraInd?[h('span','sep','·'), h('b',null,`宝${tname(nextDora(G.doraInd))}`)]:[]), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
+  pill.append(...(G.doraInd?[h('b',null,`宝${tname(nextDora(G.doraInd))}`), h('span','sep','·')]:[]), h('span',null,`${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
   if(effState.streak>=3) pill.append(h('span','sep','·'), h('b',null,`🔥${effState.streak}`));
   const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
   cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz(full14), cp)};
@@ -1369,8 +1389,10 @@ function renderEffStage(main, st, pr){
       }
       if(!fb.ok){
         const ex=buildEffExplain(fb.full14, fb.rows, r, G.doraInd);
-        const note=(fb.reason==='dora'||fb.reason==='yaku')?ex[0]:ex[1];
+        const note=(fb.reason==='dora'||fb.reason==='yaku'||fb.reason==='ev')?ex[0]:ex[1];
         if(note&&!note.startsWith('实战提示：')) panel.append(h('p','ai-note',note));
+      } else if(fb.warn==='ev'){
+        panel.append(h('p','eff-hint',`可接受，但切 ${tname(best.cut)} 的期望打点 EV（${best.ev}）略高于切 ${tname(r.cut)}（${r.ev}）。`));
       } else if(fb.warn==='u2'){
         panel.append(h('p','eff-hint',`两步提示：1步并列 ${r.u} 枚，但切 ${tname(best.cut)} 的两步平均进张（${best.u2} 枚）高于切 ${tname(r.cut)}（${r.u2} 枚），好形改良更好。`));
       }
@@ -1421,16 +1443,14 @@ function commitEffDiscard(tileStr, key, meta){
   G.hand=full.sort(effSort);
   G.draw=null;
 
-  const c13=new Int32Array(34); G.hand.forEach(x=>c13[EFF_IDX[base(x)]]++);
-  if(shantenAll(c13)===0&&!G.tenpaiTurn) G.tenpaiTurn=G.turn;
+  if(shantenTiles(G.hand)===0&&!G.tenpaiTurn) G.tenpaiTurn=G.turn;
 
   if(G.turn>=G.maxTurns||!G.wall.length){
     G.ryukyoku=true; effState.games=(effState.games||0)+1; saveEff(); return;
   }
   G.draw=G.wall.pop();
   G.turn++;
-  const c14=new Int32Array(34); [...G.hand,G.draw].forEach(x=>c14[EFF_IDX[base(x)]]++);
-  if(shantenAll(c14)===-1){
+  if(shantenTiles([...G.hand,G.draw])===-1){
     G.won=true; effState.games=(effState.games||0)+1; effState.wins=(effState.wins||0)+1; saveEff();
   }
 }

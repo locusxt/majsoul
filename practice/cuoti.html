@@ -748,7 +748,7 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
     const useEv=minS<=2&&rows.some(r=>r.ev>r.u*1.5);
     rows.forEach(r=>{r.hasEv=useEv});
     if(useEv){
-      rows.sort((a,b)=>(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(a.s-b.s)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+      rows.sort((a,b)=>(a.s-b.s)||(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
     } else {
       rows.sort((a,b)=>a.s-b.s||b.uScore-a.uScore||b.u-a.u||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
     }
@@ -905,11 +905,12 @@ function pickEffReview(){
 
 function isBestEffRow(best, r){
   if(!best||!r) return false;
+  if(r.s!==best.s) return false;
   if(best.hasEv){
     if(r.furiten0&&!best.furiten0) return false;
     return r.ev>=best.ev*0.96;
   }
-  if(r.s!==best.s||r.uScore!==best.uScore) return false;
+  if(r.uScore!==best.uScore) return false;
   if(r.isDora&&!best.isDora) return false;
   if(r.isYaku&&best.isGuest) return false;
   return true;
@@ -917,14 +918,13 @@ function isBestEffRow(best, r){
 
 function judgeEffCut(rows, row){
   const best=rows[0];
+  if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
   if(best.hasEv){
     if(row.furiten0&&!best.furiten0) return {ok:false, reason:'furiten', warn:null};
     if(row.ev>=best.ev*0.96) return {ok:true, reason:null, warn:null};
     if(row.ev>=best.ev*0.88) return {ok:true, reason:null, warn:'ev'};
-    if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
     return {ok:false, reason:'ev', warn:null};
   }
-  if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
   if(row.uScore<best.uScore){
     const reason=(row.furiten0||(row.uF>0&&row.u>=best.u))?'furiten':'uke';
     return {ok:false, reason, warn:null};

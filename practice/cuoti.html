@@ -704,15 +704,16 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
     const jushu=(4-mf)%4;
     ai.kaiju({id:0, rule:Majiang.rule(), title:'eff', player:['Me','B','C','D'], qijia:0});
     const hand13=tiles14.slice(0,13), draw1=tiles14[13];
-    ai.qipai({zhuangfeng:zf, jushu, changbang:0, lizhibang:0, defen:[25000,25000,25000,25000], baopai:doraInd?toKoba(doraInd):'z1', shoupai:[toKobaHand(hand13),'','','']});
+    const sh=['','','','']; sh[mf]=toKobaHand(hand13);
+    ai.qipai({zhuangfeng:zf, jushu, changbang:0, lizhibang:0, defen:[25000,25000,25000,25000], baopai:doraInd?toKoba(doraInd):'z1', shoupai:sh});
     if(!doraInd) ai._suanpai._baopai=[];
     const riverSet=new Set();
     for(const d of (river||[])){
       const t=d.t||d; riverSet.add(base(t));
       const k=toKoba(t);
-      try{ai.zimo({l:0,p:k}); ai.dapai({l:0,p:k+'_'})}catch(e){}
+      try{ai.zimo({l:mf,p:k}); ai.dapai({l:mf,p:k+'_'})}catch(e){}
     }
-    ai.zimo({l:0,p:toKoba(draw1)});
+    ai.zimo({l:mf,p:toKoba(draw1)});
     const sp=ai.shoupai, paishu=ai._suanpai.get_paishu(), vis=countVis(tiles14, doraInd, river);
     const doraBase=doraInd?nextDora(doraInd):null;
     const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));

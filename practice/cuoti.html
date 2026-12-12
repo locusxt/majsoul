@@ -340,6 +340,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 </div>
 
 <script src="tiles.js"></script>
+<script src="majiang.min.js"></script>
 <script>
 const FILE={E:'Ton',S:'Nan',W:'Shaa',N:'Pei',P:'Haku',F:'Hatsu',C:'Chun'}, SUITF={m:'Man',p:'Pin',s:'Sou'};
 const NAME_SUIT={m:'万',p:'饼',s:'索'}, NAME_HON={E:'东',S:'南',W:'西',N:'北',P:'白',F:'发',C:'中'};
@@ -464,7 +465,40 @@ function parseMpsz(str){
   return {tiles:out};
 }
 
+const KOBA_Z={E:'z1',S:'z2',W:'z3',N:'z4',P:'z5',F:'z6',C:'z7'};
+const KOBA_HON={z1:'E',z2:'S',z3:'W',z4:'N',z5:'P',z6:'F',z7:'C'};
+function toKoba(t){const b=base(t); return KOBA_Z[b]||(b[1]+(t.endsWith('r')?'0':b[0]))}
+function fromKoba(k){if(KOBA_HON[k]) return KOBA_HON[k]; return (k[1]==='0'?'5':k[1])+k[0]+(k[1]==='0'?'r':'')}
+function toKobaHand(tiles){
+  const g={m:[],p:[],s:[],z:[]};
+  [...tiles].sort(effSort).forEach(t=>{const k=toKoba(t); g[k[0]].push(k[1])});
+  return ['m','p','s','z'].filter(u=>g[u].length).map(u=>u+g[u].join('')).join('');
+}
+const YAKU_ZH={'門前清自摸和':'门清自摸','立直':'立直','一発':'一发','平和':'平和','断幺九':'断幺九','一盃口':'一杯口','二盃口':'两杯口','七対子':'七对子',
+  '三色同順':'三色同顺','一気通貫':'一气通贯','混全帯幺九':'混全带幺九','純全帯幺九':'纯全带幺九','対々和':'对对和','三暗刻':'三暗刻','三色同刻':'三色同刻',
+  '混老頭':'混老头','小三元':'小三元','混一色':'混一色','清一色':'清一色','ドラ':'宝牌','赤ドラ':'赤宝牌','裏ドラ':'里宝牌',
+  '場風 東':'场风 东','場風 南':'场风 南','自風 東':'自风 东','自風 南':'自风 南','自風 西':'自风 西','自風 北':'自风 北',
+  '翻牌 白':'役牌 白','翻牌 發':'役牌 发','翻牌 中':'役牌 中',
+  '国士無双':'国士无双','四暗刻':'四暗刻','大三元':'大三元','字一色':'字一色','小四喜':'小四喜','大四喜':'大四喜','緑一色':'绿一色','清老頭':'清老头','九蓮宝燈':'九莲宝灯','天和':'天和'};
+
+// 自摸和牌役种与精确点数判定（优先使用开源電脳麻将 Majiang.Util.hule）
 function evalWinYaku(tiles14, drawTile, doraInd, roundWind, seatWind){
+  if(window.KobalabMajiang){
+    const {Majiang}=window.KobalabMajiang;
+    const sp=Majiang.Shoupai.fromString(toKobaHand(tiles14));
+    const zf=roundWind==='南'?1:0, mf=['东','南','西','北'].indexOf(seatWind);
+    const param=Majiang.Util.hule_param({zhuangfeng:zf, menfeng:mf>=0?mf:0, baopai:doraInd?[toKoba(doraInd)]:[], lizhi:0});
+    const res=Majiang.Util.hule(sp, null, param);
+    if(res&&res.hupai&&res.hupai.length){
+      const list=res.hupai.map(x=>{
+        const nm=YAKU_ZH[x.name]||x.name;
+        return (x.name==='ドラ'||x.name==='赤ドラ'||x.name==='裏ドラ')?`${nm} ${x.fanshu}`:nm;
+      });
+      const fan=res.fanshu||(res.damanguan?13*res.damanguan:0);
+      const tier=res.damanguan?(res.damanguan>1?`${res.damanguan}倍役满`:'役满'):fan>=13?'累计役满':fan>=11?'三倍满':fan>=8?'倍满':fan>=6?'跳满':fan>=5||(res.defen>=(mf===0?12000:8000))?'满贯':`${fan} 番`;
+      return {fan, fu:res.fu||0, defen:res.defen||0, tier, list};
+    }
+  }
   const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   const doraBase=doraInd?nextDora(doraInd):null;
   const doraCnt=doraBase?tiles14.filter(t=>base(t)===doraBase).length:0;
@@ -577,11 +611,12 @@ function buildEffLogText(G){
       const fb=d.fb, r=fb.row, best=fb.rows[0];
       const top3=fb.rows.slice(0,3).map(x=>`${tname(x.cut)}${x.s>fb.bestS?'(退向)':x.u+'枚'+(x.u2?`/2步${x.u2}`:'')}`).join(' / ');
       if(fb.ok){
-        const tag=fb.warn==='u2'?`1步并列·2步较差(最优${tname(best.cut)} 2步${best.u2})`:'最优';
-        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [${tag}] (${sName(r.s)} ${r.u}枚)${fb.warn?' | 前3: '+top3:''}`);
+        const tag=fb.warn==='ev'?`可接受(最优${tname(best.cut)} EV:${best.ev})`:fb.warn==='u2'?`1步并列·2步较差(最优${tname(best.cut)} 2步${best.u2})`:'最优';
+        const evTxt=r.hasEv?` EV:${r.ev}`:'';
+        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [${tag}] (${sName(r.s)} ${r.u}枚${evTxt})${fb.warn?' | 前3: '+top3:''}`);
       } else {
-        const why=fb.reason==='reg'||r.s>fb.bestS?'退向听':fb.reason==='dora'?'误切宝牌':fb.reason==='yaku'?'先切役牌':fb.reason==='furiten'?'振听':'少'+(fb.bestU-r.u)+'枚';
-        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [失误:${why}] | 最优: ${fb.bestCuts.map(tname).join('/')}(${sName(fb.bestS)} ${fb.bestU}枚) | 前3: ${top3}`);
+        const why=fb.reason==='reg'||r.s>fb.bestS?'退向听':fb.reason==='dora'?'误切宝牌':fb.reason==='yaku'?'先切役牌':fb.reason==='furiten'?'振听':fb.reason==='ev'?`EV低(${r.ev} vs ${best.ev})`:'少'+(fb.bestU-r.u)+'枚';
+        lines.push(`第${fb.turn}打: ${fb.mpsz} | 切 ${tname(fb.cut)} [失误:${why}] | 最优: ${fb.bestCuts.map(tname).join('/')}(${sName(fb.bestS)} ${fb.bestU}枚${best.hasEv?' EV:'+best.ev:''}) | 前3: ${top3}`);
       }
     });
   }
@@ -661,6 +696,63 @@ function hasNonFuritenTenpai(c14, rSet){
 }
 
 function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
+  // 优先使用开源電脳麻将引擎（@kobalab/majiang-core + majiang-ai：精确向听/有效牌 + 递归期望打点 EV）
+  if(window.KobalabMajiang){
+    const {Majiang, AI}=window.KobalabMajiang;
+    const ai=new AI();
+    const zf=roundWind==='南'?1:0, mf=Math.max(0,['东','南','西','北'].indexOf(seatWind));
+    const jushu=(4-mf)%4;
+    ai.kaiju({id:0, rule:Majiang.rule(), title:'eff', player:['Me','B','C','D'], qijia:0});
+    const hand13=tiles14.slice(0,13), draw1=tiles14[13];
+    ai.qipai({zhuangfeng:zf, jushu, changbang:0, lizhibang:0, defen:[25000,25000,25000,25000], baopai:doraInd?toKoba(doraInd):'z1', shoupai:[toKobaHand(hand13),'','','']});
+    if(!doraInd) ai._suanpai._baopai=[];
+    const riverSet=new Set();
+    for(const d of (river||[])){
+      const t=d.t||d; riverSet.add(base(t));
+      const k=toKoba(t);
+      try{ai.zimo({l:0,p:k}); ai.dapai({l:0,p:k+'_'})}catch(e){}
+    }
+    ai.zimo({l:0,p:toKoba(draw1)});
+    const sp=ai.shoupai, paishu=ai._suanpai.get_paishu(), vis=countVis(tiles14, doraInd, river);
+    const doraBase=doraInd?nextDora(doraInd):null;
+    const yakuSet=new Set(['P','F','C',WIND_T[roundWind],WIND_T[seatWind]].filter(Boolean));
+    const redOnly=new Set();
+    for(const r of ['5m','5p','5s']){if(tiles14.includes(r+'r')&&!tiles14.includes(r)) redOnly.add(r)}
+    const seen=new Set(), rows=[];
+    for(const p of sp.get_dapai()){
+      const raw=p.replace(/_$/,'');
+      const b=base(fromKoba(raw));
+      if(seen.has(b)) continue; seen.add(b);
+      const sp2=sp.clone().dapai(raw);
+      const s=Majiang.Util.xiangting(sp2), ss=Majiang.Util.xiangting_yiban(sp2);
+      const ting=Majiang.Util.tingpai(sp2)||[];
+      let u=0; const tiles=[];
+      for(const kt of ting){
+        const tb=base(fromKoba(kt));
+        const left=Math.max(0, 4-vis[EFF_IDX[tb]]);
+        if(left>0){u+=left; tiles.push({t:tb, left, f:false})}
+      }
+      const rWithCut=new Set(riverSet); rWithCut.add(b);
+      const furiten0=(s===0)&&tiles.some(x=>rWithCut.has(x.t));
+      const evRaw=s<=2?ai.eval_shoupai(sp2, paishu):u;
+      const ev=Math.round(evRaw||0);
+      const isDora=b===doraBase||redOnly.has(b);
+      const isYaku=yakuSet.has(b);
+      const isGuest=EFF_IDX[b]>=27&&!isYaku;
+      const isMid=EFF_IDX[b]<27&&(EFF_IDX[b]%9>=2&&EFF_IDX[b]%9<=6);
+      const uScore=furiten0?u*0.25:u;
+      rows.push({cut:b, s, ss, sc:Majiang.Util.xiangting_qidui(sp2), u, us:u, uF:furiten0?u:0, uScore, furiten0, tiles, ev, hasEv:false, isDora, isRed:redOnly.has(b), isYaku, isGuest, isMid});
+    }
+    const minS=Math.min(...rows.map(r=>r.s));
+    const useEv=minS<=2&&rows.some(r=>r.ev>r.u*1.5);
+    rows.forEach(r=>{r.hasEv=useEv});
+    if(useEv){
+      rows.sort((a,b)=>(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(a.s-b.s)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+    } else {
+      rows.sort((a,b)=>a.s-b.s||b.uScore-a.uScore||b.u-a.u||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||(a.isYaku?1:0)-(b.isYaku?1:0)||(a.isMid?1:0)-(b.isMid?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
+    }
+    return rows;
+  }
   const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   const vis=countVis(tiles14, doraInd, river);
   const doraBase=doraInd?nextDora(doraInd):null;
@@ -765,34 +857,36 @@ function buildWall136(){
   const w=[];
   for(let i=0;i<34;i++){
     const t=EFF_ORDER[i];
-    for(let k=0;k<4;k++) w.push(t);
+    for(let k=0;k<4;k++) w.push((k===0&&(t==='5m'||t==='5p'||t==='5s'))?t+'r':t);
   }
   for(let i=w.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [w[i],w[j]]=[w[j],w[i]]}
   return w;
 }
 
 function loadCustomMpszGame(tiles14){
-  const norm14=tiles14.map(base);
   const wall=buildWall136();
-  for(const t of norm14){
-    const i=wall.indexOf(t);
+  for(const t of tiles14){
+    let i=wall.indexOf(t);
+    if(i<0) i=wall.findIndex(x=>base(x)===base(t));
     if(i>=0) wall.splice(i,1);
   }
-  const draw=norm14[13], hand=norm14.slice(0,13).sort(effSort);
-  const c=new Int32Array(34); norm14.forEach(t=>c[EFF_IDX[t]]++);
+  const doraInd=wall.pop();
+  const draw=tiles14[13], hand=tiles14.slice(0,13).sort(effSort);
+  const c=new Int32Array(34); tiles14.forEach(t=>c[EFF_IDX[base(t)]]++);
   effSub='play';
-  effGame={roundWind:'东', seatWind:'东', doraInd:null, wall, hand, draw, river:[], turn:1, maxTurns:18,
+  effGame={roundWind:'东', seatWind:'东', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
     tenpaiTurn:null, won:shantenAll(c)===-1, ryukyoku:false, log:[], lastFb:null};
 }
 
 function newEffGame(){
   for(let tries=0;tries<30;tries++){
     const wall=buildWall136();
+    const doraInd=wall.pop();
     const hand=wall.splice(0,13).sort(effSort);
     const draw=wall.pop();
     const c=new Int32Array(34); [...hand,draw].forEach(t=>c[EFF_IDX[base(t)]]++);
     if(shantenAll(c)===-1) continue; // 跳过天和
-    effGame={roundWind:'东', seatWind:'东', doraInd:null, wall, hand, draw, river:[], turn:1, maxTurns:18,
+    effGame={roundWind:'东', seatWind:'东', doraInd, wall, hand, draw, river:[], turn:1, maxTurns:18,
       tenpaiTurn:null, won:false, ryukyoku:false, log:[], lastFb:null};
     return;
   }
@@ -810,6 +904,10 @@ function pickEffReview(){
 
 function isBestEffRow(best, r){
   if(!best||!r) return false;
+  if(best.hasEv){
+    if(r.furiten0&&!best.furiten0) return false;
+    return r.ev>=best.ev*0.96;
+  }
   if(r.s!==best.s||r.uScore!==best.uScore) return false;
   if(r.isDora&&!best.isDora) return false;
   if(r.isYaku&&best.isGuest) return false;
@@ -818,6 +916,13 @@ function isBestEffRow(best, r){
 
 function judgeEffCut(rows, row){
   const best=rows[0];
+  if(best.hasEv){
+    if(row.furiten0&&!best.furiten0) return {ok:false, reason:'furiten', warn:null};
+    if(row.ev>=best.ev*0.96) return {ok:true, reason:null, warn:null};
+    if(row.ev>=best.ev*0.88) return {ok:true, reason:null, warn:'ev'};
+    if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
+    return {ok:false, reason:'ev', warn:null};
+  }
   if(row.s>best.s) return {ok:false, reason:'reg', warn:null};
   if(row.uScore<best.uScore){
     const reason=(row.furiten0||(row.uF>0&&row.u>=best.u))?'furiten':'uke';
@@ -869,6 +974,10 @@ function buildEffExplain(tiles14, rows, ansRow, doraInd){
 
   if(j.reason==='reg'){
     lines.push(`切 ${tname(ansRow.cut)} 会把手牌从「${sName(best.s)}」退回「${sName(ansRow.s)}」，直接慢了一步。`);
+  } else if(j.reason==='ev'){
+    lines.push(`期望打点 EV 差距较大：切 ${bestCuts.map(tname).join(' 或 ')} 期望 ${best.ev} 点（${best.u} 枚），你切 ${tname(ansRow.cut)} 仅 ${ansRow.ev} 点（${ansRow.u} 枚）。`);
+  } else if(j.warn==='ev'){
+    lines.push(`可接受，但切 ${tname(best.cut)} 的期望打点 EV（${best.ev}）略高于切 ${tname(ansRow.cut)}（${ansRow.ev}）。`);
   } else if(j.reason==='furiten'){
     lines.push(`切 ${tname(ansRow.cut)} 表面有 ${ansRow.u} 枚，但其中 ${ansRow.uF} 枚进张会变成振听（非振听仅 ${ansRow.u-ansRow.uF} 枚），不如切 ${bestCuts.map(tname).join(' 或 ')}（非振听 ${best.u-best.uF} 枚）。`);
   } else if(j.reason==='uke'){
@@ -1032,9 +1141,10 @@ const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
 function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
   const sName=s=>['听牌','一向听','二向听','三向听','四向听','五向听'][s]??(s+'向听');
+  const hasEv=!!(rows[0]&&rows[0].hasEv);
   const show=[]; rows.forEach((x,i)=>{if(i<limit||x.cut===pickCut) show.push(x)});
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','向听','有效牌','进张（天凤牌理）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const th=h('tr'); ['切牌','向听','有效牌',hasEv?'期望EV':null,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
     const isBest=isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
@@ -1048,13 +1158,15 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
     const fNote=(!x.furiten0&&x.uF>0)?`（振听${x.uF}）`:(x.u2?`（2步${x.u2}）`:(x.ss===x.s&&x.us!==x.u?`（一般${x.us}）`:''));
     const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+fNote);
     const prev=h('td');
-    if(x.s===bestS){
+    if(x.s<=bestS){
       const mt=h('div','mini-tiles');
       x.tiles.slice(0,8).forEach(z=>{const it=h('span','mt'); it.append(tile(z.t,'in'), h('small',null,'×'+z.left)); mt.append(it)});
       if(x.tiles.length>8) mt.append(h('small',null,`等${x.tiles.length}种`));
       prev.append(mt);
     } else prev.textContent='—';
-    tr.append(c, h('td',null,sName(x.s)), h('td',null,ukTxt), prev);
+    tr.append(c, h('td',null,sName(x.s)), h('td',null,ukTxt));
+    if(hasEv) tr.append(h('td',null,x.ev!=null?String(x.ev):'—'));
+    tr.append(prev);
     tb.append(tr);
   });
   w.append(tb); return w;
@@ -1073,11 +1185,11 @@ function renderEffStage(main, st, pr){
       return;
     }
     const R=effRev, done=!!effRevAns;
-    DORA=new Set();
+    DORA=R.doraInd?new Set([nextDora(R.doraInd)]):new Set();
 
     const hud=h('div','eff-hud');
     const pill=h('span','eff-pill');
-    pill.append(h('b',null,'错题回顾'), h('span','sep','·'), h('span',null,`${R.roundWind}场 自${R.seatWind}`), h('span','sep','·'), h('span',null,sName(R.bestS)));
+    pill.append(h('b',null,'错题回顾'), h('span','sep','·'), h('span',null,`${R.roundWind}场 自${R.seatWind}`), ...(R.doraInd?[h('span','sep','·'), h('span',null,`宝${tname(nextDora(R.doraInd))}`)]:[]), h('span','sep','·'), h('span',null,sName(R.bestS)));
     const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
     cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz([...R.hand,R.draw]), cp)};
     const cpl=h('button','eff-copy-btn','复制日志'); cpl.type='button';
@@ -1157,16 +1269,16 @@ function renderEffStage(main, st, pr){
   // --- 子模式 1：一人持续摸打（单人麻将 + 内嵌实时天凤牌理，零弹窗打断） ---
   if(!effGame) newEffGame();
   const G=effGame;
-  DORA=new Set();
+  DORA=G.doraInd?new Set([nextDora(G.doraInd)]):new Set();
   const ended=G.won||G.ryukyoku;
   const full14=G.draw?[...G.hand, G.draw]:[...G.hand];
-  const curRows=(!ended&&G.draw)?analyzePairi(full14, null, G.river, G.roundWind, G.seatWind):null;
+  const curRows=(!ended&&G.draw)?analyzePairi(full14, G.doraInd, G.river, G.roundWind, G.seatWind):null;
   const curS=G.won?-1:(curRows?curRows[0].s:0);
 
-  // 右上角：场风/自风/巡目/向听 + 一键复制 MPSZ / 日志
+  // 右上角：场风/自风/宝牌/巡目/向听 + 一键复制 MPSZ / 日志
   const hud=h('div','eff-hud');
   const pill=h('span','eff-pill');
-  pill.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
+  pill.append(h('b',null,`${G.roundWind}场·自${G.seatWind}`), ...(G.doraInd?[h('span','sep','·'), h('b',null,`宝${tname(nextDora(G.doraInd))}`)]:[]), h('span','sep','·'), h('span',null,`第${G.turn}/${G.maxTurns}巡`), h('span','sep','·'), h('span',null,G.won?'和了':sName(curS)));
   if(effState.streak>=3) pill.append(h('span','sep','·'), h('b',null,`🔥${effState.streak}`));
   const cp=h('button','eff-copy-btn','复制牌码'); cp.type='button';
   cp.onclick=e=>{e.stopPropagation(); copyMpsz(toMpsz(full14), cp)};
@@ -1178,7 +1290,7 @@ function renderEffStage(main, st, pr){
   const board=h('div','eff-board');
   const rv=h('div','eff-river');
   if(!G.river.length){
-    rv.append(h('span','empty-rv','第 1 巡 · 纯牌效'));
+    rv.append(h('span','empty-rv',G.doraInd?`指示 ${tname(G.doraInd)} → 宝牌 ${tname(nextDora(G.doraInd))}`:'第 1 巡'));
   } else {
     G.river.forEach((d,k)=>{
       const el=tile(d.t,'rv'+(d.tg?' tg':'')+(d.bad?' rv-bad':''));
@@ -1202,7 +1314,8 @@ function renderEffStage(main, st, pr){
     if(G.won&&G.draw){
       const yk=evalWinYaku([...G.hand,G.draw], G.draw, G.doraInd, G.roundWind, G.seatWind);
       const yb=h('div','eff-yaku');
-      yb.append(h('b',null,`${yk.tier}（${yk.fan}番）`));
+      const scoreStr=yk.defen?`${yk.tier}（${yk.fu?yk.fu+'符':''}${yk.fan}番 · ${yk.defen}点）`:`${yk.tier}（${yk.fan}番）`;
+      yb.append(h('b',null,scoreStr));
       yk.list.forEach(name=>yb.append(h('span','yk',name)));
       panel.append(yb);
     }
@@ -1216,7 +1329,7 @@ function renderEffStage(main, st, pr){
       panel.append(h('p','ai-note','本局零失误！每一打都是最大有效牌。'));
     } else {
       const tb=h('table'); tb.innerHTML='<tr><th>巡目</th><th>你切</th><th>最优</th><th>差距</th></tr>';
-      errs.forEach(e=>{const tr=h('tr'); const gap=e.reason==='reg'||e.reg?'退向听':e.reason==='dora'?'误切宝牌':e.reason==='yaku'?'先切役牌':e.reason==='furiten'?'振听':'少'+e.lost+'枚'; tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${gap}</td>`; tb.append(tr)});
+      errs.forEach(e=>{const tr=h('tr'); const gap=e.reason==='reg'||e.reg?'退向听':e.reason==='dora'?'误切宝牌':e.reason==='yaku'?'先切役牌':e.reason==='furiten'?'振听':e.reason==='ev'?'EV偏低':'少'+e.lost+'枚'; tr.innerHTML=`<td>第${e.turn}打</td><td>${tname(e.cut)}</td><td>${e.bestCuts.map(tname).join('/')}</td><td>${gap}</td>`; tb.append(tr)});
       panel.append(tb);
     }
   } else {
@@ -1234,8 +1347,9 @@ function renderEffStage(main, st, pr){
       const fb=G.lastFb, r=fb.row, best=fb.rows[0];
       const hd=h('div','eff-fb-head');
       const verdict=fb.ok
-        ?(fb.warn==='u2'?`✓ 第${fb.turn}打 切${tname(r.cut)} 1步并列（2步较差）`:`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u} 枚）`)
+        ?(fb.warn==='ev'?`✓ 第${fb.turn}打 切${tname(r.cut)} 可接受（EV ${r.ev} vs ${best.ev}）`:fb.warn==='u2'?`✓ 第${fb.turn}打 切${tname(r.cut)} 1步并列（2步较差）`:`✓ 第${fb.turn}打 切${tname(r.cut)} 最优（${sName(r.s)} ${r.u}枚${r.hasEv?' · EV '+r.ev:''}）`)
         :(fb.reason==='reg'||r.s>fb.bestS?`✗ 第${fb.turn}打 切${tname(r.cut)} 退向听！`
+          :fb.reason==='ev'?`✗ 第${fb.turn}打 切${tname(r.cut)} 期望打点偏低（EV ${r.ev} vs ${best.ev}）`
           :fb.reason==='dora'?`✗ 第${fb.turn}打 切${tname(r.cut)} 同进张误切宝牌！`
           :fb.reason==='yaku'?`✗ 第${fb.turn}打 切${tname(r.cut)} 应先切客风留役牌！`
           :r.furiten0?`✗ 第${fb.turn}打 切${tname(r.cut)} 振听！`

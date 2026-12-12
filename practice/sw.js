@@ -1,5 +1,5 @@
-const CACHE = 'majsoul-v1';
-const CORE = ['./', './index.html', './hands.json', './tiles.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CACHE = 'majsoul-v2';
+const CORE = ['./', './index.html', './hands.json', './tiles.js', './majiang.min.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

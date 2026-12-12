@@ -18,7 +18,7 @@ head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
 sw_reg="<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script>"
 open(os.path.join(out,'index.html'),'w',encoding='utf-8').write(head+page+sw_reg+'</body></html>')
-for fn in ('hands.json','tiles.js','manifest.webmanifest','sw.js','icon-180.png','icon-512.png'):
+for fn in ('hands.json','tiles.js','majiang.min.js','manifest.webmanifest','sw.js','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
 open(os.path.join(out,'.nojekyll'),'w').close()

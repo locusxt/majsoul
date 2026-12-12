@@ -744,7 +744,7 @@ function analyzePairi(tiles14, doraInd, river, roundWind, seatWind){
       rows.push({cut:b, s, ss, sc:Majiang.Util.xiangting_qidui(sp2), u, us:u, uF:furiten0?u:0, uScore, furiten0, tiles, ev, hasEv:false, isDora, isRed:redOnly.has(b), isYaku, isGuest, isMid});
     }
     const minS=Math.min(...rows.map(r=>r.s));
-    const useEv=minS<=2&&rows.some(r=>r.ev>r.u*1.5);
+    const useEv=minS<=2;
     rows.forEach(r=>{r.hasEv=useEv});
     if(useEv){
       rows.sort((a,b)=>(a.s-b.s)||(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);

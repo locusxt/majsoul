@@ -149,7 +149,8 @@ def build(q,rep,st):
     want=Counter(st['hand']); entries=[e for k in rep['review']['kyokus'] for e in k['entries']]
     es=[e for e in entries if Counter(e['state']['tehai'])==want and
         (any(x['action']['type'] in('pon','chi','daiminkan') for x in e['details']) and e['tile']==act['pai'] if q['type']=='call'
-         else e['actual']['type'] in('dahai','reach') if q['type']=='riichi' else e['actual']['type']=='dahai')]
+         else e['actual']['type'] in('dahai','reach') and any(x['action']['type']=='reach' for x in e['details']) if q['type']=='riichi'
+         else e['actual']['type']=='dahai' and not any(x['action']['type']=='reach' for x in e['details']))]
     if len(es)>1 and q['type']!='call':   # 同一手牌出现多次（如摸切同一张），用摸到的牌区分
         es=[e for e in es if e['tile']==st['draw']] or es
     if len(es)>1 and q['type']=='discard':

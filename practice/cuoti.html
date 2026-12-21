@@ -22,10 +22,11 @@ body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size
   padding-top:max(8px, env(safe-area-inset-top, 0px));padding-bottom:max(8px, env(safe-area-inset-bottom, 0px));
   padding-left:max(14px, env(safe-area-inset-left, 0px));padding-right:max(14px, env(safe-area-inset-right, 0px))}
 header{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
-h1{margin:0;display:flex;align-items:center;gap:8px}
-.modebtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:.06em;color:var(--gold);padding:2px 4px;border-radius:8px}
-.modebtn .sw{font-family:var(--font-body);font-weight:600;font-size:11px;letter-spacing:0;padding:2px 8px;border-radius:999px;background:rgba(127,224,245,.14);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
-.modebtn:active .sw{background:var(--cyan);color:#061a2b}
+h1{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.modetitle{font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:.06em;color:var(--gold);padding:2px 2px}
+.modesw{all:unset;cursor:pointer;font-family:var(--font-body);font-weight:600;font-size:11px;letter-spacing:0;padding:2px 9px;border-radius:999px;background:rgba(127,224,245,.14);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
+.modesw:hover{background:rgba(127,224,245,.24)}
+.modesw:active{background:var(--cyan);color:#061a2b}
 .stats{display:flex;gap:14px;font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
 .stats b{color:var(--fg);font-size:16px;margin-right:3px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
@@ -51,8 +52,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (max-aspect-ratio:1/1){
   .app{gap:6px;padding-top:max(6px, env(safe-area-inset-top, 0px));padding-bottom:max(6px, env(safe-area-inset-bottom, 0px));padding-left:max(8px, env(safe-area-inset-left, 0px));padding-right:max(8px, env(safe-area-inset-right, 0px))}
   header{gap:4px 10px}
-  h1{font-size:17px}
-  .modebtn{font-size:16px;gap:5px} .modebtn .sw{font-size:10px;padding:1px 7px}
+  h1{font-size:16px;gap:5px}
+  .modetitle{font-size:16px} .modesw{font-size:10px;padding:1px 7px}
   .stats{gap:10px;font-size:11px} .stats b{font-size:14px}
   .chips{margin-left:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%;padding-bottom:2px}
   .chips::-webkit-scrollbar{display:none}
@@ -268,7 +269,19 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .28) calc(var(--rw) * .16);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
 .eff-river .tile{cursor:pointer}
 .eff-river .tile.rv-bad{outline:calc(var(--rw) * .075) solid #ff5c5c;box-shadow:0 0 calc(var(--rw) * .35) rgba(255,77,79,.65)}
-.eff-river .tile.rv-bad::before{content:"";position:absolute;right:-.22cqw;top:-.22cqw;width:calc(var(--rw) * .28);height:calc(var(--rw) * .28);border-radius:50%;background:#ff4d4f;border:1px solid #fff;z-index:3;pointer-events:none}
+.eff-river .tile.rv-bad::before,.river .tile.rv-bad::before{content:"";position:absolute;right:-.22cqw;top:-.22cqw;width:calc(var(--rw) * .28);height:calc(var(--rw) * .28);border-radius:50%;background:#ff4d4f;border:1px solid #fff;z-index:3;pointer-events:none}
+.river .tile.rv-surv{cursor:pointer;outline:calc(var(--rw) * .055) solid rgba(127,224,245,.7)}
+.river .tile.rv-bad{cursor:pointer;outline:calc(var(--rw) * .075) solid #ff5c5c;box-shadow:0 0 calc(var(--rw) * .35) rgba(255,77,79,.65)}
+.def-inline{font-family:var(--font-body);font-weight:600;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel2)}
+.def-inline.ok{color:var(--ok);border-color:rgba(85,214,143,.5);background:rgba(18,54,41,.7)}
+.def-inline.warn{color:var(--gold);border-color:rgba(242,195,91,.5);background:rgba(60,46,14,.6)}
+.def-inline.bad{color:var(--bad);border-color:rgba(255,140,114,.55);background:rgba(62,29,24,.75)}
+.def-link{all:unset;cursor:pointer;font-family:var(--font-body);font-size:12px;font-weight:600;color:var(--cyan);padding:1px 7px;border-radius:999px;border:1px solid rgba(127,224,245,.4);background:rgba(127,224,245,.1)}
+.def-reveal{display:grid;gap:6px;padding:8px 10px;border-radius:8px;background:rgba(18,34,62,.75);border:1px solid rgba(127,224,245,.28)}
+.def-reveal-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;font-size:12px}
+.def-reveal-row b{color:var(--gold)}
+.ohand .bks.open{gap:calc(var(--bw) * .04)}
+.tile.om.win-hl{outline:calc(var(--bw) * .09) solid #ff5c5c;box-shadow:0 0 calc(var(--bw) * .55) rgba(255,75,75,.95)}
 .bmk{position:absolute;left:50%;bottom:calc(var(--w) * -.34);transform:translateX(-50%);display:flex;gap:1px;line-height:1;pointer-events:none;z-index:3}
 .wmk,.dmk{font-style:normal;font-size:calc(var(--w) * .25);line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.85)}
 .wmk{color:#ff4d4f} .dmk{color:#ffd24d}
@@ -319,7 +332,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 
 <div class="app">
   <header>
-    <h1><button type="button" class="modebtn" id="modebtn" title="切换错题本 / 牌效训练器"><span id="modetitle">雀魂错题本</span><span class="sw" id="modesw">⇄ 牌效训练</span></button></h1>
+    <h1><span class="modetitle" id="modetitle">雀魂错题本</span><button type="button" class="modesw" id="modesw1">⇄ 牌效</button><button type="button" class="modesw" id="modesw2">⇄ 安牌</button></h1>
     <div class="stats" id="statsbar"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
     <p class="prompt" id="prompt"></p>
     <div class="chips"><span class="chips" id="filters" role="group" aria-label="题目范围"></span><button class="chip" type="button" id="listbtn">题目列表</button><button class="chip next" type="button" id="nextbtn">换一题</button></div>
@@ -412,12 +425,911 @@ function drawNext(){
   recent=[...recent.filter(id=>id!==curId),curId].slice(-5); answered=null; sel=null; randPerm();
 }
 
-let mode=(location.hash==='#eff')?'eff':'cuoti';
+let mode=(location.hash==='#eff')?'eff':(location.hash==='#def')?'def':'cuoti';
 const EFF_FILTERS=[['play','一人摸打'],['review','错题回顾']];
 let effSub='play', effGame=null, effRev=null, effRevAns=null;
 let effState={tries:0,ok:0,streak:0,bestStreak:0,games:0,wins:0,mistakes:[]};
 try{const raw=JSON.parse(localStorage.getItem('mj-eff-v1')||'null'); if(raw&&Array.isArray(raw.mistakes)) effState=Object.assign(effState,raw)}catch(e){}
 function saveEff(){try{localStorage.setItem('mj-eff-v1',JSON.stringify(effState))}catch(e){}}
+
+let defGame=null, defInspectStep=null;
+let defState={games:0,survived:0,tries:0,ok:0,streak:0,bestStreak:0,mistakes:[]};
+try{const raw=JSON.parse(localStorage.getItem('mj-def-v1')||'null'); if(raw&&typeof raw==='object') defState=Object.assign(defState,raw)}catch(e){}
+function saveDef(){try{localStorage.setItem('mj-def-v1',JSON.stringify(defState))}catch(e){}}
+
+// ---------- 安牌生存战引擎（@kobalab/majiang-ai 实时四家模拟 + SuanPai &《79博客》危险度双引擎） ----------
+const kobaNorm=p=>p[0]+(p[1]==='0'?'5':p[1]);
+const REL_LABEL=['自己','下家','对家','上家'];
+
+function parseKobaMeld(mz){
+  const su=mz[0], sm=mz.match(/(\d)([\+\=\-])/);
+  if(!sm) return {t:[...mz.slice(1)].map(d=>fromKoba(su+d)), f:0};
+  const f={'+':1,'=':2,'-':3}[sm[2]], called=fromKoba(su+sm[1]);
+  const rest=mz.replace(/\d[\+\=\-]/,'').slice(1);
+  return {t:[...[...rest].map(d=>fromKoba(su+d)), called], f};
+}
+
+function parseKobaShoupai(spStr){
+  const {Majiang}=window.KobalabMajiang;
+  const sp=Majiang.Shoupai.fromString(spStr), sp2=sp.clone();
+  let draw=null;
+  if(sp2._zimo&&sp2._zimo.length===2){draw=fromKoba(sp2._zimo); sp2.dapai(sp2._zimo)}
+  const hand=[];
+  for(const su of ['m','p','s','z']){
+    const bp=sp2._bingpai[su]; let red=su==='z'?0:bp[0];
+    for(let n=1;n<bp.length;n++){
+      for(let c=0;c<bp[n];c++){
+        if(n===5&&red>0){red--; hand.push('5'+su+'r')}
+        else hand.push(fromKoba(su+n));
+      }
+    }
+  }
+  hand.sort(effSort);
+  return {hand, draw, melds:sp._fulou.map(parseKobaMeld)};
+}
+
+function parseKobaRiver(hePais, stepsMap){
+  const out=[]; let rotPending=false;
+  hePais.forEach((raw, idx)=>{
+    if(raw.includes('*')) rotPending=true;
+    if(/[\+\=\-]$/.test(raw)) return;
+    out.push({t:fromKoba(raw.slice(0,2)), tg:raw.includes('_'), r:rotPending, heIdx:idx, surv:stepsMap?stepsMap[idx]||null:null});
+    rotPending=false;
+  });
+  return out;
+}
+
+function isOppFuriten(sp, hePais, postSet){
+  const {Majiang}=window.KobalabMajiang;
+  const waits=Majiang.Util.tingpai(sp)||[];
+  if(!waits.length) return true;
+  const ownDisc=new Set(hePais.map(r=>kobaNorm(r.slice(0,2))));
+  return waits.some(w=>{const wn=kobaNorm(w); return ownDisc.has(wn)||(postSet&&postSet.has(wn))});
+}
+
+function computeDefVisAndGen(G){
+  const {Majiang}=window.KobalabMajiang;
+  const vis=new Int32Array(34);
+  const addK=k=>{const b=base(fromKoba(k)); vis[EFF_IDX[b]]=Math.min(4, vis[EFF_IDX[b]]+1)};
+  G.baopai.forEach(addK);
+  const mySp=Majiang.Shoupai.fromString(G.shoupai[G.myL]);
+  for(const su of ['m','p','s','z']){
+    const bp=mySp._bingpai[su];
+    for(let n=1;n<bp.length;n++) for(let c=0;c<bp[n];c++) addK(su+n);
+  }
+  for(let l=0;l<4;l++){
+    const sp=l===G.myL?mySp:Majiang.Shoupai.fromString(G.shoupai[l]);
+    sp._fulou.forEach(mz=>{const su=mz[0]; for(const d of mz.match(/\d/g)||[]) addK(su+d)});
+    G.he[l].forEach(raw=>{if(!/[\+\=\-]$/.test(raw)) addK(raw.slice(0,2))});
+  }
+  const gen=[new Set(),new Set(),new Set(),new Set()];
+  const early=[new Set(),new Set(),new Set(),new Set()];
+  for(let l=0;l<4;l++){
+    let preCnt=0, reached=false;
+    G.he[l].forEach(raw=>{
+      const kn=kobaNorm(raw.slice(0,2));
+      gen[l].add(kn);
+      if(raw.includes('*')) reached=true;
+      if(!reached&&preCnt<3) early[l].add(kn);
+      preCnt++;
+    });
+    (G.postRiichi[l]||[]).forEach(kn=>gen[l].add(kn));
+  }
+  return {vis, gen, early, mySp};
+}
+
+function analyzeDefense(G){
+  const {Majiang, AI}=window.KobalabMajiang;
+  const {vis, gen, early}=computeDefVisAndGen(G);
+  const tmp=new AI();
+  tmp.kaiju({id:0, rule:Majiang.rule(), qijia:0});
+  const sh=['','','','']; sh[G.myL]=G.shoupai[G.myL];
+  tmp.qipai({zhuangfeng:G.zhuangfeng, jushu:G.jushu, changbang:0, lizhibang:0, defen:[25000,25000,25000,25000], baopai:G.baopai[0], shoupai:sh});
+  const suan=tmp._suanpai;
+  for(const su of ['m','p','s','z']){
+    for(let n=1;n<suan._paishu[su].length;n++){
+      const tb=base(fromKoba(su+n));
+      suan._paishu[su][n]=Math.max(0, 4-vis[EFF_IDX[tb]]);
+    }
+    if(su!=='z') suan._paishu[su][0]=0;
+  }
+  for(let l=0;l<4;l++){
+    suan._lizhi[l]=G.lizhi[l]>0;
+    suan._dapai[l]={};
+    gen[l].forEach(kn=>suan._dapai[l][kn]=true);
+  }
+
+  const threats=[];
+  for(let r=1;r<=3;r++){
+    const l=(G.myL+r)%4;
+    if(G.lizhi[l]>0) threats.push({l, rel:REL_LABEL[r], isRiichi:true, isOya:l===0});
+  }
+  if(!threats.length){
+    for(let r=1;r<=3;r++){
+      const l=(G.myL+r)%4, sp=Majiang.Shoupai.fromString(G.shoupai[l]);
+      if(sp._fulou.length>=2) threats.push({l, rel:REL_LABEL[r], isRiichi:false, isOya:l===0});
+    }
+  }
+
+  const doraBases=new Set(G.baopai.map(k=>nextDora(fromKoba(k))));
+  const parsed=parseKobaShoupai(G.shoupai[G.myL]);
+  const full=[...parsed.hand, ...(parsed.draw?[parsed.draw]:[])];
+  const myCntMap={}; full.forEach(t=>{const b=base(t); myCntMap[b]=(myCntMap[b]||0)+1});
+  const redOnly=new Set();
+  for(const r of ['5m','5p','5s']){if(full.includes(r+'r')&&!full.includes(r)) redOnly.add(r)}
+
+  const seen=new Set(), rows=[];
+  const sortedFull=[...full].sort((a,b)=>(a.endsWith('r')?1:0)-(b.endsWith('r')?1:0)||effSort(a,b));
+  for(const t of sortedFull){
+    const b=base(t);
+    if(seen.has(b)) continue; seen.add(b);
+    const kn=kobaNorm(toKoba(b)), su=kn[0], num=+kn[1];
+    const myCnt=myCntMap[b]||1, unseen=Math.max(0, 4-vis[EFF_IDX[b]]);
+    const tableSeen=4-unseen-myCnt;
+    const isDora=doraBases.has(b)||redOnly.has(b);
+
+    let totalDanger=0; const perOpp=[];
+    for(const th of threats){
+      const l=th.l, gSet=gen[l], eSet=early[l];
+      const ownHeHas=G.he[l].some(raw=>kobaNorm(raw.slice(0,2))===kn);
+      if(gSet.has(kn)){
+        perOpp.push({rel:th.rel, wx:0, tag:ownHeHas?'现物':'立直后见逃现物', lv:'safe'});
+        continue;
+      }
+      let wx=suan.suan_weixian(kn, l, myCnt);
+      let tag='', lv='mid';
+
+      if(su==='z'){
+        const zfWind=G.zhuangfeng===1?'z2':'z1';
+        const oppWind='z'+(l+1);
+        const isOppYaku=(num>=5||kn===zfWind||kn===oppWind);
+        if(unseen===0){
+          wx=0; tag='4见绝张字牌'; lv='safe';
+        } else if(tableSeen>=2){
+          wx=isOppYaku?1.4:0.8; tag=`2见${isOppYaku?'役牌':'客风'}(山剩${unseen})`; lv='safe';
+        } else if(tableSeen===1){
+          wx=isOppYaku?3.8:2.2; tag=`1见${isOppYaku?'役牌':'客风'}${myCnt>=2?'(暗扣2)':''}`; lv='low';
+        } else {
+          wx=myCnt>=2?(isOppYaku?3.5:2.2):(isOppYaku?10.5:6.5);
+          tag=`生张${isOppYaku?'役牌':'客风'}${myCnt>=2?'(对子暗扣)':''}`;
+          lv=myCnt>=2?'low':(isOppYaku?'high':'mid');
+        }
+      } else {
+        const uAt=k=>(k>=1&&k<=9)?suan._paishu[su][k]:0;
+        const hasG=k=>(k>=1&&k<=9)&&gSet.has(su+k);
+        const hasE=k=>(k>=1&&k<=9)&&eSet.has(su+k);
+        const sName=NAME_SUIT[su];
+
+        const hasLeftRm=(num>=4), hasRightRm=(num<=6);
+        const leftSuji=hasLeftRm&&hasG(num-3);
+        const rightSuji=hasRightRm&&hasG(num+3);
+        const leftKabe4=hasLeftRm&&(uAt(num-1)===0||uAt(num-2)===0);
+        const rightKabe4=hasRightRm&&(uAt(num+1)===0||uAt(num+2)===0);
+        const leftKabe3=hasLeftRm&&!leftKabe4&&Math.min(uAt(num-1),uAt(num-2))===1;
+        const rightKabe3=hasRightRm&&!rightKabe4&&Math.min(uAt(num+1),uAt(num+2))===1;
+        const leftBlocked=!hasLeftRm||leftSuji||leftKabe4;
+        const rightBlocked=!hasRightRm||rightSuji||rightKabe4;
+
+        if(!leftBlocked&&leftKabe3) wx-=5.5;
+        if(!rightBlocked&&rightKabe3) wx-=5.5;
+
+        const penBlocked=(num===3&&(uAt(1)===0||uAt(2)===0))||(num===7&&(uAt(8)===0||uAt(9)===0));
+        const kanBlocked=(num>=2&&num<=8)&&(uAt(num-1)===0||uAt(num+1)===0);
+        let hayaso='';
+        if(num===2&&hasE(1)&&!kanBlocked){wx-=1.5; hayaso=`早外1${sName}`}
+        else if(num===8&&hasE(9)&&!kanBlocked){wx-=1.5; hayaso=`早外9${sName}`}
+        else if(num===3&&hasE(2)){wx-=2.2; hayaso=`早外2${sName}`}
+        else if(num===7&&hasE(8)){wx-=2.2; hayaso=`早外8${sName}`}
+
+        wx=Math.max(0, wx);
+        const reasons=[];
+        if(leftBlocked&&rightBlocked){
+          if(num>=4&&num<=6){
+            if(leftSuji&&rightSuji) reasons.push(`双筋(${num-3}/${num+3}${sName})`);
+            else {
+              if(leftSuji) reasons.push(`${num-3}${sName}筋`); else if(leftKabe4) reasons.push(`${uAt(num-1)===0?num-1:num-2}${sName}完全壁`);
+              if(rightSuji) reasons.push(`${num+3}${sName}筋`); else if(rightKabe4) reasons.push(`${uAt(num+1)===0?num+1:num+2}${sName}完全壁`);
+            }
+          } else if(num<=3){
+            if(rightSuji) reasons.push(`${num+3}${sName}筋`);
+            else if(rightKabe4) reasons.push(`${uAt(num+1)===0?num+1:num+2}${sName}完全壁`);
+            if(num===3&&penBlocked) reasons.push(`${uAt(2)===0?2:1}${sName}完全壁`);
+          } else {
+            if(leftSuji) reasons.push(`${num-3}${sName}筋`);
+            else if(leftKabe4) reasons.push(`${uAt(num-1)===0?num-1:num-2}${sName}完全壁`);
+            if(num===7&&penBlocked) reasons.push(`${uAt(8)===0?8:9}${sName}完全壁`);
+          }
+          if(kanBlocked&&!reasons.some(r=>r.includes('完全壁'))) reasons.push('嵌张壁断');
+          if(hayaso) reasons.push(hayaso);
+          if(unseen===0&&penBlocked&&kanBlocked) wx=0;
+          tag=reasons.join('+')||'壁断安全';
+          lv=wx<=3.5?'low':'mid';
+        } else if(num>=4&&num<=6&&(leftBlocked||rightBlocked)){
+          const okSide=leftSuji?`${num-3}${sName}`:rightSuji?`${num+3}${sName}`:'一侧壁';
+          const badPair=leftBlocked?`${num+1}${num+2}${sName}`:`${num-2}${num-1}${sName}`;
+          tag=`半筋(仅过${okSide}·仍吃${badPair})`;
+          if((leftBlocked&&rightKabe3)||(rightBlocked&&leftKabe3)) tag+='+薄壁';
+          lv='high';
+        } else {
+          const baseLbl=(num===1||num===9)?'无筋幺九':(num===2||num===8)?'无筋28':(num===3||num===7)?'无筋37':'无筋中张456';
+          const extras=[];
+          if(leftKabe3||rightKabe3) extras.push('3见薄壁');
+          if(hayaso) extras.push(hayaso);
+          if(myCnt>=3) extras.push('暗刻扣3');
+          tag=baseLbl+(extras.length?'('+extras.join('+')+')':'');
+          lv=(wx<=9)?'mid':'high';
+        }
+      }
+      if(isDora&&wx>0) wx*=1.22;
+      const mult=th.isOya?1.35:1.0;
+      const wScore=Math.round(wx*mult*10)/10;
+      totalDanger+=wScore;
+      perOpp.push({rel:th.rel, wx:wScore, tag, lv});
+    }
+
+    totalDanger=Math.round(totalDanger*10)/10;
+    const summaryTag=threats.length>1
+      ?perOpp.map(o=>`${o.rel}:${o.tag}`).join(' / ')
+      :(perOpp[0]?perOpp[0].tag:'安全');
+    const isZero=totalDanger===0;
+    const isUnivHonor=(su==='z'&&(unseen===0||tableSeen>=2));
+    const isDedNumGen=(isZero&&su!=='z');
+    rows.push({cut:b, rawTile:redOnly.has(b)?b+'r':b, danger:totalDanger, perOpp, tag:summaryTag,
+      isZero, isDora, isRed:redOnly.has(b), myCnt, unseen, isUnivHonor, isDedNumGen});
+  }
+
+  rows.sort((a,b)=>{
+    if(a.danger!==b.danger) return a.danger-b.danger;
+    if(a.isZero&&b.isZero&&threats.length===1){
+      if(a.isDedNumGen!==b.isDedNumGen) return a.isDedNumGen?-1:1;
+      if((a.myCnt>=2)!==(b.myCnt>=2)) return a.myCnt>=2?-1:1;
+    }
+    if(a.isDora!==b.isDora) return a.isDora?1:-1;
+    return b.myCnt-a.myCnt||EFF_IDX[a.cut]-EFF_IDX[b.cut];
+  });
+  return {rows, threats};
+}
+
+function judgeDefCut(rows, row, threats){
+  const best=rows[0];
+  if(!best||!row) return {ok:true, warn:null, reason:null};
+  if(best.danger===0){
+    if(row.danger>0) return {ok:false, reason:'missed_gen', warn:null};
+    if(threats.length===1&&row.isUnivHonor&&rows.some(r=>r.isZero&&r.isDedNumGen)){
+      return {ok:true, reason:null, warn:'order_univ'};
+    }
+    return {ok:true, reason:null, warn:null};
+  }
+  const diff=row.danger-best.danger;
+  if(diff<=1.6||row.danger<=best.danger*1.18) return {ok:true, reason:null, warn:null};
+  if(diff<=4.2) return {ok:true, reason:null, warn:'sub'};
+  return {ok:false, reason:'high_risk', warn:null};
+}
+
+function snapshotDef(G){
+  return {
+    scores:[...G.scores], lizhibang:G.lizhibang, wall:[...G.wall],
+    shoupai:[...G.shoupai], he:G.he.map(a=>[...a]), lizhi:[...G.lizhi],
+    postRiichi:G.postRiichi.map(a=>[...a]), surviveTurn:G.surviveTurn,
+    log:G.log.map(x=>({...x})), lastFb:G.lastFb,
+    steps:Object.fromEntries(Object.entries(G.steps).map(([k,v])=>[k,v]))
+  };
+}
+
+function rewindDefTo(heIdx){
+  const G=defGame;
+  if(!G||!G.steps[heIdx]||!G.steps[heIdx].snap) return;
+  const target=G.steps[heIdx], s=target.snap;
+  G.scores=[...s.scores]; G.lizhibang=s.lizhibang; G.wall=[...s.wall];
+  G.shoupai=[...s.shoupai]; G.he=s.he.map(a=>[...a]); G.lizhi=[...s.lizhi];
+  G.postRiichi=s.postRiichi.map(a=>[...a]); G.surviveTurn=s.surviveTurn;
+  G.log=s.log.map(x=>({...x}));
+  G.steps={};
+  for(const [k,v] of Object.entries(s.steps)){if(+k<heIdx) G.steps[k]=v}
+  G.dealtIn=null; G.ryukyoku=false;
+  G.lastFb=target.fb||s.lastFb||null;
+  G.showDetail=false; defInspectStep=null;
+  sel=null; hlKey=null; cardOpen=false; renderAll();
+}
+
+function newDefGame(){
+  if(!window.KobalabMajiang) return;
+  const {Majiang, AI}=window.KobalabMajiang;
+  class SetupOppAI extends AI{
+    select_fulou(data){
+      if(!data||!data.p||Math.random()>0.18) return;
+      if(data.p[0]!=='z') return;
+      return super.select_fulou(data);
+    }
+    eval_shoupai(shoupai, paishu){
+      const n=Majiang.Util.xiangting(shoupai);
+      if(n===-1) return 10000;
+      const tp=Majiang.Util.tingpai(shoupai)||[];
+      let u=0;
+      for(const p of tp) u+=paishu.val(p,1)*(p[0]==='z'?1:(p[1]==='1'||p[1]==='9'?2:3));
+      return n===0?(2600+u*40):((6-n)*120+u);
+    }
+  }
+  class SetupMeAI extends SetupOppAI{
+    select_fulou(){return}
+    select_lizhi(){return false}
+    select_gang(){return}
+    select_hule(){return false}
+    select_dapai(){
+      const sp=this.shoupai;
+      if(Majiang.Util.xiangting(sp)<=2&&Math.random()<0.45){
+        const ds=sp.get_dapai();
+        return ds[Math.floor(Math.random()*ds.length)];
+      }
+      return super.select_dapai();
+    }
+  }
+
+  for(let attempt=0;attempt<48;attempt++){
+    const players=[new SetupMeAI(), new SetupOppAI(), new SetupOppAI(), new SetupOppAI()];
+    const game=new Majiang.Game(players);
+    game._sync=true;
+    game.kaiju(0); game.reply_kaiju();
+    game._model.zhuangfeng=Math.random()<0.5?0:1;
+    game._model.jushu=Math.floor(Math.random()*4);
+    game._model.changbang=Math.random()<0.25?1:0;
+    game.qipai(); game.reply_qipai();
+
+    let steps=0, picked=false;
+    while(steps++<200&&!['hule','pingju','jieju'].includes(game._status)){
+      const myL=game._model.player_id.indexOf(0);
+      const oppRiichi=[0,1,2,3].some(l=>l!==myL&&game._lizhi[l]>0);
+      const paishu=game._model.shan.paishu;
+      if(oppRiichi&&game._status==='zimo'&&game._model.lunban===myL&&paishu>=18&&paishu<=38){
+        const mySp=game._model.shoupai[myL];
+        const sh=Majiang.Util.xiangting(mySp);
+        const minSh=attempt<34?2:1;
+        if(sh>=minSh){
+          const post=[new Set(),new Set(),new Set(),new Set()];
+          const activeR=[false,false,false,false];
+          for(const ev of (game._paipu.log[0]||[])){
+            if(ev.dapai){
+              const dl=ev.dapai.l, dp=ev.dapai.p;
+              if(dp.includes('*')) activeR[dl]=true;
+              const kn=kobaNorm(dp.slice(0,2));
+              for(let l=0;l<4;l++) if(activeR[l]) post[l].add(kn);
+            }
+          }
+          const candG={
+            zhuangfeng:game._model.zhuangfeng, jushu:game._model.jushu, myL,
+            changbang:game._model.changbang, lizhibang:game._model.lizhibang,
+            scores:[...game._model.defen],
+            baopai:[...game._model.shan.baopai], fubaopai:[...(game._model.shan._fubaopai||[])],
+            wall:game._model.shan._pai.slice(14),
+            shoupai:game._model.shoupai.map(s=>s.toString()),
+            he:game._model.he.map(h=>[...h._pai]),
+            lizhi:[...game._lizhi],
+            postRiichi:post.map(s=>[...s]),
+            startHeLen:game._model.he[myL]._pai.length,
+            totalTurns:Math.ceil(paishu/4),
+            surviveTurn:1, steps:{}, log:[], lastFb:null, showDetail:false,
+            dealtIn:null, ryukyoku:false
+          };
+          if(attempt<28){
+            const {rows}=analyzeDefense(candG);
+            const zeroCnt=rows.filter(r=>r.isZero).length;
+            if(zeroCnt>=4){game.reply_zimo(); continue}
+          }
+          defGame=candG; defInspectStep=null; cardOpen=false; picked=true;
+          break;
+        }
+      }
+      if(game._status==='zimo'||game._status==='gangzimo') game.reply_zimo();
+      else if(game._status==='dapai') game.reply_dapai();
+      else if(game._status==='fulou') game.reply_fulou();
+      else if(game._status==='gang') game.reply_gang();
+      else break;
+    }
+    if(picked) return;
+  }
+}
+
+function checkRonAgainstCut(G, cutPlayerL, rawKoba2){
+  const {Majiang}=window.KobalabMajiang;
+  for(let step=1;step<=3;step++){
+    const l=(cutPlayerL+step)%4;
+    if(l===G.myL) continue;
+    const sp=Majiang.Shoupai.fromString(G.shoupai[l]);
+    if(Majiang.Util.xiangting(sp)!==0) continue;
+    if(isOppFuriten(sp, G.he[l], new Set(G.postRiichi[l]||[]))) continue;
+    if(Majiang.Util.xiangting(sp.clone().zimo(rawKoba2))!==-1) continue;
+    const relDiff=(cutPlayerL-l+4)%4;
+    const sign={1:'+',2:'=',3:'-'}[relDiff];
+    const param=Majiang.Util.hule_param({
+      zhuangfeng:G.zhuangfeng, menfeng:l, lizhi:G.lizhi[l]||0,
+      baopai:G.baopai, fubaopai:G.lizhi[l]?G.fubaopai:null,
+      changbang:G.changbang, lizhibang:G.lizhibang,
+      haidi:G.wall.length===0?2:0
+    });
+    const res=Majiang.Util.hule(sp, rawKoba2+sign, param);
+    if(res&&res.defen>0&&res.hupai&&res.hupai.length){
+      return {winner:l, loser:cutPlayerL, rel:REL_LABEL[(l-G.myL+4)%4], koba:rawKoba2, res};
+    }
+  }
+  return null;
+}
+
+function playDefDiscard(tileStr, key){
+  const G=defGame;
+  if(!G||G.dealtIn||G.ryukyoku) return;
+  const {Majiang}=window.KobalabMajiang;
+  const snap=snapshotDef(G);
+  const {rows, threats}=analyzeDefense(G);
+  const tb=base(tileStr);
+  const row=rows.find(r=>r.cut===tb)||rows[0];
+  const j=judgeDefCut(rows, row, threats), ok=j.ok;
+  const bestCuts=rows.filter(r=>judgeDefCut(rows, r, threats).ok&&!judgeDefCut(rows, r, threats).warn).map(r=>r.cut);
+  const parsedBefore=parseKobaShoupai(G.shoupai[G.myL]);
+  const full14=[...parsedBefore.hand, ...(parsedBefore.draw?[parsedBefore.draw]:[])];
+
+  defState.tries++;
+  if(ok){defState.ok++; defState.streak++; if(defState.streak>defState.bestStreak) defState.bestStreak=defState.streak}
+  else {defState.streak=0}
+
+  const mySp=Majiang.Shoupai.fromString(G.shoupai[G.myL]);
+  const kobaBase=toKoba(tileStr);
+  const isTsumogiri=(key==='d')||(mySp._zimo===kobaBase);
+  const dapaiCode=kobaBase+(isTsumogiri?'_':'');
+  mySp.dapai(dapaiCode);
+  G.shoupai[G.myL]=mySp.toString();
+  const heIdx=G.he[G.myL].length;
+  G.he[G.myL].push(dapaiCode);
+
+  const fb={ok, warn:j.warn, reason:j.reason, turn:G.surviveTurn, heIdx, cut:tileStr, row, rows, threats,
+    bestCuts:bestCuts.length?bestCuts:[rows[0].cut], mpsz:toMpsz(full14)};
+  G.steps[heIdx]={bad:!ok, snap, fb};
+  G.log.push({turn:G.surviveTurn, heIdx, cut:tileStr, tag:row.tag, danger:row.danger, bestCuts:fb.bestCuts, bestTag:rows[0].tag, bestDanger:rows[0].danger, ok, warn:j.warn, reason:j.reason});
+  G.lastFb=fb;
+  G.showDetail=false; defInspectStep=null;
+
+  if(!ok){
+    const now=new Date().toISOString();
+    const mid=fb.mpsz+'_def_'+(G.baopai[0]||'');
+    const ex=defState.mistakes.find(m=>m.id===mid);
+    if(ex){ex.count=(ex.count||1)+1; ex.wrongCut=tb; ex.lastAt=now}
+    else {
+      defState.mistakes.unshift({id:mid, round:`${G.zhuangfeng===1?'南':'东'}${G.jushu+1}局`, wrongCut:tb, wrongTag:row.tag,
+        bestCuts:fb.bestCuts, bestTag:rows[0].tag, snap, count:1, lastAt:now});
+      if(defState.mistakes.length>80) defState.mistakes.length=80;
+    }
+  }
+
+  const ron=checkRonAgainstCut(G, G.myL, kobaBase);
+  if(ron){
+    const list=ron.res.hupai.map(x=>{
+      const nm=YAKU_ZH[x.name]||x.name;
+      return (x.name==='ドラ'||x.name==='赤ドラ'||x.name==='裏ドラ')?`${nm}${x.fanshu}`:nm;
+    });
+    G.dealtIn={...ron, tile:tileStr, yakuList:list, defen:ron.res.defen, fu:ron.res.fu, fanshu:ron.res.fanshu, heIdx};
+    defState.games++; saveDef();
+    cardOpen=true; sel=null; renderAll();
+    return;
+  }
+
+  const knCut=kobaNorm(kobaBase);
+  for(let l=0;l<4;l++) if(G.lizhi[l]>0&&!G.postRiichi[l].includes(knCut)) G.postRiichi[l].push(knCut);
+
+  for(let step=1;step<=3;step++){
+    if(G.wall.length===0){
+      G.ryukyoku=true; defState.games++; defState.survived++; saveDef();
+      cardOpen=true; sel=null; renderAll();
+      return;
+    }
+    const l=(G.myL+step)%4;
+    const sp=Majiang.Shoupai.fromString(G.shoupai[l]);
+    const topIdx=G.wall.length-1;
+    if(Majiang.Util.xiangting(sp.clone().zimo(G.wall[topIdx]))===-1){
+      for(let wi=topIdx-1;wi>=0;wi--){
+        if(Majiang.Util.xiangting(sp.clone().zimo(G.wall[wi]))!==-1){
+          [G.wall[topIdx], G.wall[wi]]=[G.wall[wi], G.wall[topIdx]];
+          break;
+        }
+      }
+    }
+    const zp=G.wall.pop();
+    sp.zimo(zp);
+
+    let dp=zp+'_';
+    if(G.lizhi[l]>0){
+      dp=zp+'_';
+    } else {
+      const cands=sp.get_dapai()||[zp+'_'];
+      const nonRonCands=cands.filter(c=>!checkRonAgainstCut(G, l, c.slice(0,2)));
+      const poolCands=nonRonCands.length?nonRonCands:cands;
+      let declared=false;
+      if(sp._fulou.length===0&&G.wall.length>=8&&G.scores[l]>=1000&&Math.random()<0.35){
+        for(const c of poolCands){
+          const spAfter=sp.clone().dapai(c.replace(/_$/,''));
+          if(Majiang.Util.xiangting(spAfter)===0&&(Majiang.Util.tingpai(spAfter)||[]).length>=2){
+            dp=c.slice(0,2)+(c.endsWith('_')?'_':'')+'*';
+            G.lizhi[l]=1; G.scores[l]-=1000; G.lizhibang++;
+            declared=true; break;
+          }
+        }
+      }
+      if(!declared){
+        const rSeats=[0,1,2,3].filter(x=>G.lizhi[x]>0);
+        const scoreCand=c=>{
+          const kn=kobaNorm(c.slice(0,2));
+          let sc=0;
+          for(const rl of rSeats){
+            const isG=G.he[rl].some(r=>kobaNorm(r.slice(0,2))===kn)||(G.postRiichi[rl]||[]).includes(kn);
+            if(!isG) sc+=(kn[0]==='z'?4:12);
+          }
+          return sc;
+        };
+        poolCands.sort((a,b)=>scoreCand(a)-scoreCand(b));
+        dp=poolCands[0];
+      }
+    }
+    sp.dapai(dp);
+    G.shoupai[l]=sp.toString();
+    G.he[l].push(dp);
+    const knOpp=kobaNorm(dp.slice(0,2));
+    for(let rl=0;rl<4;rl++) if(G.lizhi[rl]>0&&!G.postRiichi[rl].includes(knOpp)) G.postRiichi[rl].push(knOpp);
+  }
+
+  if(G.wall.length===0){
+    G.ryukyoku=true; defState.games++; defState.survived++; saveDef();
+    cardOpen=true; sel=null; renderAll();
+    return;
+  }
+  const myNextDraw=G.wall.pop();
+  const mySp2=Majiang.Shoupai.fromString(G.shoupai[G.myL]);
+  mySp2.zimo(myNextDraw);
+  G.shoupai[G.myL]=mySp2.toString();
+  G.surviveTurn++;
+  saveDef();
+  sel=null; renderAll();
+}
+
+function buildDefLogText(G){
+  const {Majiang}=window.KobalabMajiang;
+  const roundName=`${G.zhuangfeng===1?'南':'东'}${G.jushu+1}局${G.changbang?G.changbang+'本场':''}`;
+  const myWind='东南西北'[G.myL];
+  const doraStr=G.baopai.map(k=>`${tname(fromKoba(k))}(宝${tname(nextDora(fromKoba(k)))})`).join(' ');
+  const status=G.dealtIn?`第${G.surviveTurn}巡放铳${G.dealtIn.rel}(切${tname(G.dealtIn.tile)} · ${G.dealtIn.yakuList.join('、')} ${G.dealtIn.defen}点)`
+    :G.ryukyoku?`撑过${G.log.length}巡安全流局！`:`生存进行中(第${G.surviveTurn}巡 · 牌山余${G.wall.length})`;
+  const parsed=parseKobaShoupai(G.shoupai[G.myL]);
+  const full=[...parsed.hand, ...(parsed.draw?[parsed.draw]:[])];
+  const lines=[
+    `【安牌生存日志】${roundName} 自风${myWind} | 指示牌: ${doraStr} | ${status}`,
+    `当前手牌: ${toMpsz(full)}${parsed.draw?' (摸 '+tname(parsed.draw)+')':''}`
+  ];
+  for(let r=0;r<4;r++){
+    const l=(G.myL+r)%4, rv=parseKobaRiver(G.he[l], null);
+    const rTag=G.lizhi[l]>0?'[立直]':'';
+    lines.push(`${REL_LABEL[r]}(${'东南西北'[l]}${rTag}): ${rv.map(d=>tname(d.t)+(d.r?'[立]':'')+(d.tg?'*':'')).join(' ')||'空'}`);
+  }
+  if(G.dealtIn||G.ryukyoku){
+    lines.push('--- 对手底牌揭晓 ---');
+    for(let r=1;r<=3;r++){
+      const l=(G.myL+r)%4, sp=Majiang.Shoupai.fromString(G.shoupai[l]);
+      if(G.lizhi[l]>0||Majiang.Util.xiangting(sp)===0){
+        const p=parseKobaShoupai(G.shoupai[l]);
+        const waits=(Majiang.Util.tingpai(sp)||[]).map(k=>tname(fromKoba(k))).join('/');
+        lines.push(`${REL_LABEL[r]}${G.lizhi[l]>0?'[立直]':'[默听]'}: ${toMpsz(p.hand)} | 真听: ${waits||'无'}`);
+      }
+    }
+  }
+  if(G.log.length){
+    lines.push('--- 生存切牌记录 ---');
+    G.log.forEach(x=>{
+      const v=x.ok?(x.warn==='sub'?'次安':x.warn==='order_univ'?'安全(建议先打专用现物)':'最安'):`危险(最安:${x.bestCuts.map(tname).join('/')} [${x.bestTag}])`;
+      lines.push(`第${x.turn}巡: 切 ${tname(x.cut)} [${v}] (${x.tag} · 危险分${x.danger})`);
+    });
+  }
+  return lines.join('\n');
+}
+
+function renderDefDangerTable(fb){
+  const w=h('div','optwrap'), tb=h('table');
+  const th=h('tr'); ['切牌','危险分','读牌依据（筋 / 壁 / 字牌 / 早外）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const show=[];
+  fb.rows.forEach((r,i)=>{if(i<6||r.cut===base(fb.cut)) show.push(r)});
+  show.forEach(r=>{
+    const tr=h('tr');
+    const isBest=fb.bestCuts.includes(r.cut), isPick=r.cut===base(fb.cut);
+    if(isBest) tr.className='ans'; else if(isPick&&!fb.ok) tr.className='pick';
+    const c=h('td',null,tname(r.rawTile||r.cut));
+    if(r.isDora) c.append(h('span','tag','宝'));
+    if(r.myCnt>=2&&r.isZero) c.append(h('span','tag',`×${r.myCnt}稳`));
+    if(isBest) c.append(h('span','tag','最安'));
+    if(isPick&&!isBest) c.append(h('span','tag b','你切'));
+    const dTxt=r.danger===0?'0（绝对安全）':String(r.danger);
+    tr.append(c, h('td',null,dTxt), h('td',null,r.tag));
+    tb.append(tr);
+  });
+  w.append(tb); return w;
+}
+
+function renderDefStage(main, st, pr){
+  if(!window.KobalabMajiang){
+    st.append(h('div','empty','正在加载麻将引擎…')); return;
+  }
+  if(!defGame) newDefGame();
+  const G=defGame;
+  if(!G){st.append(h('div','empty','生成牌局失败，请点新开一局重试')); return}
+  const {Majiang}=window.KobalabMajiang;
+  const ended=!!(G.dealtIn||G.ryukyoku);
+  const doraInds=G.baopai.map(fromKoba);
+  DORA=new Set(doraInds.map(nextDora));
+
+  const remMyTurns=ended?0:Math.max(1, Math.ceil((G.wall.length+1)/4));
+  const hud=h('div','eff-hud');
+  const pill=h('span','eff-pill');
+  const rCount=[0,1,2,3].filter(l=>l!==G.myL&&G.lizhi[l]>0).length;
+  pill.append(h('b',null,ended?(G.ryukyoku?'🎉 生存成功':'💥 放铳结束'):`防${rCount>1?rCount+'家':''}立直`),
+    h('span','sep','·'), h('span',null,ended?`共撑 ${G.log.length} 巡`:`约余 ${remMyTurns} 巡`));
+  if(defState.streak>=3) pill.append(h('span','sep','·'), h('b',null,`🛡️${defState.streak}`));
+  const cpl=h('button','eff-copy-btn','复制日志'); cpl.type='button';
+  cpl.onclick=e=>{e.stopPropagation(); copyMpsz(buildDefLogText(G), cpl, '已复制日志')};
+  hud.append(pill, cpl); st.append(hud);
+
+  const roundStr=`${G.zhuangfeng===1?'南':'东'}${G.jushu+1}局`;
+  const t3=h('div','top3d');
+  const con=h('div','console'), mid=h('div','mid');
+  con.title='点击查看与自家分差';
+  const rdRow=h('div','rd-row');
+  rdRow.append(h('span','rd',roundStr), h('span','left',`余${G.wall.length}`));
+  const cd=h('div','cdora');
+  cd.append(h('small',null,'指示'));
+  doraInds.forEach(d=>cd.append(tile(d,'in')));
+  mid.append(rdRow, cd);
+  if(G.changbang||G.lizhibang){
+    const cc=h('div','ccnt');
+    if(G.changbang) cc.append(h('span',null,`本${G.changbang}`));
+    if(G.lizhibang) cc.append(h('span',null,`供${G.lizhibang}`));
+    mid.append(cc);
+  }
+  con.append(mid); t3.append(con);
+
+  const seats=[];
+  for(let r=0;r<4;r++){
+    const l=(G.myL+r)%4;
+    const pSp=parseKobaShoupai(G.shoupai[l]);
+    seats.push({
+      l, label:REL_LABEL[r], wind:'东南西北'[l], score:G.scores[l], oya:l===0,
+      riichi:G.lizhi[l]>0, melds:pSp.melds, closedHand:pSp.hand, draw:pSp.draw,
+      river:parseKobaRiver(G.he[l], r===0?G.steps:null)
+    });
+  }
+  const rankOf=sc=>1+seats.filter(x=>x.score>sc).length;
+  const seatEls=[];
+  seats.forEach((s,i)=>{
+    const pv=h('div','pivot p'+i+(s.riichi?' riichi':''));
+    const seat=h('div','seat'+(s.oya?' oya':'')+(i===0?' me':''));
+    const wd=h('span','wd',s.wind), sc=h('span','sc',s.score);
+    seat.append(wd, sc);
+    if(s.riichi) seat.append(h('span','rtag','立直'));
+    seat.title=s.label; pv.append(seat);
+    seatEls.push({i, s, seat, wd, sc});
+    if(s.riichi) pv.append(h('div','stick'));
+    const rv=h('div','river'); let row=null;
+    s.river.forEach((d,k)=>{
+      if(!row||(k%6===0&&k<18)){row=h('div','row'); rv.append(row)}
+      let cls='rv'+(d.tg?' tg':'')+(d.r?' rot':'');
+      if(i===0&&d.surv){
+        cls+=d.surv.bad?' rv-bad':' rv-surv';
+      }
+      if(G.dealtIn&&i===0&&d.heIdx===G.dealtIn.heIdx) cls+=' hl';
+      const el=tile(d.t, cls);
+      if(i===0&&d.surv){
+        el.title=`第${d.surv.fb.turn}巡切 ${tname(d.t)}（${d.surv.fb.row.tag}）· 点击悔棋回到这一手`;
+        el.addEventListener('click',e=>{e.stopPropagation(); rewindDefTo(d.heIdx)});
+      }
+      row.append(el);
+    });
+    pv.append(rv);
+    if(i>0){
+      const oh=h('div','ohand');
+      const spObj=Majiang.Shoupai.fromString(G.shoupai[s.l]);
+      const reveal=ended&&(s.riichi||Majiang.Util.xiangting(spObj)===0||(G.dealtIn&&G.dealtIn.winner===s.l));
+      const bks=h('div','bks'+(reveal?' open':''));
+      if(reveal){
+        const winBase=G.dealtIn&&G.dealtIn.winner===s.l?base(G.dealtIn.tile):null;
+        s.closedHand.forEach(t=>{
+          const te=tile(t,'om');
+          if(winBase&&base(t)===winBase) te.classList.add('win-hl');
+          bks.append(te);
+        });
+      } else {
+        const n=13-3*(s.melds?s.melds.length:0);
+        for(let k=0;k<n;k++) bks.append(tile('back','bk'));
+      }
+      oh.append(bks);
+      if(s.melds&&s.melds.length){const mz=h('div','mz'); s.melds.forEach(m=>mz.append(meldEl(m,'om'))); oh.append(mz)}
+      pv.append(oh);
+    }
+    t3.append(pv);
+  });
+
+  let diffPinned=false;
+  const setDiff=on=>{
+    const mySc=seats[0].score;
+    seatEls.forEach(({i,s,wd,sc})=>{
+      sc.classList.remove('ahead','behind');
+      if(!on){wd.textContent=s.wind; sc.textContent=s.score; return}
+      wd.textContent=rankOf(s.score)+'位';
+      if(i===0) sc.textContent=s.score;
+      else{const d=s.score-mySc; sc.textContent=(d>0?'+':'')+d; if(d>0) sc.classList.add('ahead'); else if(d<0) sc.classList.add('behind')}
+    });
+  };
+  const toggleDiff=e=>{e.stopPropagation(); diffPinned=!diffPinned; setDiff(diffPinned)};
+  if(!TWO_TAP){
+    con.addEventListener('mouseenter',()=>setDiff(true));
+    con.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+  }
+  con.addEventListener('click',toggleDiff);
+  seatEls.forEach(({seat})=>{
+    seat.style.cursor='pointer';
+    if(!TWO_TAP){
+      seat.addEventListener('mouseenter',()=>setDiff(true));
+      seat.addEventListener('mouseleave',()=>{if(!diffPinned) setDiff(false)});
+    }
+    seat.addEventListener('click',toggleDiff);
+  });
+  st.append(t3);
+
+  const meSeat=seats[0];
+  const all=[...meSeat.closedHand.map((t,i)=>({t,i})), ...(meSeat.draw?[{t:meSeat.draw,i:'d'}]:[])];
+  const windSet=new Set([G.zhuangfeng===1?'S':'E', WIND_T[meSeat.wind]].filter(Boolean));
+  const liveAnalysis=(G.showDetail&&!ended)?analyzeDefense(G):null;
+  const liveMap=liveAnalysis?Object.fromEntries(liveAnalysis.rows.map(r=>[r.cut,r])):null;
+  const maxD=liveAnalysis?Math.max(10,...liveAnalysis.rows.map(r=>r.danger)):10;
+  const lastOf={}; all.forEach(({t},n)=>lastOf[base(t)]=n);
+
+  const myrow=h('div','myrow'), hand=h('div','hand');
+  all.forEach(({t,i},n)=>{
+    if(i==='d') hand.append(h('span','gap'));
+    const b=tile(t,'','button'), k=base(t);
+    addTileMarks(b, t, windSet);
+    b.addEventListener('mouseenter',()=>same(k,true)); b.addEventListener('mouseleave',()=>same(k,false));
+    b.addEventListener('focus',()=>same(k,true)); b.addEventListener('blur',()=>same(k,false));
+    if(ended){
+      b.setAttribute('aria-disabled','true');
+    } else {
+      if(liveMap&&lastOf[k]===n&&liveMap[k]){
+        const r=liveMap[k], isBest=r.danger===liveAnalysis.rows[0].danger;
+        const box=h('span','ai'+(isBest?' top':''));
+        const bar=h('span','bar'), fill=h('i');
+        fill.style.width=(r.danger===0?4:Math.min(100,Math.round(r.danger*100/maxD)))+'%';
+        fill.style.background=r.danger===0?'var(--ok)':isBest?'var(--cyan)':'var(--bad)';
+        bar.append(fill);
+        box.append(h('span','pn',r.danger===0?'安0':String(r.danger)), bar);
+        b.append(box);
+      }
+      b.dataset.key=i;
+      b.onclick=e=>{
+        e.stopPropagation();
+        if(!TWO_TAP||sel===i) return playDefDiscard(t,i);
+        sel=i; markSel('再点一次打出');
+      };
+    }
+    hand.append(b);
+  });
+  myrow.append(hand);
+  const mm=h('div','mymelds'); (meSeat.melds||[]).forEach(m=>mm.append(meldEl(m,'my'))); myrow.append(mm);
+  st.append(myrow);
+  if(sel!=null&&!ended) markSel('再点一次打出');
+
+  document.getElementById('nextbtn').textContent=ended?'下一局':'新开一局';
+  const rNames=seats.slice(1).filter(s=>s.riichi).map(s=>s.label).join('、');
+  if(!ended){
+    if(G.lastFb){
+      const fb=G.lastFb, r=fb.row;
+      const cls=fb.ok?(fb.warn?'warn':'ok'):'bad';
+      const txt=fb.ok
+        ?(fb.warn==='order_univ'?`✓ 上打${tname(fb.cut)}安全（进阶：宜先打专用现物${fb.bestCuts.map(tname).join('/')}）`
+          :fb.warn==='sub'?`△ 上打${tname(fb.cut)}次安[${r.tag}]（最安:${fb.bestCuts.map(tname).join('/')}）`
+          :`✓ 上打${tname(fb.cut)}最安[${r.tag}]`)
+        :`✗ 上打${tname(fb.cut)}高危[${r.tag}]！最安:${fb.bestCuts.map(tname).join('/')}[${fb.rows[0].tag}]`;
+      pr.append(h('span','def-inline '+cls, txt));
+      const detBtn=h('button','def-link',G.showDetail?'收起详情':'上打详情'); detBtn.type='button';
+      detBtn.onclick=e=>{e.stopPropagation(); defInspectStep=fb; G.showDetail=!G.showDetail; cardOpen=G.showDetail; renderStage()};
+      pr.append(detBtn);
+    } else {
+      pr.append(h('span','cat','安牌生存'));
+    }
+    pr.append(h('span',null,`${rNames}立直！摸到 ${meSeat.draw?tname(meSeat.draw):''}，撑到流局（点自家蓝框河牌可悔棋）`));
+  } else {
+    pr.append(h('span','cat',G.ryukyoku?'生存成功':'放铳结束'));
+    pr.append(h('span',null,G.ryukyoku?`🎉 成功撑过 ${G.log.length} 巡到达荒牌流局！`:`💥 第 ${G.surviveTurn} 巡切 ${tname(G.dealtIn.tile)} 放铳${G.dealtIn.rel}（${G.dealtIn.defen}点）`));
+  }
+
+  if(ended||(G.showDetail&&defInspectStep)){
+    if(cardOpen){
+      main.classList.add('docked');
+      const card=h('div','card'), head=h('div','head'), bs=h('div');
+      const fold=h('button','btn','收起看桌'); fold.type='button';
+      fold.onclick=()=>{cardOpen=false; if(!ended) G.showDetail=false; renderStage()};
+      if(ended){
+        if(G.dealtIn){
+          const rw=h('button','btn','↩ 悔棋重打'); rw.type='button';
+          rw.onclick=()=>rewindDefTo(G.dealtIn.heIdx);
+          bs.append(rw);
+        }
+        const nx=h('button','btn primary','下一局'); nx.type='button'; nx.onclick=next;
+        bs.append(fold, nx);
+        head.append(h('span','pos',`${roundStr} · ${G.ryukyoku?'荒牌流局':'放铳结算'}`), bs);
+
+        const res=h('div','result');
+        const v=h('div','verdict '+(G.ryukyoku?'ok':'bad'));
+        if(G.ryukyoku){
+          v.append(h('strong',null,`🎉 撑过 ${G.log.length} 巡安全流局！`), h('span',null,'立直家底牌已在牌桌上全部翻开'));
+        } else {
+          const D=G.dealtIn;
+          v.append(h('strong',null,`💥 放铳${D.rel} ${D.defen}点`), h('span',null,`切 ${tname(D.tile)} · ${D.fu}符${D.fanshu}番（${D.yakuList.join(' · ')}）`));
+        }
+        res.append(v);
+
+        const revBox=h('div','def-reveal');
+        seats.slice(1).forEach(s=>{
+          const spObj=Majiang.Shoupai.fromString(G.shoupai[s.l]);
+          if(!s.riichi&&Majiang.Util.xiangting(spObj)!==0) return;
+          const waits=(Majiang.Util.tingpai(spObj)||[]).map(k=>fromKoba(k));
+          const rowEl=h('div','def-reveal-row');
+          rowEl.append(h('b',null,`${s.label}${s.riichi?'(立直)':'(默听)'} 真听：`));
+          const mt=h('span','mini-tiles');
+          waits.forEach(wt=>{const it=h('span','mt'); it.append(tile(wt,'in')); mt.append(it)});
+          rowEl.append(mt);
+          revBox.append(rowEl);
+        });
+        res.append(revBox);
+
+        const tot=G.log.length, okCnt=G.log.filter(x=>x.ok).length;
+        const rate=tot?Math.round(okCnt*100/tot)+'%':'–';
+        const sRate=defState.games?Math.round(defState.survived*100/defState.games)+'%':'–';
+        const sum=h('div','eff-summary');
+        sum.innerHTML=`<div><b>${okCnt}/${tot}</b><span>本局最安切</span></div><div><b>${rate}</b><span>本局最安率</span></div><div><b>${sRate}</b><span>累计生存率</span></div>`;
+        res.append(sum);
+
+        if(G.lastFb) res.append(renderDefDangerTable(G.lastFb));
+        if(G.log.length>1){
+          const tb=h('table'); tb.innerHTML='<tr><th>巡</th><th>你切</th><th>读牌依据</th><th>最安参考</th></tr>';
+          G.log.forEach(x=>{
+            const tr=h('tr'); tr.style.cursor='pointer'; tr.title='点击回到这一巡重打';
+            tr.className=x.ok?'':'pick';
+            tr.innerHTML=`<td>第${x.turn}巡</td><td>${tname(x.cut)}${x.ok?'':' ✗'}</td><td>${x.tag}</td><td>${x.ok?'✓ 最安':x.bestCuts.map(tname).join('/')+' ('+x.bestTag+')'}</td>`;
+            tr.onclick=()=>rewindDefTo(x.heIdx);
+            tb.append(tr);
+          });
+          const ow=h('div','optwrap'); ow.append(tb); res.append(ow);
+        }
+        card.append(head, res); main.append(card);
+      } else {
+        const fb=defInspectStep;
+        const rw=h('button','btn','↩ 悔棋重打此手'); rw.type='button';
+        rw.onclick=()=>rewindDefTo(fb.heIdx);
+        bs.append(rw, fold);
+        head.append(h('span','pos',`第 ${fb.turn} 巡切牌危险度拆解`), bs);
+        const res=h('div','result');
+        const v=h('div','verdict '+(fb.ok?'ok':'bad'));
+        v.append(h('strong',null,fb.ok?'安全选择':'高危失误'),
+          h('span',null,`你切：${tname(fb.cut)}（${fb.row.tag}）　最安：${fb.bestCuts.map(tname).join('/')}（${fb.rows[0].tag}）`));
+        res.append(v);
+        if(fb.warn==='order_univ'){
+          res.append(h('p','lesson','《79博客》弃和顺序：当只有一家立直时，优先打“仅对该立直家安全的数牌现物”，把“全场通用的绝张/两见字牌”留到后面防备其他家追立直！'));
+        } else if(!fb.ok&&fb.reason==='missed_gen'){
+          res.append(h('p','lesson',`手里明明有绝对安全牌（${fb.bestCuts.map(tname).join(' / ')}），弃和时务必先扫一眼立直家牌河与立直后见逃现物！`));
+        }
+        res.append(renderDefDangerTable(fb));
+        card.append(head, res); main.append(card);
+      }
+    } else if(ended){
+      const mini=h('div','mini '+(G.ryukyoku?'ok':'bad'));
+      mini.onclick=e=>e.stopPropagation();
+      const open=h('button','btn','查看复盘'); open.type='button'; open.onclick=e=>{e.stopPropagation(); cardOpen=true; renderStage()};
+      const nx=h('button','btn primary','下一局'); nx.type='button'; nx.onclick=e=>{e.stopPropagation(); next()};
+      mini.append(h('strong',null,G.ryukyoku?'生存成功':'放铳了'), open, nx); st.append(mini);
+    }
+  }
+}
 
 // ---------- 天凤牌理精准引擎（向听 + 有效进张 + 扣除宝牌指示牌与牌河）----------
 const EFF_ORDER=[...[...'mps'].flatMap(s=>[1,2,3,4,5,6,7,8,9].map(n=>n+s)),...'ESWNPFC'];
@@ -1036,20 +1948,35 @@ function drawNextEff(){
 }
 
 function setMode(m){
-  mode=m; sel=null; hlKey=null; cardOpen=true;
-  try{history.replaceState(null,'',m==='eff'?'#eff':'#')}catch(e){}
+  mode=m; sel=null; hlKey=null; cardOpen=(m!=='def');
+  try{history.replaceState(null,'',m==='eff'?'#eff':m==='def'?'#def':'#')}catch(e){}
   if(m==='eff'){
     if(effSub==='play'&&!effGame) newEffGame();
     if(effSub==='review'&&!effRev) pickEffReview();
+  } else if(m==='def'){
+    if(!defGame) newDefGame();
   }
   renderAll();
 }
 
 function renderModeHeader(){
-  const isEff=mode==='eff';
-  document.getElementById('modetitle').textContent=isEff?'牌效训练器':'雀魂错题本';
-  document.getElementById('modesw').textContent=isEff?'⇄ 错题本':'⇄ 牌效训练';
-  document.getElementById('listbtn').textContent=isEff?'错题记录':'题目列表';
+  const sw1=document.getElementById('modesw1'), sw2=document.getElementById('modesw2');
+  if(mode==='eff'){
+    document.getElementById('modetitle').textContent='牌效训练器';
+    sw1.textContent='⇄ 错题本'; sw1.onclick=()=>setMode('cuoti');
+    sw2.textContent='⇄ 安牌'; sw2.onclick=()=>setMode('def');
+    document.getElementById('listbtn').textContent='错题记录';
+  } else if(mode==='def'){
+    document.getElementById('modetitle').textContent='安牌生存战';
+    sw1.textContent='⇄ 错题本'; sw1.onclick=()=>setMode('cuoti');
+    sw2.textContent='⇄ 牌效'; sw2.onclick=()=>setMode('eff');
+    document.getElementById('listbtn').textContent='失误记录';
+  } else {
+    document.getElementById('modetitle').textContent='雀魂错题本';
+    sw1.textContent='⇄ 牌效'; sw1.onclick=()=>setMode('eff');
+    sw2.textContent='⇄ 安牌'; sw2.onclick=()=>setMode('def');
+    document.getElementById('listbtn').textContent='题目列表';
+  }
 }
 
 function renderStats(){
@@ -1059,6 +1986,12 @@ function renderStats(){
     const rate=effState.tries?Math.round(effState.ok*100/effState.tries)+'%':'–';
     const unm=effState.mistakes.filter(m=>(m.streak||0)<MASTER).length;
     bar.innerHTML=`<span><b>${effState.tries}</b>打</span><span><b>${rate}</b>最优率</span><span><b>${effState.streak}</b>连对</span><span><b>${unm}</b>待复习</span>`;
+    return;
+  }
+  if(mode==='def'){
+    const sRate=defState.games?Math.round(defState.survived*100/defState.games)+'%':'–';
+    const okRate=defState.tries?Math.round(defState.ok*100/defState.tries)+'%':'–';
+    bar.innerHTML=`<span><b>${defState.survived}/${defState.games}</b>生存(${sRate})</span><span><b>${okRate}</b>最安率</span><span><b>${defState.streak}</b>连安</span>`;
     return;
   }
   const ok=hands.filter(x=>status(x.id)==='ok').length;
@@ -1086,6 +2019,43 @@ function renderIndex(){
   const clearBtn=document.getElementById('clear-eff');
   const mpszBar=document.getElementById('mpsz-bar'), mpszErr=document.getElementById('mpsz-err');
   box.replaceChildren();
+  if(mode==='def'){
+    document.getElementById('sheet-title').textContent=`安牌失误记录（${defState.mistakes.length}）`;
+    clearBtn.hidden=!defState.mistakes.length;
+    clearBtn.textContent='清空记录';
+    mpszBar.hidden=true; mpszErr.hidden=true;
+    head.innerHTML='<tr><th>局</th><th>曾误切</th><th>当时风险</th><th>最安解</th></tr>';
+    document.getElementById('sheet-foot').textContent='点击任意一条可直接回到当时的立直牌桌重新撑到流局！';
+    if(!defState.mistakes.length){
+      const tr=h('tr'); const td=h('td',null,'还没有安牌失误记录，去牌桌上撑几局试试吧！'); td.colSpan=4; td.style.color='var(--muted)'; tr.append(td); box.append(tr); return;
+    }
+    defState.mistakes.forEach(m=>{
+      const tr=h('tr'); tr.tabIndex=0;
+      const td=(c,t)=>{const e=h('td',c,t); tr.append(e); return e};
+      td('num',m.round||'东1局');
+      td('num',tname(m.wrongCut));
+      td(null,m.wrongTag||'危险生张');
+      td(null,`${(m.bestCuts||[]).map(tname).join('/')}（${m.bestTag||'现物'}）`);
+      const go=()=>{
+        if(m.snap){
+          if(!defGame) newDefGame();
+          if(defGame){
+            const s=m.snap;
+            defGame.scores=[...s.scores]; defGame.lizhibang=s.lizhibang; defGame.wall=[...s.wall];
+            defGame.shoupai=[...s.shoupai]; defGame.he=s.he.map(a=>[...a]); defGame.lizhi=[...s.lizhi];
+            defGame.postRiichi=s.postRiichi.map(a=>[...a]); defGame.surviveTurn=s.surviveTurn;
+            defGame.startHeLen=defGame.he[defGame.myL].length;
+            defGame.log=[]; defGame.steps={}; defGame.lastFb=null; defGame.dealtIn=null; defGame.ryukyoku=false;
+          }
+        }
+        document.getElementById('sheet').hidden=true; cardOpen=false; renderAll();
+      };
+      tr.onclick=go; tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); go()}};
+      box.append(tr);
+    });
+    return;
+  }
+  clearBtn.textContent='清空已掌握';
   if(mode==='eff'){
     document.getElementById('sheet-title').textContent=`牌效错题记录（${effState.mistakes.length}）`;
     clearBtn.hidden=!effState.mistakes.length;
@@ -1533,6 +2503,7 @@ function renderStage(){
   st.classList.remove('eff-stage');
   st.replaceChildren(); pr.replaceChildren();
   if(mode==='eff'){renderEffStage(main, st, pr); return}
+  if(mode==='def'){renderDefStage(main, st, pr); return}
   if(!hands.length){st.append(h('div','empty','题库还是空的。复盘新牌谱后，错题会加到这里。')); return}
   const q=view(hands.find(x=>x.id===curId));
   if(!q){st.append(h('div','empty','这个范围里没有题目了，都已掌握。')); return}
@@ -1735,15 +2706,21 @@ function markSel(msg){
   if(sel!=null) st.append(h('div','tip',msg));
 }
 const effHasCard=()=>effSub==='review'?!!effRevAns:(effGame&&(!!effGame.pauseErr||effGame.showPairi));
+const defHasCard=()=>!!(defGame&&(defGame.dealtIn||defGame.ryukyoku||defGame.showDetail));
 document.getElementById('stage').addEventListener('click',()=>{
   if(hlKey!=null){clearHl(); return}
   if(sel!=null){sel=null; markSel(); return}
   if(mode==='eff'&&effSub==='play'&&effGame&&effGame.showPairi){effGame.showPairi=false; renderStage(); return}
-  const hasDone=mode==='eff'?effHasCard():(answered&&answered.id===curId);
+  if(mode==='def'&&defGame&&defGame.showDetail&&!defGame.dealtIn&&!defGame.ryukyoku){defGame.showDetail=false; cardOpen=false; renderStage(); return}
+  const hasDone=mode==='eff'?effHasCard():mode==='def'?defHasCard():(answered&&answered.id===curId);
   if(hasDone&&cardOpen){cardOpen=false; renderStage()}
 });
 const fmtP=p=>p>=.995?'99%':p<.005?(p>0?'<1%':'0%'):Math.round(p*100)+'%';
-function next(){if(mode==='eff'){drawNextEff(); renderAll(); return} drawNext(); renderAll()}
+function next(){
+  if(mode==='eff'){drawNextEff(); renderAll(); return}
+  if(mode==='def'){newDefGame(); cardOpen=false; sel=null; renderAll(); return}
+  drawNext(); renderAll();
+}
 function answer(q,t,key){
   const ok=isAns(q,t);
   const p=progress[q.id]||{tries:0,ok:0}; p.streak=ok?rec(q.id).streak+1:0; p.tries++; if(ok) p.ok++; p.last=ok; p.lastAt=new Date().toISOString(); progress[q.id]=p; save();
@@ -1813,8 +2790,8 @@ if(typeof ResizeObserver!=='undefined'){
 window.addEventListener('resize', fitStage);
 
 function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex(); fitStage()}
-document.getElementById('modebtn').onclick=()=>setMode(mode==='eff'?'cuoti':'eff');
 document.getElementById('clear-eff').onclick=()=>{
+  if(mode==='def'){defState.mistakes=[]; saveDef(); renderAll(); return}
   const before=effState.mistakes.length;
   effState.mistakes=effState.mistakes.filter(m=>(m.streak||0)<MASTER);
   if(effState.mistakes.length===before) effState.mistakes=[];
@@ -1841,7 +2818,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!sh.hidden){sh.hidden=true; return}
     if(mode==='eff'&&effSub==='play'&&effGame&&effGame.showPairi){effGame.showPairi=false; renderStage(); return}
-    const hasDone=mode==='eff'?effHasCard():(answered&&answered.id===curId);
+    if(mode==='def'&&defGame&&defGame.showDetail&&!defGame.ryukyoku&&!defGame.dealtIn){defGame.showDetail=false; cardOpen=false; renderStage(); return}
+    const hasDone=mode==='eff'?effHasCard():mode==='def'?defHasCard():(answered&&answered.id===curId);
     if(hasDone){cardOpen=!cardOpen; renderStage()}
     return;
   }
@@ -1850,6 +2828,7 @@ document.addEventListener('keydown',e=>{
 });
 
 if(mode==='eff') drawNextEff();
+else if(mode==='def') newDefGame();
 renderAll();
 (async()=>{
   // 静态网页版（GitHub Pages 等）：没有 claude.ai 运行环境，题库读同目录的 hands.json，记录只存在本浏览器

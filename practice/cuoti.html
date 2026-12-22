@@ -36,15 +36,15 @@ h1{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
 .main{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative}
-.coachbar{flex:none;height:32px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:10px;
-  background:rgba(10,20,38,.9);border:1px solid var(--line);font-size:13px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
-.coachbar::-webkit-scrollbar{display:none}
+.coachbar{flex:none;height:34px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:10px;
+  background:rgba(10,20,38,.9);border:1px solid var(--line);font-size:13px;overflow:hidden}
 .coachbar[hidden]{display:none}
-.coachbar .cb-msg{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.coachbar .cb-msg{flex:1 1 auto;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .coachbar .cb-msg.ok{color:var(--ok)} .coachbar .cb-msg.warn{color:var(--gold)} .coachbar .cb-msg.bad{color:var(--bad)}
 .coachbar .cb-msg.muted{color:var(--muted);font-weight:400;font-size:12px}
-.coachbar .cb-ev{font-size:12px;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:rgba(127,224,245,.1);border:1px solid rgba(127,224,245,.32);color:var(--cyan);flex:none}
-.coachbar .cb-acts{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.coachbar .cb-sub{flex:none;display:flex;align-items:center;gap:6px;margin-left:auto}
+.coachbar .cb-ev{font-size:12px;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:rgba(127,224,245,.1);border:1px solid rgba(127,224,245,.32);color:var(--cyan);white-space:nowrap;flex:none}
+.coachbar .cb-acts{display:flex;align-items:center;gap:6px;flex:none}
 .app.ai-mode .prompt{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .stage{
   width:min(100%, 1440px);aspect-ratio:4/3;box-sizing:border-box;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
@@ -55,8 +55,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .stage::before{content:"";position:absolute;inset:0;pointer-events:none;
   background:repeating-radial-gradient(circle at 50% 46%, rgba(255,255,255,.018) 0 2px, transparent 2px 7px)}
 @media (min-width:1180px) and (min-aspect-ratio:1/1){
-  .main.docked .card{position:absolute;left:auto;right:12px;top:50%;transform:translateY(-50%);width:min(400px, 32vw);max-height:calc(100% - 16px);z-index:12;
-    background:rgba(10,20,38,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:cardin .16s ease-out}
+  .main.docked .card{position:absolute;left:auto;right:12px;top:50%;transform:translateY(-50%);width:420px;max-height:calc(100% - 16px);z-index:12;
+    background:rgba(10,20,38,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:cardin .16s ease-out}
 }
 @keyframes cardin{from{opacity:0;transform:translate(10px,-50%)}to{opacity:1;transform:translate(0,-50%)}}
 @media (max-aspect-ratio:1/1){
@@ -70,7 +70,10 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .chip{flex:none;padding:3px 10px;font-size:12px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
   .main{justify-content:flex-start}
-  .coachbar{height:30px;padding:0 8px;font-size:12px;gap:6px}
+  .coachbar{height:54px;padding:4px 8px;font-size:12px;flex-direction:column;align-items:stretch;justify-content:center;gap:3px}
+  .coachbar .cb-msg{flex:none;width:100%}
+  .coachbar .cb-sub{width:100%;margin-left:0;justify-content:space-between}
+  .coachbar .cb-acts{margin-left:auto}
   .stage{width:min(100%, 760px);aspect-ratio:1/1.18;
     --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:42cqw; --ds:43cqw; --bw:4.4cqw; --hw:6.35cqw; --mw:4.4cqw; --iw:3.4cqw}
   .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
@@ -79,8 +82,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 }
 /* result card sits in the middle of the table; a bottom sheet on portrait screens */
 /* 卡片居中在手牌上方的区域里，不挡手牌和推荐率 */
-.card{--hb:calc(var(--hw) * 2.1 + 3cqw);position:absolute;left:50%;top:calc((100% - var(--hb)) / 2);transform:translate(-50%,-50%);width:min(64cqw,680px);max-height:calc(100% - var(--hb) - 3cqw);overflow:auto;z-index:5;box-sizing:border-box;
-  background:rgba(10,20,38,.94);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.card{--hb:calc(var(--hw) * 2.1 + 3cqw);position:absolute;left:50%;top:calc((100% - var(--hb)) / 2);transform:translate(-50%,-50%);width:min(88cqw,500px);max-height:calc(100% - var(--hb) - 3cqw);overflow-y:auto;overflow-x:hidden;z-index:5;box-sizing:border-box;
+  background:rgba(10,20,38,.95);border:1px solid var(--line);border-radius:12px;padding:14px 14px;display:grid;gap:10px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .card .head{display:flex;justify-content:space-between;align-items:center;gap:10px;position:sticky;top:-14px;background:inherit;margin:-14px -16px 0;padding:12px 16px 8px;border-radius:12px 12px 0 0}
 .card .head div{display:flex;gap:8px;flex:none}
 .card .head .pos{flex:1 1 12em}
@@ -91,8 +94,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .mini.ok strong{color:var(--ok)} .mini.bad strong{color:var(--bad)}
 .mini .btn{padding:5px 12px;font-size:13px}
 @media (max-aspect-ratio:1/1){
-  .card{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;transform:none;max-height:58dvh;border-radius:14px 14px 0 0;
-    padding-bottom:max(14px, env(safe-area-inset-bottom, 0px));padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+  .card{position:fixed;left:0;right:0;top:auto;bottom:0;width:100%;transform:none;max-height:60dvh;border-radius:14px 14px 0 0;
+    padding-bottom:max(14px, env(safe-area-inset-bottom, 0px));padding-left:max(12px, env(safe-area-inset-left, 0px));padding-right:max(12px, env(safe-area-inset-right, 0px))}
   .mini{position:fixed;top:auto;right:max(16px, env(safe-area-inset-right, 0px));bottom:max(16px, env(safe-area-inset-bottom, 0px))}
 }
 
@@ -252,12 +255,13 @@ button.tile.dim{opacity:.42;filter:grayscale(.35)}
 .tags .tg{font-size:12px;padding:1px 9px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
 .lesson{font-family:var(--font-display);font-weight:700;font-size:16px;margin:0;padding:8px 12px;border-left:3px solid var(--gold);background:rgba(242,195,91,.08);border-radius:0 8px 8px 0}
 .result p{margin:0;max-width:66ch}
-.optwrap{overflow-x:auto}
-table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;min-width:100%}
-th,td{text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-weight:500;color:var(--muted);font-size:12px}
+.optwrap{width:100%;overflow-x:hidden}
+table{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;width:100%}
+th,td{text-align:left;padding:5px 7px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+th:last-child,td:last-child{padding-right:0;white-space:normal;word-break:break-word;line-height:1.45}
+th{font-weight:500;color:var(--muted);font-size:11.5px}
 tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{color:var(--bad)}
-.tag{font-size:11px;border-radius:4px;padding:1px 6px;margin-left:6px;background:var(--ok-bg);color:var(--ok)}
+.tag{font-size:10px;border-radius:4px;padding:1px 4px;margin-left:3px;background:var(--ok-bg);color:var(--ok);white-space:nowrap}
 .tag.b{background:var(--bad-bg);color:var(--bad)}
 .nav{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
 .pos{color:var(--muted);font-size:13px}
@@ -930,12 +934,14 @@ function analyzeLiveDefense(S){
           const okSide=leftSuji?sujiShort(num-3):rightSuji?sujiShort(num+3):'一侧壁';
           const badPair=leftBlocked?`${num+1}${num+2}${sName}`:`${num-2}${num-1}${sName}`;
           tag=`半筋(仅过${okSide}·仍吃${badPair})`;
-          if((leftBlocked&&rightKabe3)||(rightBlocked&&leftKabe3)) tag+='+薄壁';
+          if(leftBlocked&&rightKabe3) tag+=`+${uAt(num+1)===1?num+1:num+2}${sName}3见薄壁`;
+          else if(rightBlocked&&leftKabe3) tag+=`+${uAt(num-1)===1?num-1:num-2}${sName}3见薄壁`;
           lv='high';
         } else {
           const baseLbl=(num===1||num===9)?'无筋幺九':(num===2||num===8)?'无筋28':(num===3||num===7)?'无筋37':'无筋中张456';
           const extras=[];
-          if(leftKabe3||rightKabe3) extras.push('3见薄壁');
+          if(leftKabe3) extras.push(`${uAt(num-1)===1?num-1:num-2}${sName}3见薄壁`);
+          if(rightKabe3) extras.push(`${uAt(num+1)===1?num+1:num+2}${sName}3见薄壁`);
           if(hayaso) extras.push(hayaso);
           if(myCnt>=3) extras.push('暗刻扣3');
           tag=baseLbl+(extras.length?'('+extras.join('+')+')':''); lv=(wx<=9)?'mid':'high';
@@ -1807,7 +1813,7 @@ function buildAiLogText(S){
 
 function renderDefDangerTable(fb){
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','局收支','放铳率','进攻EV','读牌依据（筋 / 壁 / 字牌 / 早外）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const th=h('tr'); ['切牌','局收支','铳率','读牌依据'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
   const baseRows=(fb.defRows||fb.rows||[]).slice();
   if(fb.tactic==='balance') baseRows.sort((a,b)=>(b.netEv??-1e9)-(a.netEv??-1e9)||a.danger-b.danger);
   const show=[];
@@ -1822,14 +1828,18 @@ function renderDefDangerTable(fb){
     if(isHighlight) tr.className='ans'; else if(isPick&&!fb.ok) tr.className='pick';
     const c=h('td',null,tname(r.rawTile||r.cut));
     if(r.isDora) c.append(h('span','tag','宝'));
-    if(isTopNet) c.append(h('span','tag','收支最高'));
-    if(isSafest&&(!isTopNet||fb.tactic!=='balance')) c.append(h('span','tag','最安'));
+    if(isSafest) c.append(h('span','tag','最安'));
+    else if(isTopNet) c.append(h('span','tag','收支优'));
     if(isPick&&!isHighlight) c.append(h('span','tag b','你切'));
-    const attTxt=r.attEv>0?`${r.attEv}(${S_NAME(r.attS)})`:(r.attS===0&&r.attU>0?`听${r.attU}枚`:'弃和');
-    tr.append(c, h('td',null,fmtSignedPts(r.netEv)), h('td',null,fmtDealPct(r.pDeal)), h('td',null,attTxt), h('td',null,r.tag));
+    const attNote=r.attEv>0?` · 攻EV ${r.attEv}`:(r.attS===0&&r.attU>0?` · 听${r.attU}枚`:'');
+    tr.append(c, h('td',null,fmtSignedPts(r.netEv)), h('td',null,fmtDealPct(r.pDeal)), h('td',null,r.tag+attNote));
     tb.append(tr);
   });
-  w.append(tb); return w;
+  w.append(tb);
+  if(show.some(r=>/3见薄壁/.test(r.tag))){
+    w.append(h('p','ai-note','3见薄壁（One Chance）：邻张已见 3 张、只剩 1 张，对手要靠这最后 1 张凑顺子，该侧两面听概率大减，但仍非绝对安全。'));
+  }
+  return w;
 }
 
 function renderCoachDetailBody(fb){
@@ -2154,17 +2164,19 @@ function renderAiStage(main, st, pr){
     }
   }
 
-  // 牌桌下方固定高度教练栏（始终占位 32px，出牌前后牌桌零跳动）
+  // 牌桌下方固定高度教练栏（桌面单行 34px / 竖屏双行 54px，永不左右滑动且出牌前后牌桌零跳动）
   const cbar=document.getElementById('coachbar');
   if(cbar){
     cbar.replaceChildren();
     if(S.lastFb){
       const fb=S.lastFb, cls=fb.ok?(fb.warn?'warn':'ok'):'bad';
-      cbar.append(h('span','cb-msg '+cls, fb.headline));
+      const msgEl=h('span','cb-msg '+cls, fb.headline); msgEl.title=fb.headline;
+      cbar.append(msgEl);
+      const sub=h('div','cb-sub');
       if(fb.netEv!=null){
         const showBest=fb.bestNetCut&&fb.bestNetEv!=null&&(fb.bestNetEv-fb.netEv)>60;
         const evTxt=showBest?`局收支 ${fmtSignedPts(fb.netEv)}（${tname(fb.bestNetCut)} ${fmtSignedPts(fb.bestNetEv)}）`:`局收支 ${fmtSignedPts(fb.netEv)}`;
-        cbar.append(h('span','cb-ev', evTxt));
+        sub.append(h('span','cb-ev', evTxt));
       }
       const acts=h('div','cb-acts');
       if(fb.attRows||fb.defRows){
@@ -2177,9 +2189,10 @@ function renderAiStage(main, st, pr){
         rw.onclick=e=>{e.stopPropagation(); rewindAiToCheckpoint(fb.cpIdx, fb)};
         acts.append(rw);
       }
-      cbar.append(acts);
+      sub.append(acts);
+      cbar.append(sub);
     } else {
-      const tipTxt=oppRCount?`对手已立直 · 出牌后在此实时显示最安切牌、放铳率与《科学麻将》局收支参考`:`AI 教练就绪 · 出牌后在此实时显示最优牌理、综合局收支参考与上打详情`;
+      const tipTxt=oppRCount?`对手已立直 · 出牌后在此实时显示最安切牌、放铳率与局收支`:`AI 教练就绪 · 出牌后在此显示最优牌理、局收支与上打详情`;
       cbar.append(h('span','cb-msg muted', tipTxt));
     }
   }
@@ -2439,7 +2452,8 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
   const hasEv=!!(rows[0]&&rows[0].hasEv), hasNet=rows[0]&&rows[0].netEv!=null;
   const show=[]; rows.forEach((x,i)=>{if(i<limit||x.cut===pickCut) show.push(x)});
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','向听','有效牌',hasEv?'进攻EV':null,hasNet?'局收支':null,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const evCol=hasNet?'收支/EV':(hasEv?'进攻EV':null);
+  const th=h('tr'); ['切牌','向听','枚数',evCol,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
     const isBest=isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
@@ -2450,8 +2464,8 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
     if(x.furiten0) c.append(h('span','tag b','振听'));
     if(isBest) c.append(h('span','tag','最优'));
     if(isPick&&!isBest) c.append(h('span','tag b','你切'));
-    const fNote=(!x.furiten0&&x.uF>0)?`（振听${x.uF}）`:(x.u2?`（2步${x.u2}）`:(x.ss===x.s&&x.us!==x.u?`（一般${x.us}）`:''));
-    const ukTxt=x.s>bestS?'退向':(x.u+' 枚'+fNote);
+    const fNote=(!x.furiten0&&x.uF>0)?`(振${x.uF})`:(x.u2?`(2步${x.u2})`:'');
+    const ukTxt=x.s>bestS?'退向':(x.u+'枚'+fNote);
     const prev=h('td');
     if(x.s<=bestS){
       const mt=h('div','mini-tiles');
@@ -2460,8 +2474,7 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
       prev.append(mt);
     } else prev.textContent='—';
     tr.append(c, h('td',null,S_NAME(x.s)), h('td',null,ukTxt));
-    if(hasEv) tr.append(h('td',null,x.ev!=null?String(x.ev):'—'));
-    if(hasNet) tr.append(h('td',null,fmtSignedPts(x.netEv)));
+    if(evCol) tr.append(h('td',null,hasNet?`${fmtSignedPts(x.netEv)}${hasEv&&x.ev?`/${x.ev}`:''}`:(x.ev!=null?String(x.ev):'—')));
     tr.append(prev);
     tb.append(tr);
   });
@@ -2755,9 +2768,9 @@ function fitStage(){
   if(!main||!st) return;
   const w=main.clientWidth, rawH=main.clientHeight;
   if(!w||!rawH) return;
-  const reserve=(cb&&!cb.hidden)?38:0;
-  const h=Math.max(180, rawH-reserve);
   const portrait=window.innerWidth<=window.innerHeight;
+  const reserve=(cb&&!cb.hidden)?(portrait?60:40):0;
+  const h=Math.max(180, rawH-reserve);
   const ratio=portrait?(1/1.18):(4/3), maxW=portrait?760:1440;
   const sw=Math.max(240, Math.floor(Math.min(w, h*ratio, maxW)));
   st.style.width=sw+'px'; st.style.height=Math.floor(sw/ratio)+'px';

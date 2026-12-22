@@ -860,14 +860,20 @@ function analyzeLiveDefense(S){
     const myCnt=myCntMap[b]||1, unseen=Math.max(0, 4-vis[EFF_IDX[b]]);
     const tableSeen=4-unseen-myCnt, isDora=doraBases.has(b)||redOnly.has(b);
 
-    let totalDanger=0, surviveProb=1, immDealLoss=0; const perOpp=[];
+    let totalDanger=0, surviveProb=1, immDealLoss=0, allTrueGen=threats.length>0; const perOpp=[];
     for(const th of threats){
       const l=th.l, gSet=gen[l], eSet=early[l];
-      const ownHeHas=m.he[l]._pai.some(raw=>kobaNorm(raw.slice(0,2))===kn);
+      const ownHeSet=new Set(m.he[l]._pai.map(raw=>kobaNorm(raw.slice(0,2))));
+      const whoPassed=k=>{
+        const dl=S.postPassBy&&S.postPassBy[l]?S.postPassBy[l][k]:null;
+        return dl!=null?REL_LABEL[(dl-myL+4)%4]:'他家';
+      };
       if(gSet.has(kn)){
-        perOpp.push({rel:th.rel, wx:0, p:0, tag:ownHeHas?'现物':'立直后见逃现物', lv:'safe'});
+        const passTag=ownHeSet.has(kn)?'现物':`立直后${whoPassed(kn)}已过(见逃现物)`;
+        perOpp.push({rel:th.rel, wx:0, p:0, tag:passTag, lv:'safe'});
         continue;
       }
+      allTrueGen=false;
       let wx=suan.suan_weixian(kn, l, myCnt), tag='', lv='mid';
       if(su==='z'){
         const zfWind=m.zhuangfeng===1?'z2':'z1', oppWind='z'+(l+1);
@@ -880,6 +886,8 @@ function analyzeLiveDefense(S){
         const uAt=k=>(k>=1&&k<=9)?suan._paishu[su][k]:0;
         const hasG=k=>(k>=1&&k<=9)&&gSet.has(su+k), hasE=k=>(k>=1&&k<=9)&&eSet.has(su+k);
         const sName=NAME_SUIT[su];
+        const sujiLbl=k=>ownHeSet.has(su+k)?`${k}${sName}筋`:`立直后${whoPassed(su+k)}过${k}${sName}之筋`;
+        const sujiShort=k=>ownHeSet.has(su+k)?`${k}${sName}`:`${whoPassed(su+k)}立后${k}${sName}`;
         const hasLeftRm=(num>=4), hasRightRm=(num<=6);
         const leftSuji=hasLeftRm&&hasG(num-3), rightSuji=hasRightRm&&hasG(num+3);
         const leftKabe4=hasLeftRm&&(uAt(num-1)===0||uAt(num-2)===0), rightKabe4=hasRightRm&&(uAt(num+1)===0||uAt(num+2)===0);
@@ -899,26 +907,27 @@ function analyzeLiveDefense(S){
         const reasons=[];
         if(leftBlocked&&rightBlocked){
           if(num>=4&&num<=6){
-            if(leftSuji&&rightSuji) reasons.push(`双筋(${num-3}/${num+3}${sName})`);
+            if(leftSuji&&rightSuji&&ownHeSet.has(su+(num-3))&&ownHeSet.has(su+(num+3))) reasons.push(`双筋(${num-3}/${num+3}${sName})`);
             else {
-              if(leftSuji) reasons.push(`${num-3}${sName}筋`); else if(leftKabe4) reasons.push(`${uAt(num-1)===0?num-1:num-2}${sName}完全壁`);
-              if(rightSuji) reasons.push(`${num+3}${sName}筋`); else if(rightKabe4) reasons.push(`${uAt(num+1)===0?num+1:num+2}${sName}完全壁`);
+              if(leftSuji) reasons.push(sujiLbl(num-3)); else if(leftKabe4) reasons.push(`${uAt(num-1)===0?num-1:num-2}${sName}完全壁`);
+              if(rightSuji) reasons.push(sujiLbl(num+3)); else if(rightKabe4) reasons.push(`${uAt(num+1)===0?num+1:num+2}${sName}完全壁`);
             }
           } else if(num<=3){
-            if(rightSuji) reasons.push(`${num+3}${sName}筋`);
+            if(rightSuji) reasons.push(sujiLbl(num+3));
             else if(rightKabe4) reasons.push(`${uAt(num+1)===0?num+1:num+2}${sName}完全壁`);
             if(num===3&&penBlocked) reasons.push(`${uAt(2)===0?2:1}${sName}完全壁`);
           } else {
-            if(leftSuji) reasons.push(`${num-3}${sName}筋`);
+            if(leftSuji) reasons.push(sujiLbl(num-3));
             else if(leftKabe4) reasons.push(`${uAt(num-1)===0?num-1:num-2}${sName}完全壁`);
             if(num===7&&penBlocked) reasons.push(`${uAt(8)===0?8:9}${sName}完全壁`);
           }
           if(kanBlocked&&!reasons.some(r=>r.includes('完全壁'))) reasons.push('嵌张壁断');
+          if(unseen===0) reasons.push('4见断双碰单骑');
           if(hayaso) reasons.push(hayaso);
-          if(unseen===0&&penBlocked&&kanBlocked) wx=0;
+          if(unseen===0&&(num===1||num===9||(penBlocked&&kanBlocked))) wx=0;
           tag=reasons.join('+')||'壁断安全'; lv=wx<=3.5?'low':'mid';
         } else if(num>=4&&num<=6&&(leftBlocked||rightBlocked)){
-          const okSide=leftSuji?`${num-3}${sName}`:rightSuji?`${num+3}${sName}`:'一侧壁';
+          const okSide=leftSuji?sujiShort(num-3):rightSuji?sujiShort(num+3):'一侧壁';
           const badPair=leftBlocked?`${num+1}${num+2}${sName}`:`${num-2}${num-1}${sName}`;
           tag=`半筋(仅过${okSide}·仍吃${badPair})`;
           if((leftBlocked&&rightKabe3)||(rightBlocked&&leftKabe3)) tag+='+薄壁';
@@ -950,9 +959,10 @@ function analyzeLiveDefense(S){
     const pDeal=Math.max(0, Math.min(0.65, 1-surviveProb));
     totalDanger=Math.round(totalDanger*10)/10;
     const summaryTag=threats.length>1?perOpp.map(o=>`${o.rel}:${o.tag}`).join(' / '):(perOpp[0]?perOpp[0].tag:'安全');
-    const isZero=totalDanger===0, isUnivHonor=(su==='z'&&(unseen===0||tableSeen>=2)), isDedNumGen=(isZero&&su!=='z');
+    const isZero=totalDanger===0, isUnivHonor=(su==='z'&&(unseen===0||tableSeen>=2));
+    const isDedNumGen=(allTrueGen&&su!=='z'&&myCnt<3);
     rows.push({cut:b, rawTile:redOnly.has(b)?b+'r':b, danger:totalDanger, pDeal, immDealLoss:Math.round(immDealLoss), perOpp, tag:summaryTag,
-      isZero, isDora, isRed:redOnly.has(b), myCnt, unseen, isUnivHonor, isDedNumGen});
+      isZero, isTrueGen:allTrueGen, isDora, isRed:redOnly.has(b), myCnt, unseen, isUnivHonor, isDedNumGen});
   }
   rows.sort((a,b)=>{
     if(a.danger!==b.danger) return a.danger-b.danger;
@@ -966,12 +976,16 @@ function analyzeLiveDefense(S){
   return {rows, threats};
 }
 
-function judgeDefCut(rows, row, threats){
+function judgeDefCut(rows, row, threats, paishu=30){
   const best=rows[0];
   if(!best||!row) return {ok:true, warn:null, reason:null};
   if(best.danger===0){
     if(row.danger>0) return {ok:false, reason:'missed_gen', warn:null};
-    if(threats.length===1&&row.isUnivHonor&&rows.some(r=>r.isZero&&r.isDedNumGen)) return {ok:true, reason:null, warn:'order_univ'};
+    const zeroTileTotal=rows.filter(r=>r.isZero).reduce((a,r)=>a+(r.myCnt||1),0);
+    const remTurns=Math.ceil(paishu/4);
+    if(threats.length===1&&paishu>=20&&zeroTileTotal<remTurns+1&&row.isUnivHonor&&rows.some(r=>r.isDedNumGen)){
+      return {ok:true, reason:null, warn:'order_univ'};
+    }
     return {ok:true, reason:null, warn:null};
   }
   const diff=row.danger-best.danger;
@@ -1180,13 +1194,16 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
 
   // 状态 B：劣势防守期
   if(tactic==='defend'){
-    const j=judgeDefCut(defRows, defRow, threats);
-    const bestSafe=defRows.filter(r=>judgeDefCut(defRows,r,threats).ok&&!judgeDefCut(defRows,r,threats).warn).map(r=>r.cut);
+    const paishuNow=m.shan.paishu;
+    const j=judgeDefCut(defRows, defRow, threats, paishuNow);
+    const dedGenCuts=defRows.filter(r=>r.isDedNumGen).map(r=>r.cut);
+    const bestSafe=defRows.filter(r=>judgeDefCut(defRows,r,threats,paishuNow).ok&&!judgeDefCut(defRows,r,threats,paishuNow).warn).map(r=>r.cut);
     const safeList=(bestSafe.length?bestSafe:[defBest.cut]).map(tname).join('/');
+    const dedList=(dedGenCuts.length?dedGenCuts:bestSafe).map(tname).join('/');
     let ok=j.ok, warn=j.warn, reason=j.reason;
     if(withRiichi){ok=false; reason='reckless_riichi'}
     const headline=ok
-      ?(warn==='order_univ'?`△ 切${tname(tileStr)}安全（建议先打专用现物${safeList}留通用字牌）`
+      ?(warn==='order_univ'?`△ 切${tname(tileStr)}安全（早中盘可先打专用现物${dedList}留通用字牌防追立）`
         :warn==='sub'?`△ 切${tname(tileStr)}次安[${defRow.tag}·铳${fmtDealPct(defRow.pDeal)}]（更安:${safeList}）`
         :`✓ 弃和切${tname(tileStr)}最安[${defRow.tag}]`)
       :`✗ 高危切${tname(tileStr)}[${defRow.tag}·铳${fmtDealPct(defRow.pDeal)}]！应兜切:${safeList}[${defBest.tag}]`;
@@ -1197,7 +1214,7 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
 
   // 状态 C：攻守博弈期（结合综合局收支参考 + 攻守双容错）
   const attJ=judgeEffCut(attRows, attRow);
-  const defJ=judgeDefCut(defRows, defRow, threats);
+  const defJ=judgeDefCut(defRows, defRow, threats, m.shan.paishu);
   const netClose=(pickNetEv!=null&&netInfo.bestNetEv!=null&&(netInfo.bestNetEv-pickNetEv)<=320);
   const bestAttCuts=attRows.filter(r=>isBestEffRow(attBest,r)).map(r=>r.cut);
   const bestDefCuts=defRows.filter(r=>judgeDefCut(defRows,r,threats).ok).map(r=>r.cut);
@@ -1341,6 +1358,7 @@ function createAiGameEngine(S, rule, seed){
     S.preScores=[...m.defen];
     S.stepReplies=[];
     S.postRiichi=[[],[],[],[]];
+    S.postPassBy=[{},{},{},{}];
     S.steps={};
     S.log=[];
     S.lastFb=null; S.inspectFb=null; S.showDetail=false;
@@ -1350,10 +1368,14 @@ function createAiGameEngine(S, rule, seed){
 
   const origDapai=game.dapai.bind(game);
   game.dapai=function(p){
+    const dl=this._model.lunban;
     const res=origDapai(p);
     const kn=kobaNorm(p.slice(0,2));
     for(let l=0;l<4;l++){
-      if(this._lizhi[l]>0&&!S.postRiichi[l].includes(kn)) S.postRiichi[l].push(kn);
+      if(this._lizhi[l]>0){
+        if(!S.postRiichi[l].includes(kn)) S.postRiichi[l].push(kn);
+        if(dl!==l&&S.postPassBy[l][kn]==null) S.postPassBy[l][kn]=dl;
+      }
     }
     return res;
   };
@@ -1468,7 +1490,7 @@ function makeSessionBase(preset){
   return {
     preset, game:null, coach:null, humanActive:false, replaying:false,
     roundSeed:null, preScores:[25000,25000,25000,25000], stepReplies:[],
-    postRiichi:[[],[],[],[]], steps:{}, log:[], lastFb:null, inspectFb:null,
+    postRiichi:[[],[],[],[]], postPassBy:[{},{},{},{}], steps:{}, log:[], lastFb:null, inspectFb:null,
     showDetail:false, riichiArmed:false, comboPick:null, wait:null,
     turnCount:0, roundCounted:false, matchCounted:false,
     myL(){return this.game._model.player_id.indexOf(0)},

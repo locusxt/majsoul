@@ -16,7 +16,7 @@ head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">'
       '<link rel="icon" type="image/png" href="icon-180.png">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
-sw_reg="<script>if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script>"
+sw_reg="<script>if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!r){r=true;location.reload()}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(x=>x.update()).catch(()=>{});}</script>"
 open(os.path.join(out,'index.html'),'w',encoding='utf-8').write(head+page+sw_reg+'</body></html>')
 for fn in ('hands.json','tiles.js','majiang.min.js','manifest.webmanifest','sw.js','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)

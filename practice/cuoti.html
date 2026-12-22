@@ -35,7 +35,17 @@ h1{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .chip[aria-pressed="true"]{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700}
 button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
-.main{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;place-items:center;position:relative}
+.main{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative}
+.coachbar{flex:none;height:32px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:10px;
+  background:rgba(10,20,38,.9);border:1px solid var(--line);font-size:13px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.coachbar::-webkit-scrollbar{display:none}
+.coachbar[hidden]{display:none}
+.coachbar .cb-msg{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.coachbar .cb-msg.ok{color:var(--ok)} .coachbar .cb-msg.warn{color:var(--gold)} .coachbar .cb-msg.bad{color:var(--bad)}
+.coachbar .cb-msg.muted{color:var(--muted);font-weight:400;font-size:12px}
+.coachbar .cb-ev{font-size:12px;font-variant-numeric:tabular-nums;padding:1px 8px;border-radius:999px;background:rgba(127,224,245,.1);border:1px solid rgba(127,224,245,.32);color:var(--cyan);flex:none}
+.coachbar .cb-acts{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
+.app.ai-mode .prompt{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .stage{
   width:min(100%, 1440px);aspect-ratio:4/3;box-sizing:border-box;container-type:inline-size;position:relative;overflow:hidden;border-radius:14px;
   --rw:3.2cqw; --cs:calc(var(--rw) * 6.9); --cy:35.5cqw; --dt:30.5cqw; --ds:42cqw; --bw:4cqw; --hw:5.6cqw; --mw:4.2cqw; --iw:3.2cqw;
@@ -59,7 +69,8 @@ button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
   .chips::-webkit-scrollbar{display:none}
   .chip{flex:none;padding:3px 10px;font-size:12px}
   .prompt{order:5;margin:0;width:100%;font-size:15px}
-  .main{place-items:start center}
+  .main{justify-content:flex-start}
+  .coachbar{height:30px;padding:0 8px;font-size:12px;gap:6px}
   .stage{width:min(100%, 760px);aspect-ratio:1/1.18;
     --rw:4.5cqw; --cs:calc(var(--rw) * 6.9); --cy:47cqw; --dt:42cqw; --ds:43cqw; --bw:4.4cqw; --hw:6.35cqw; --mw:4.4cqw; --iw:3.4cqw}
   .myrow{left:.8cqw;right:.8cqw;bottom:3.2cqw;gap:.8cqw}
@@ -345,6 +356,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   </header>
   <main class="main">
     <section class="stage" id="stage"><div class="empty">正在读取题库…</div></section>
+    <div class="coachbar" id="coachbar" hidden></div>
   </main>
 </div>
 <div class="sheet" id="sheet" hidden>
@@ -764,9 +776,11 @@ function analyzeLiveAttack(S){
   }
   if(!cands.length) return {rows:[], closedAll, hasBothFive};
   const minS=Math.min(...cands.map(x=>x.row.s)), useEv=minS<=2;
+  const hasThreat=S.oppRiichiSeats().length>0||[0,1,2,3].some(l=>l!==myL&&m.shoupai[l]._fulou.length>=2&&m.shan.paishu<=32);
+  const maxEvS=hasThreat?Math.min(2, minS+1):minS;
   const rows=cands.map(({sp2, row})=>{
     row.hasEv=useEv;
-    row.ev=(useEv&&row.s===minS)?Math.round(S.coach.eval_shoupai(sp2, paishu)||0):0;
+    row.ev=(useEv&&row.s<=maxEvS)?Math.round(S.coach.eval_shoupai(sp2, paishu)||0):0;
     return row;
   });
   if(useEv) rows.sort((a,b)=>(a.s-b.s)||(a.furiten0?1:0)-(b.furiten0?1:0)||(b.ev-a.ev)||(b.u-a.u)||(a.isDora?1:0)-(b.isDora?1:0)||(b.isGuest?1:0)-(a.isGuest?1:0)||EFF_IDX[a.cut]-EFF_IDX[b.cut]);
@@ -807,6 +821,19 @@ function analyzeLiveDefense(S){
     }
   }
 
+  const remSujiMap={};
+  for(const th of threats){
+    const l=th.l, gSet=gen[l];
+    let passed=0;
+    for(const su of ['m','p','s']){
+      const uAt=k=>suan._paishu[su][k];
+      for(let k=1;k<=6;k++){
+        if(gSet.has(su+k)||gSet.has(su+(k+3))||uAt(k+1)===0||uAt(k+2)===0) passed++;
+      }
+    }
+    remSujiMap[l]=Math.max(3, 18-passed);
+  }
+
   const legal=(S.game.get_dapai()||sp.get_dapai()||[]);
   const legalBases=new Set(legal.map(p=>base(fromKoba(p.replace(/_$/,'')))));
   const doraBases=new Set(m.shan.baopai.map(k=>nextDora(fromKoba(k))));
@@ -826,12 +853,12 @@ function analyzeLiveDefense(S){
     const myCnt=myCntMap[b]||1, unseen=Math.max(0, 4-vis[EFF_IDX[b]]);
     const tableSeen=4-unseen-myCnt, isDora=doraBases.has(b)||redOnly.has(b);
 
-    let totalDanger=0; const perOpp=[];
+    let totalDanger=0, surviveProb=1, immDealLoss=0; const perOpp=[];
     for(const th of threats){
       const l=th.l, gSet=gen[l], eSet=early[l];
       const ownHeHas=m.he[l]._pai.some(raw=>kobaNorm(raw.slice(0,2))===kn);
       if(gSet.has(kn)){
-        perOpp.push({rel:th.rel, wx:0, tag:ownHeHas?'现物':'立直后见逃现物', lv:'safe'});
+        perOpp.push({rel:th.rel, wx:0, p:0, tag:ownHeHas?'现物':'立直后见逃现物', lv:'safe'});
         continue;
       }
       let wx=suan.suan_weixian(kn, l, myCnt), tag='', lv='mid';
@@ -898,16 +925,26 @@ function analyzeLiveDefense(S){
           tag=baseLbl+(extras.length?'('+extras.join('+')+')':''); lv=(wx<=9)?'mid':'high';
         }
       }
+      const rawWx=wx;
+      const denom=(remSujiMap[l]||11)*9.5+22;
+      const p_i=rawWx<=0?0:Math.min(0.42, (rawWx/denom)*(th.isRiichi?1.0:0.55));
+      const baseRon=th.isRiichi?(th.isOya?7800:5300):(th.isOya?5800:3900);
+      const doraRon=isDora?(th.isOya?3000:2100):0;
+      const ronCost=baseRon+doraRon+m.changbang*300;
+      immDealLoss+=surviveProb*p_i*ronCost;
+      surviveProb*=(1-p_i);
+
       if(isDora&&wx>0) wx*=1.22;
       const mult=(th.isOya?1.35:1.0)*(th.isRiichi?1.0:0.65);
       const wScore=Math.round(wx*mult*10)/10;
       totalDanger+=wScore;
-      perOpp.push({rel:th.rel, wx:wScore, tag, lv});
+      perOpp.push({rel:th.rel, wx:wScore, p:p_i, tag, lv});
     }
+    const pDeal=Math.max(0, Math.min(0.65, 1-surviveProb));
     totalDanger=Math.round(totalDanger*10)/10;
     const summaryTag=threats.length>1?perOpp.map(o=>`${o.rel}:${o.tag}`).join(' / '):(perOpp[0]?perOpp[0].tag:'安全');
     const isZero=totalDanger===0, isUnivHonor=(su==='z'&&(unseen===0||tableSeen>=2)), isDedNumGen=(isZero&&su!=='z');
-    rows.push({cut:b, rawTile:redOnly.has(b)?b+'r':b, danger:totalDanger, perOpp, tag:summaryTag,
+    rows.push({cut:b, rawTile:redOnly.has(b)?b+'r':b, danger:totalDanger, pDeal, immDealLoss:Math.round(immDealLoss), perOpp, tag:summaryTag,
       isZero, isDora, isRed:redOnly.has(b), myCnt, unseen, isUnivHonor, isDedNumGen});
   }
   rows.sort((a,b)=>{
@@ -1001,30 +1038,93 @@ function recordAiCoachMistake(S, cpIdx, summary, wrongTxt, bestTxt, tactic){
   saveAi();
 }
 
+// 《科学麻将》/《数据制胜》综合局收支参考公式：合算「和牌收益 + 流局/被自摸基准 - 放铳期望损失」（单位：点）
+function fmtSignedPts(v){return v==null?'—':(v>0?'+'+v:String(v))}
+function fmtDealPct(p){return !p?'0%':(p*100<1?'<1%':(p*100).toFixed(1)+'%')}
+function attachNetRoundEv(S, attRows, defRows, threats){
+  const m=S.game._model, myL=S.myL(), myOya=(myL===0);
+  const paishu=Math.max(1, m.shan.paishu), remDraws=Math.max(1, paishu/4);
+  const pot=m.lizhibang*1000+m.changbang*300;
+  const attMap=Object.fromEntries(attRows.map(r=>[r.cut,r]));
+  const defMap=Object.fromEntries(defRows.map(r=>[r.cut,r]));
+
+  const riichiThreats=threats.filter(t=>t.isRiichi);
+  const hasOyaRiichi=riichiThreats.some(t=>t.isOya);
+  const hasOyaThreat=threats.some(t=>t.isOya);
+  const timeLeft=Math.min(1.12, 0.48+remDraws/11.5);
+  let passiveBase=0;
+  if(!threats.length){
+    passiveBase=Math.round((myOya?-420:-320)*timeLeft);
+  } else if(riichiThreats.length>=2){
+    passiveBase=Math.round(-1850*timeLeft);
+  } else if(riichiThreats.length===1){
+    passiveBase=Math.round((hasOyaRiichi?-1650:myOya?-1750:-1150)*timeLeft);
+  } else {
+    passiveBase=Math.round((hasOyaThreat?-950:myOya?-1000:-700)*timeLeft);
+  }
+
+  let bestNetEv=-1e9, bestNetCut=null;
+  const allCuts=new Set([...attRows.map(r=>r.cut), ...defRows.map(r=>r.cut)]);
+  for(const c of allCuts){
+    const ar=attMap[c], dr=defMap[c];
+    const s=ar?ar.s:3, rawEv=(ar&&!ar.furiten0)?ar.ev:(ar?Math.round(ar.ev*0.45):0);
+    const u=ar?ar.u:0, pDeal=dr?dr.pDeal:0, immLoss=dr?dr.immDealLoss:0;
+    let netEv=0;
+    if(!threats.length){
+      const tf=Math.min(1.05, Math.pow(paishu/48, s===0?0.35:s===1?0.7:1.1));
+      const pWin=Math.min(0.65, (rawEv*tf)/(myOya?7500:5200));
+      netEv=Math.round(rawEv*tf+pWin*pot+(1-pWin)*passiveBase);
+    } else {
+      let pushGain=0;
+      if(s<=2&&(rawEv>0||(s===0&&u>0))){
+        const raceF=(s===0?0.52:s===1?0.26:0.06)*Math.min(1.1, Math.pow(remDraws/6, s===0?0.35:0.75));
+        const winPts=rawEv*raceF;
+        const pWin=Math.min(0.48, winPts/(myOya?7500:5200));
+        const pDraw=Math.max(0.15, 0.52-remDraws*0.03);
+        const drawSwing=(s===0&&u>0?2200*pDraw*0.65:s===1?2200*pDraw*0.16:0);
+        const avgStepRisk=hasOyaRiichi?340:230;
+        const futRisk=(s===0?1.0:s===1?1.25:0.4)*avgStepRisk*Math.max(0, Math.min(3.5, remDraws-0.8));
+        const rawPush=winPts+pWin*(pot-passiveBase)+drawSwing-futRisk;
+        const optBonus=Math.min(180, Math.round(rawEv*(s===0?0.08:0.04)));
+        pushGain=Math.max(0, rawPush)+optBonus;
+      }
+      const futureVal=passiveBase+pushGain;
+      netEv=Math.round((1-pDeal)*futureVal-immLoss);
+    }
+    if(ar){ar.netEv=netEv; ar.pDeal=pDeal}
+    if(dr){dr.netEv=netEv; dr.attEv=rawEv; dr.attS=s; dr.attU=u}
+    if(netEv>bestNetEv){bestNetEv=netEv; bestNetCut=c}
+  }
+  return {passiveBase, bestNetEv:bestNetEv>-1e8?bestNetEv:null, bestNetCut};
+}
+
 function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
   const {Majiang}=window.KobalabMajiang, m=S.game._model, myL=S.myL(), sp=m.shoupai[myL];
   const tb=base(tileStr);
   const att=analyzeLiveAttack(S), def=analyzeLiveDefense(S);
   const attRows=att.rows, defRows=def.rows, threats=def.threats;
+  const netInfo=attachNetRoundEv(S, attRows, defRows, threats);
   const attBest=attRows[0], defBest=defRows[0];
   const attRow=attRows.find(r=>r.cut===tb)||attBest;
   const defRow=defRows.find(r=>r.cut===tb)||defBest;
+  const pickNetEv=defRow?.netEv??attRow?.netEv??null;
   const oppRiichi=S.oppRiichiSeats().length>0;
   const minS=attBest?attBest.s:Majiang.Util.xiangting(sp);
   const bestEv=attBest?attBest.ev:0;
   const tactic=!oppRiichi?'attack':(minS===0||(minS===1&&bestEv>=650))?'balance':'defend';
   const turnNo=S.turnCount+1;
+  const evMeta={netEv:pickNetEv, bestNetEv:netInfo.bestNetEv, bestNetCut:netInfo.bestNetCut, passiveBase:netInfo.passiveBase, pDeal:defRow?defRow.pDeal:0};
 
   // 特判 1：能自摸却弃和/切牌（漏自摸）
   if(S.wait&&S.wait.type==='zimo'&&S.wait.canTsumo){
-    return {ok:false, warn:null, reason:'missed_tsumo', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi,
+    return {ok:false, warn:null, reason:'missed_tsumo', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, ...evMeta,
       headline:`✗ 第${turnNo}手 漏自摸！刚才已可直接自摸和牌`,
       detail:`摸牌后已满足和牌条件，实战切勿顺手摸切错失自摸。`,
       bestTxt:'自摸', attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
   // 特判 2：手里同时有赤 5 与黑 5，却误把赤 5 打出去
   if(tileStr.endsWith('r')&&att.hasBothFive.has(tb)){
-    return {ok:false, warn:null, reason:'cut_red', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi,
+    return {ok:false, warn:null, reason:'cut_red', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, ...evMeta,
       headline:`✗ 第${turnNo}手 误切${tname(tileStr)}（手牌有普通${tname(tb)}应留赤宝牌）`,
       detail:`手里同时持有赤宝牌与普通5时，切5务必切普通${tname(tb)}，保留赤宝牌1番打点。`,
       bestTxt:tname(tb), attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
@@ -1035,7 +1135,6 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
     const j=judgeEffCut(attRows, attRow);
     const bestCuts=attRows.filter(r=>isBestEffRow(attBest,r)).map(r=>r.cut);
     let ok=j.ok, warn=j.warn, reason=j.reason;
-    // 立直判断检查
     if(ok&&attRow&&attRow.s===0&&sp.menqian&&!sp.lizhi&&S.wait&&S.wait.type==='zimo'){
       const canRiichiThis=(S.wait.lizhiList||[]).some(c=>base(fromKoba(c.slice(0,2)))===tb);
       if(withRiichi&&(attRow.furiten0||attRow.u===0)){
@@ -1056,7 +1155,7 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
     const headline=ok
       ?(warn==='dama_noyaku'?`△ 切${tname(tileStr)}无役默听（仅${attRow.u}枚可改良或立直）`
         :warn==='can_riichi'?`△ 切${tname(tileStr)}好形${attRow.u}枚默听（建议立直争打点）`
-        :warn==='ev'?`△ 切${tname(tileStr)}可接受（${tname(attBest.cut)} EV ${attBest.ev}>${attRow.ev}）`
+        :warn==='ev'?`△ 切${tname(tileStr)}可接受（${tname(attBest.cut)} 进攻EV ${attBest.ev}>${attRow.ev}）`
         :warn==='uke_minor'?`△ 切${tname(tileStr)}差1枚（最优${bestStr} ${attBest.u}枚）`
         :`✓ 切${tname(tileStr)}${withRiichi?'立直':''}最优（${S_NAME(attRow.s)} ${attRow.u}枚${attRow.hasEv?'·EV '+attRow.ev:''}）`)
       :(reason==='bad_riichi'?`✗ 切${tname(tileStr)}振听/空听立直恶手！`
@@ -1067,12 +1166,12 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
         :reason==='dora'?`✗ 切${tname(tileStr)}误丢宝牌！（同进张应切${bestStr}）`
         :reason==='yaku'?`✗ 切${tname(tileStr)}先丢役牌！（应先切客风${bestStr}）`
         :`✗ 切${tname(tileStr)}少${attBest.u-attRow.u}枚进张！（最优${bestStr} ${attBest.u}枚）`);
-    return {ok, warn, reason, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline,
+    return {ok, warn, reason, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline, ...evMeta,
       bestCuts, bestTxt:reason==='missed_riichi'?`切${tname(tileStr)}立直`:bestStr,
       attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
 
-  // 状态 B：劣势防守期（对手立直且自家向听远/打点低）
+  // 状态 B：劣势防守期
   if(tactic==='defend'){
     const j=judgeDefCut(defRows, defRow, threats);
     const bestSafe=defRows.filter(r=>judgeDefCut(defRows,r,threats).ok&&!judgeDefCut(defRows,r,threats).warn).map(r=>r.cut);
@@ -1081,48 +1180,47 @@ function evaluateAiDiscard(S, tileStr, dapaiCode, withRiichi, cpIdx){
     if(withRiichi){ok=false; reason='reckless_riichi'}
     const headline=ok
       ?(warn==='order_univ'?`△ 切${tname(tileStr)}安全（建议先打专用现物${safeList}留通用字牌）`
-        :warn==='sub'?`△ 切${tname(tileStr)}次安[${defRow.tag}]（更安:${safeList}）`
+        :warn==='sub'?`△ 切${tname(tileStr)}次安[${defRow.tag}·铳${fmtDealPct(defRow.pDeal)}]（更安:${safeList}）`
         :`✓ 弃和切${tname(tileStr)}最安[${defRow.tag}]`)
-      :`✗ 高危切${tname(tileStr)}[${defRow.tag}·险${defRow.danger}]！应兜切:${safeList}[${defBest.tag}]`;
-    return {ok, warn, reason, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline,
+      :`✗ 高危切${tname(tileStr)}[${defRow.tag}·铳${fmtDealPct(defRow.pDeal)}]！应兜切:${safeList}[${defBest.tag}]`;
+    return {ok, warn, reason, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline, ...evMeta,
       bestCuts:bestSafe.length?bestSafe:[defBest.cut], bestTxt:`${safeList}(${defBest.tag})`,
       attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
 
-  // 状态 C：攻守博弈期（对手立直，但自家已听牌或高价值一向听）
+  // 状态 C：攻守博弈期（结合综合局收支参考 + 攻守双容错）
   const attJ=judgeEffCut(attRows, attRow);
   const defJ=judgeDefCut(defRows, defRow, threats);
-  const aiRaw=(S.coach.select_dapai()||'').replace(/[\*\_]/g,'');
-  const aiPick=aiRaw?base(fromKoba(aiRaw)):null;
+  const netClose=(pickNetEv!=null&&netInfo.bestNetEv!=null&&(netInfo.bestNetEv-pickNetEv)<=320);
   const bestAttCuts=attRows.filter(r=>isBestEffRow(attBest,r)).map(r=>r.cut);
   const bestDefCuts=defRows.filter(r=>judgeDefCut(defRows,r,threats).ok).map(r=>r.cut);
 
   if(withRiichi&&(attRow.furiten0||attRow.u===0)){
-    return {ok:false, warn:null, reason:'bad_riichi', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi,
+    return {ok:false, warn:null, reason:'bad_riichi', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, ...evMeta,
       headline:`✗ 振听/空听追立直恶手！应改切安牌${tname(defBest.cut)}`,
       bestCuts:[defBest.cut], bestTxt:tname(defBest.cut),
       attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
-  if(attJ.ok){
-    const aiFolded=aiPick&&!bestAttCuts.includes(aiPick)&&defRow.danger>=10;
-    const warn=aiFolded?'push_vs_fold':null;
-    const headline=aiFolded
-      ?`△ 对攻切${tname(tileStr)}保${S_NAME(attRow.s)}（险${defRow.danger}，AI倾向兜${tname(aiPick)}）`
-      :`✓ 对攻切${tname(tileStr)}${withRiichi?'追立直':''}合理（${S_NAME(attRow.s)} ${attRow.u}枚·险${defRow.danger}）`;
-    return {ok:true, warn, reason:null, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline,
+  if(attJ.ok||netClose){
+    const netTrailing=(pickNetEv!=null&&netInfo.bestNetEv!=null&&(netInfo.bestNetEv-pickNetEv)>350);
+    const warn=netTrailing?'push_vs_fold':null;
+    const headline=netTrailing
+      ?`△ 对攻切${tname(tileStr)}保${S_NAME(attRow.s)}（铳${fmtDealPct(defRow.pDeal)}，局收支最优为${tname(netInfo.bestNetCut)}）`
+      :`✓ 对攻切${tname(tileStr)}${withRiichi?'追立直':''}合理（${S_NAME(attRow.s)} ${attRow.u}枚·铳${fmtDealPct(defRow.pDeal)}）`;
+    return {ok:true, warn, reason:null, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline, ...evMeta,
       bestCuts:bestAttCuts, bestTxt:bestAttCuts.map(tname).join('/'),
       attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
   if(defJ.ok){
-    const headline=`✓ 稳健下车切${tname(tileStr)}[${defRow.tag}]${aiPick&&bestAttCuts.includes(aiPick)?`（对攻可选${tname(aiPick)}）`:''}`;
-    return {ok:true, warn:defJ.warn, reason:null, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline,
+    const headline=`✓ 稳健下车切${tname(tileStr)}[${defRow.tag}]${netInfo.bestNetCut&&!bestDefCuts.includes(netInfo.bestNetCut)?`（局收支偏攻:${tname(netInfo.bestNetCut)}）`:''}`;
+    return {ok:true, warn:defJ.warn, reason:null, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, headline, ...evMeta,
       bestCuts:bestDefCuts.length?bestDefCuts:[defBest.cut], bestTxt:tname(defBest.cut),
       attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
   }
-  const suggest=`攻:${bestAttCuts.map(tname).join('/')} 或 守:${tname(defBest.cut)}[${defBest.tag}]`;
-  return {ok:false, warn:null, reason:'both_bad', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi,
-    headline:`✗ 攻守两亏切${tname(tileStr)}！（既丢牌效又高危[${defRow.tag}] · ${suggest}）`,
-    bestCuts:[attBest.cut, defBest.cut], bestTxt:suggest,
+  const suggest=`局收支最优:${tname(netInfo.bestNetCut||attBest.cut)}(${fmtSignedPts(netInfo.bestNetEv)})`;
+  return {ok:false, warn:null, reason:'both_bad', tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, ...evMeta,
+    headline:`✗ 攻守两亏切${tname(tileStr)}！（既丢牌效又高危[${defRow.tag}·铳${fmtDealPct(defRow.pDeal)}] · ${suggest}）`,
+    bestCuts:[netInfo.bestNetCut||attBest.cut, defBest.cut], bestTxt:suggest,
     attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
 }
 
@@ -1670,27 +1768,36 @@ function buildAiLogText(S){
   }
   if(S.log.length){
     lines.push('--- 教练复盘记录 ---');
-    S.log.forEach(x=>lines.push(`第${x.turn}手: ${x.headline}`));
+    S.log.forEach(x=>{
+      const evPart=x.fb&&x.fb.netEv!=null?` [局收支:${fmtSignedPts(x.fb.netEv)}${x.fb.bestNetEv!=null&&x.fb.bestNetEv>x.fb.netEv+80?' / 最高'+tname(x.fb.bestNetCut)+':'+fmtSignedPts(x.fb.bestNetEv):''}]`:'';
+      lines.push(`第${x.turn}手: ${x.headline}${evPart}`);
+    });
   }
   return lines.join('\n');
 }
 
 function renderDefDangerTable(fb){
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','危险分','读牌依据（筋 / 壁 / 字牌 / 早外）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
-  const rows=fb.defRows||fb.rows||[], bestCuts=fb.bestCuts||[];
+  const th=h('tr'); ['切牌','局收支','放铳率','进攻EV','读牌依据（筋 / 壁 / 字牌 / 早外）'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const baseRows=(fb.defRows||fb.rows||[]).slice();
+  if(fb.tactic==='balance') baseRows.sort((a,b)=>(b.netEv??-1e9)-(a.netEv??-1e9)||a.danger-b.danger);
   const show=[];
-  rows.forEach((r,i)=>{if(i<6||r.cut===base(fb.cut||'')) show.push(r)});
+  baseRows.forEach((r,i)=>{if(i<6||r.cut===base(fb.cut||'')) show.push(r)});
+  const minD=Math.min(...baseRows.map(r=>r.danger));
   show.forEach(r=>{
     const tr=h('tr');
-    const isBest=r.danger===rows[0].danger, isPick=fb.cut&&r.cut===base(fb.cut);
-    if(isBest) tr.className='ans'; else if(isPick&&!fb.ok) tr.className='pick';
+    const isTopNet=fb.bestNetCut&&r.cut===fb.bestNetCut;
+    const isSafest=r.danger===minD;
+    const isHighlight=fb.tactic==='balance'?isTopNet:isSafest;
+    const isPick=fb.cut&&r.cut===base(fb.cut);
+    if(isHighlight) tr.className='ans'; else if(isPick&&!fb.ok) tr.className='pick';
     const c=h('td',null,tname(r.rawTile||r.cut));
     if(r.isDora) c.append(h('span','tag','宝'));
-    if(r.myCnt>=2&&r.isZero) c.append(h('span','tag',`×${r.myCnt}稳`));
-    if(isBest) c.append(h('span','tag','最安'));
-    if(isPick&&!isBest) c.append(h('span','tag b','你切'));
-    tr.append(c, h('td',null,r.danger===0?'0（安）':String(r.danger)), h('td',null,r.tag));
+    if(isTopNet) c.append(h('span','tag','收支最高'));
+    if(isSafest&&(!isTopNet||fb.tactic!=='balance')) c.append(h('span','tag','最安'));
+    if(isPick&&!isHighlight) c.append(h('span','tag b','你切'));
+    const attTxt=r.attEv>0?`${r.attEv}(${S_NAME(r.attS)})`:(r.attS===0&&r.attU>0?`听${r.attU}枚`:'弃和');
+    tr.append(c, h('td',null,fmtSignedPts(r.netEv)), h('td',null,fmtDealPct(r.pDeal)), h('td',null,attTxt), h('td',null,r.tag));
     tb.append(tr);
   });
   w.append(tb); return w;
@@ -1701,6 +1808,11 @@ function renderCoachDetailBody(fb){
   const v=h('div','verdict '+(fb.ok?'ok':'bad'));
   v.append(h('strong',null,fb.ok?(fb.warn?'可优化':'好手！'):'教练纠错'), h('span',null,fb.headline));
   res.append(v);
+  if(fb.netEv!=null){
+    const bestPart=(fb.bestNetCut&&fb.bestNetEv!=null&&fb.bestNetEv>fb.netEv)?` · 局收支最高：${tname(fb.bestNetCut)}（${fmtSignedPts(fb.bestNetEv)}点）`:'';
+    const basePart=fb.threats&&fb.threats.length?` · 0%安牌弃和基准 ${fmtSignedPts(fb.passiveBase)}点`:'';
+    res.append(h('p','ai-note',`《科学麻将》局收支参考：你切 ${tname(fb.cut)} 期望 ${fmtSignedPts(fb.netEv)}点${bestPart}${basePart}。`));
+  }
   if(fb.detail) res.append(h('p','lesson',fb.detail));
 
   if(fb.tactic==='attack'&&fb.attRows&&fb.attRows.length){
@@ -1724,12 +1836,12 @@ function renderCoachDetailBody(fb){
     }
     res.append(renderDefDangerTable(fb));
   } else if(fb.tactic==='balance'){
-    res.append(h('p','ai-note','对攻博弈期：已听牌或高打点一向听面对立直，推最高效率牌对攻、或切现物稳健下车均属合理，切忌“退向听又打生张”两头亏。'));
+    res.append(h('p','ai-note','攻守博弈期：下表已按「综合局收支 = (1-铳率)×(折算和牌收益+被自摸/流局基准) - 铳率×预估铳点」排序；临界分差（≤320点）推或退均属合理。'));
+    if(fb.defRows&&fb.defRows.length) res.append(renderDefDangerTable(fb));
     if(fb.attRows&&fb.attRows.length){
       const best=fb.attRows[0], r=fb.attRow||best;
       res.append(renderPairiTable(fb.attRows, r.cut, best.s, best.u, 3));
     }
-    if(fb.defRows&&fb.defRows.length) res.append(renderDefDangerTable(fb));
   }
   return res;
 }
@@ -1976,26 +2088,11 @@ function renderAiStage(main, st, pr){
   }
   if(sel!=null&&!ended) markSel(S.riichiArmed?'再点一次立直打出':'再点一次确认');
 
-  // 顶部提示栏：实时教练点评 + [上打详情] + [↩ 悔棋] + 当前局况
+  // 顶部提示栏：仅保留单行当前动作提示（不折行、不改变牌桌高度）
   document.getElementById('nextbtn').textContent=ended?(W.type==='match_end'?'新东风战':'下一局'):(S.preset==='east'?'重开东风战':'新开一局');
+  const pName=AI_PRESETS.find(x=>x[0]===S.preset)?.[1]||'AI实战';
   if(!ended){
-    if(S.lastFb){
-      const fb=S.lastFb, cls=fb.ok?(fb.warn?'warn':'ok'):'bad';
-      pr.append(h('span','def-inline '+cls, fb.headline));
-      if(fb.attRows||fb.defRows){
-        const det=h('button','def-link',S.showDetail?'收起详情':'上打详情'); det.type='button';
-        det.onclick=e=>{e.stopPropagation(); S.inspectFb=fb; S.showDetail=!S.showDetail; cardOpen=S.showDetail; renderStage()};
-        pr.append(det);
-      }
-      if(!fb.ok||fb.warn){
-        const rw=h('button','def-link','↩ 悔棋'); rw.type='button';
-        rw.onclick=e=>{e.stopPropagation(); rewindAiToCheckpoint(fb.cpIdx, fb)};
-        pr.append(rw);
-      }
-    } else {
-      const pName=AI_PRESETS.find(x=>x[0]===S.preset)?.[1]||'AI实战';
-      pr.append(h('span','cat',pName));
-    }
+    pr.append(h('span','cat',pName));
     if(W.type==='call'){
       const fromName=REL_LABEL[(W.fromL-myL+4)%4], cTile=tname(fromKoba(W.rawPai.slice(0,2)));
       pr.append(h('span',null,W.isChankan?`${fromName}加杠 ${cTile}，抢杠和吗？`:`${fromName}打出 ${cTile}，鸣牌或荣和吗？`));
@@ -2004,13 +2101,12 @@ function renderAiStage(main, st, pr){
     } else if(W.type==='fulou'){
       pr.append(h('span',null,'副露完成，请选择要打出的牌'));
     } else {
-      // 若已听牌（13张底牌 0 向听），顺带提示当前所听之牌
       let waitHint='';
       if(meSeat.draw){
         const sp13=mySp.clone(); sp13.dapai(mySp._zimo);
         if(Majiang.Util.xiangting(sp13)===0){
           const ws=(Majiang.Util.tingpai(sp13)||[]).map(k=>tname(fromKoba(k)));
-          if(ws.length) waitHint=`（当前听 ${ws.join('/')}）`;
+          if(ws.length) waitHint=`（听 ${ws.join('/')}）`;
         }
       }
       pr.append(h('span',null,`摸到 ${meSeat.draw?tname(meSeat.draw):''}，切哪张？${waitHint}`));
@@ -2026,6 +2122,36 @@ function renderAiStage(main, st, pr){
       pr.append(h('span',null,`${wRel}${s0.baojia==null?'自摸':`荣和${REL_LABEL[(s0.baojia-myL+4)%4]}`} ${s0.defen} 点`));
     } else {
       pr.append(h('span',null,`${PINGJU_ZH[ping?.name]||ping?.name||'荒牌流局'}（点自家河牌可悔棋重打任意一手）`));
+    }
+  }
+
+  // 牌桌下方固定高度教练栏（始终占位 32px，出牌前后牌桌零跳动）
+  const cbar=document.getElementById('coachbar');
+  if(cbar){
+    cbar.replaceChildren();
+    if(S.lastFb){
+      const fb=S.lastFb, cls=fb.ok?(fb.warn?'warn':'ok'):'bad';
+      cbar.append(h('span','cb-msg '+cls, fb.headline));
+      if(fb.netEv!=null){
+        const showBest=fb.bestNetCut&&fb.bestNetEv!=null&&(fb.bestNetEv-fb.netEv)>60;
+        const evTxt=showBest?`局收支 ${fmtSignedPts(fb.netEv)}（${tname(fb.bestNetCut)} ${fmtSignedPts(fb.bestNetEv)}）`:`局收支 ${fmtSignedPts(fb.netEv)}`;
+        cbar.append(h('span','cb-ev', evTxt));
+      }
+      const acts=h('div','cb-acts');
+      if(fb.attRows||fb.defRows){
+        const det=h('button','def-link',S.showDetail&&!ended?'收起详情':'上打详情'); det.type='button';
+        det.onclick=e=>{e.stopPropagation(); S.inspectFb=fb; S.showDetail=!S.showDetail; cardOpen=S.showDetail; renderStage()};
+        acts.append(det);
+      }
+      if(fb.cpIdx!=null){
+        const rw=h('button','def-link','↩ 悔棋'); rw.type='button';
+        rw.onclick=e=>{e.stopPropagation(); rewindAiToCheckpoint(fb.cpIdx, fb)};
+        acts.append(rw);
+      }
+      cbar.append(acts);
+    } else {
+      const tipTxt=oppRCount?`对手已立直 · 出牌后在此实时显示最安切牌、放铳率与《科学麻将》局收支参考`:`AI 教练就绪 · 出牌后在此实时显示最优牌理、综合局收支参考与上打详情`;
+      cbar.append(h('span','cb-msg muted', tipTxt));
     }
   }
 
@@ -2281,10 +2407,10 @@ const permNote=()=>{const ch=[...SUITS].filter(u=>perm[u]!==u); return ch.length
 
 function isAns(q,t){return q.answers.some(a=>a===t||base(a)===base(t))}
 function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
-  const hasEv=!!(rows[0]&&rows[0].hasEv);
+  const hasEv=!!(rows[0]&&rows[0].hasEv), hasNet=rows[0]&&rows[0].netEv!=null;
   const show=[]; rows.forEach((x,i)=>{if(i<limit||x.cut===pickCut) show.push(x)});
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','向听','有效牌',hasEv?'期望EV':null,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const th=h('tr'); ['切牌','向听','有效牌',hasEv?'进攻EV':null,hasNet?'局收支':null,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
     const isBest=isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
@@ -2306,6 +2432,7 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
     } else prev.textContent='—';
     tr.append(c, h('td',null,S_NAME(x.s)), h('td',null,ukTxt));
     if(hasEv) tr.append(h('td',null,x.ev!=null?String(x.ev):'—'));
+    if(hasNet) tr.append(h('td',null,fmtSignedPts(x.netEv)));
     tr.append(prev);
     tb.append(tr);
   });
@@ -2314,7 +2441,9 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
 
 function renderStage(){
   hlKey=null;
-  const main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt');
+  const appEl=document.querySelector('.app'), main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt'), cb=document.getElementById('coachbar');
+  if(appEl) appEl.classList.toggle('ai-mode', mode==='ai');
+  if(cb){cb.hidden=(mode!=='ai'); if(mode!=='ai') cb.replaceChildren()}
   main.classList.remove('docked'); main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
   st.classList.remove('eff-stage');
   st.replaceChildren(); pr.replaceChildren();
@@ -2593,14 +2722,17 @@ function renderResult(q){
   return r;
 }
 function fitStage(){
-  const main=document.querySelector('.main'), st=document.getElementById('stage');
+  const main=document.querySelector('.main'), st=document.getElementById('stage'), cb=document.getElementById('coachbar');
   if(!main||!st) return;
-  const w=main.clientWidth, h=main.clientHeight;
-  if(!w||!h) return;
+  const w=main.clientWidth, rawH=main.clientHeight;
+  if(!w||!rawH) return;
+  const reserve=(cb&&!cb.hidden)?38:0;
+  const h=Math.max(180, rawH-reserve);
   const portrait=window.innerWidth<=window.innerHeight;
   const ratio=portrait?(1/1.18):(4/3), maxW=portrait?760:1440;
   const sw=Math.max(240, Math.floor(Math.min(w, h*ratio, maxW)));
   st.style.width=sw+'px'; st.style.height=Math.floor(sw/ratio)+'px';
+  if(cb&&!cb.hidden) cb.style.width=sw+'px';
 }
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(fitStage).observe(document.querySelector('.main'));

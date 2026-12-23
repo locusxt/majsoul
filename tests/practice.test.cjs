@@ -136,3 +136,32 @@ test('实战、回退、重打及失误本分开计数',()=>app()(`
   assert.equal(aiState.reviewTries,3);assert.equal(aiState.reviewOk,2);
   assert.equal(aiState.rounds,1);assert.equal(aiState.wins,1);
 `));
+
+test('逐步播放帧：动作说明、自然延时、长链压缩与鸣牌命名',()=>app()(`
+  let captured=null;
+  const oldStart=startAiPacing;
+  startAiPacing=(s,trace,done)=>{captured=buildAiPaceFrames(s,trace);oldStart(s,trace,done)};
+  const S=start('123456789m123p55s');
+  playAiDiscard('1m',0);
+  assert.ok(captured&&captured.length>=3);
+  assert.equal(captured[0].info.kind,'discard');
+  assert.equal(captured[0].info.txt,'你打出 1万');
+  assert.ok(captured[0].delay>=220&&captured[0].delay<=300);
+  assert.ok(captured.some(f=>f.info.kind==='draw'));
+  const aiDiscard=captured.find(f=>f.info.kind==='discard'&&f.info.who!==aiSession.myL());
+  assert.ok(aiDiscard&&aiDiscard.delay>=560&&aiDiscard.delay<=760);
+  assert.deepEqual(paceMeldEvent('m555-','fulou'),{label:'碰',called:'5m'});
+  assert.deepEqual(paceMeldEvent('m234+','fulou'),{label:'吃',called:'4m'});
+  assert.equal(paceMeldEvent('m1111','gang').label,'暗杠');
+  assert.equal(paceMeldEvent('m111+1','gang').label,'加杠');
+  // 立直后连续自动摸切：压缩掉过渡摸牌帧，总时长有上限，点击跳过只是 UI 的事
+  let sd=98311; Math.random=()=>((sd=(Math.imul(sd,1664525)+1013904223)>>>0)/4294967296);
+  const R=start('123456789m123p55s');
+  playAiZimoAction('riichi_toggle');
+  const liz=R.wait.lizhiList[0];
+  playAiDiscard(fromKoba(liz.slice(0,2)),liz.endsWith('_')?'d':0);
+  assert.equal(captured[0].info.kind,'riichi');
+  assert.ok(captured.length>4&&captured.slice(0,-1).every(f=>f.info.kind!=='draw'));
+  const total=captured.reduce((a,f)=>a+f.delay,0);
+  assert.ok(total<=11000&&captured.every(f=>f.delay>=70));
+`));

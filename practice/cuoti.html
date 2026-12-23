@@ -243,6 +243,16 @@ button.tile.dim{opacity:.42;filter:grayscale(.35)}
 .act:disabled{cursor:default;opacity:.38}
 .act.sel-ok,.act.sel-bad{opacity:1} .act.sel-ok{filter:drop-shadow(0 0 .75cqw var(--ok))} .act.sel-bad{filter:drop-shadow(0 0 .75cqw var(--bad))}
 
+/* 模拟战逐步播放：展示 AI 每次摸牌、舍牌、鸣牌与和牌，轻点遮罩跳过 */
+.pace-layer{position:absolute;inset:0;z-index:20;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pace-tip{position:absolute;right:1.6cqw;top:1.6cqw;z-index:5;padding:3px 10px;border-radius:999px;background:rgba(6,15,32,.78);border:1px solid rgba(127,224,245,.28);color:var(--muted);font-size:11px;line-height:1.4;pointer-events:none}
+.pace-layer .seat.active .wd{color:var(--gold);box-shadow:0 0 0 .16cqw var(--gold), 0 0 1.1cqw rgba(242,195,91,.85)}
+.pace-layer .seat.oya.active .wd{color:#fff4d2}
+.pace-layer .tile.newp{outline:calc(var(--rw) * .075) solid var(--gold);box-shadow:0 0 calc(var(--rw) * .55) rgba(242,195,91,.85);animation:pacepop .22s ease-out;z-index:1}
+.pace-layer .g.newm .tile{outline:calc(var(--rw) * .065) solid var(--gold);box-shadow:0 0 calc(var(--rw) * .45) rgba(242,195,91,.75);animation:pacepop .22s ease-out}
+@keyframes pacepop{from{opacity:.4;filter:brightness(1.75)}to{opacity:1;filter:none}}
+@media (prefers-reduced-motion:reduce){.pace-layer .tile.newp,.pace-layer .g.newm .tile{animation:none}}
+
 /* ---------- side panel ---------- */
 .prompt{margin:0 auto;font-family:var(--font-display);font-size:18px;font-weight:900;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
 .chip.next{background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700}
@@ -399,12 +409,12 @@ function nextDora(ind){const b=base(ind), W='ESWN', D='PFC';
   if(W.includes(b)) return W[(W.indexOf(b)+1)%4]; if(D.includes(b)) return D[(D.indexOf(b)+1)%3];
   return (+b[0]%9+1)+b[1]}
 // 副露：被鸣的牌横放，位置表示来源（上家在左、对家居中、下家在右），与游戏一致
-function meldEl(m,cls){
-  if(m.ankan){const g=h('div','g'); m.t.forEach(t=>g.append(tile(t,cls))); return g}
+function meldEl(m,cls,make=tile){
+  if(m.ankan){const g=h('div','g'); m.t.forEach(t=>g.append(make(t,cls))); return g}
   const g=h('div','g'), ts=m.t.slice(), called=m.f?ts.pop():null;
   const at=m.f===3?0:m.f===2?1:ts.length;
   if(called) ts.splice(at,0,called);
-  ts.forEach((t,i)=>g.append(tile(t,cls+(called&&i===at?' rot':''))));
+  ts.forEach((t,i)=>g.append(make(t,cls+(called&&i===at?' rot':''))));
   return g;
 }
 let hlKey=null;
@@ -1459,7 +1469,19 @@ function commitAiStep(S, humanReply){
   if(humanReply!==undefined) S.game._reply[0]=humanReply;
   const snap=[0,1,2,3].map(id=>S.game._reply[id]?{...S.game._reply[id]}:{});
   S.stepReplies.push(snap);
+  const trace=S._paceTrace;
+  let prevLog=null, from=0;
+  if(trace){
+    const logs=S.game._paipu.log;
+    prevLog=logs[logs.length-1]||[];
+    from=prevLog.length;
+  }
   S.game.next();
+  if(trace){
+    const logs=S.game._paipu.log, after=logs[logs.length-1]||[];
+    const events=after===prevLog?after.slice(from):after;
+    trace.push(captureAiPaceFrame(S, events));
+  }
 }
 
 function pumpAiGame(S){
@@ -1540,9 +1562,302 @@ function pumpAiGame(S){
   }
 }
 
+// ---------- AI 实战节奏：引擎照常同步结算，牌桌按真人节奏逐动作呈现 ----------
+const AI_PACE={
+  start:[220,300], selfDraw:[220,300], draw:[280,400], discard:[560,760],
+  riichi:[700,900], call:[520,700], selfCall:[420,560], win:[820,1050],
+  dora:[380,500], other:[320,440], maxTotal:11000
+};
+let aiPace=null;
+
+function captureAiPaceFrame(S, events){
+  const g=S.game, m=g._model, myL=S.myL();
+  const mySp=parseKobaShoupai(m.shoupai[myL]);
+  const seats=[0,1,2,3].map(l=>{
+    const mine=l===myL;
+    const melds=mine?mySp.melds:m.shoupai[l]._fulou.map(parseKobaMeld);
+    const river=parseKobaRiver(m.he[l]._pai, null).map(d=>({t:d.t, tg:d.tg, r:d.r}));
+    return {
+      score:m.defen[m.player_id[l]], riichi:(g._lizhi[l]||0)>0, river, melds,
+      hand:mine?mySp.hand:null, draw:mine?mySp.draw:null
+    };
+  });
+  return {
+    myL, zhuangfeng:m.zhuangfeng, jushu:m.jushu, changbang:m.changbang, lizhibang:m.lizhibang,
+    left:Math.max(0,m.shan.paishu), baopai:m.shan.baopai.map(fromKoba), seats, events:(events||[]).slice()
+  };
+}
+function beginAiTrace(S){ if(S&&!S._paceTrace) S._paceTrace=[captureAiPaceFrame(S,[])] }
+function takeAiTrace(S){ const trace=S&&S._paceTrace; if(S) S._paceTrace=null; return trace||[] }
+
+function paceMeldEvent(m, action){
+  const raw=String(m||''), norm=raw.replace(/0/g,'5');
+  const digits=[...norm.matchAll(/\d/g)].map(x=>x[0]);
+  const uniq=new Set(digits), hasSign=/[\+\=\-]/.test(raw);
+  let label;
+  if(action==='gang') label=hasSign?'加杠':'暗杠';
+  else if(digits.length>=4) label='杠';
+  else if(uniq.size>=3) label='吃';
+  else label='碰';
+  let called=null;
+  try{
+    if(action==='fulou'){
+      const pm=parseKobaMeld(raw);
+      called=pm.t[pm.t.length-1]||null;
+    } else {
+      const mm=raw.match(/^([mpsz])(\d)[\+\=\-](\d)?/);
+      if(mm) called=fromKoba(mm[1]+(mm[3]??mm[2]));
+      else called=fromKoba(raw.slice(0,2));
+    }
+  }catch(e){called=null}
+  if(called==='back') called=null;
+  return {label, called};
+}
+
+function describeAiPaceStep(S, prev, cur){
+  const myL=cur.myL, rel=l=>(l-myL+4)%4===0?'你':REL_LABEL[(l-myL+4)%4];
+  let who=null, kind='', txt='', dora=false;
+  for(const ev of cur.events||[]){
+    if(ev.hule){
+      const l=ev.hule.l;
+      who=l; kind='win'; txt=ev.hule.baojia==null?`${rel(l)}自摸`:`${rel(l)}荣和`;
+    } else if(ev.pingju){
+      kind='win'; txt='荒牌流局';
+    } else if(ev.fulou){
+      const l=ev.fulou.l, mi=paceMeldEvent(ev.fulou.m,'fulou');
+      who=l; kind='call'; txt=`${rel(l)}${mi.label}${mi.called?' '+tname(mi.called):''}`;
+    } else if(ev.gang){
+      const l=ev.gang.l, mi=paceMeldEvent(ev.gang.m,'gang');
+      who=l; kind='call'; txt=`${rel(l)}${mi.label}${mi.called?' '+tname(mi.called):''}`;
+    } else if(ev.dapai){
+      const l=ev.dapai.l, raw=String(ev.dapai.p||'');
+      const t=fromKoba(raw.slice(0,2));
+      const isRi=(cur.seats[l].riichi&&!prev.seats[l].riichi)||raw.includes('*');
+      who=l; kind=isRi?'riichi':'discard'; txt=`${rel(l)}${isRi?'立直':'打出'} ${tname(t)}`;
+    } else if(ev.gangzimo){
+      const l=ev.gangzimo.l; who=l; kind='draw'; txt=`${rel(l)}摸岭上牌`;
+    } else if(ev.zimo){
+      const l=ev.zimo.l; who=l; kind='draw';
+      let extra='';
+      if(l===myL&&ev.zimo.p){try{extra=' '+tname(fromKoba(String(ev.zimo.p).slice(0,2)))}catch(e){}}
+      txt=l===myL&&extra?`你摸到${extra}`:`${rel(l)}摸牌`;
+    } else if(ev.kaigang){
+      dora=true;
+    }
+  }
+  if(!txt&&dora){kind='dora'; txt='翻开新的宝牌指示牌'}
+  if(!txt){
+    for(let l=0;l<4;l++) if(cur.seats[l].riichi&&!prev.seats[l].riichi){who=l; kind='riichi'; txt=`${rel(l)}立直`; break}
+  }
+  return {who, kind:kind||'other', txt};
+}
+
+function paceVisualKey(f){
+  return JSON.stringify({z:f.zhuangfeng, j:f.jushu, c:f.changbang, l:f.lizhibang, left:f.left, b:f.baopai,
+    myL:f.myL, seats:f.seats.map(s=>[s.score,s.riichi,s.river,s.melds,s.hand,s.draw])});
+}
+function paceDelayFor(S, info, idx, myL){
+  let r;
+  if(info.kind==='win') r=AI_PACE.win;
+  else if(info.kind==='call') r=info.who===myL?AI_PACE.selfCall:AI_PACE.call;
+  else if(info.kind==='discard') r=info.who===myL?AI_PACE.start:AI_PACE.discard;
+  else if(info.kind==='riichi') r=AI_PACE.riichi;
+  else if(info.kind==='draw') r=info.who===myL?AI_PACE.selfDraw:AI_PACE.draw;
+  else if(info.kind==='dora') r=AI_PACE.dora;
+  else r=AI_PACE.other;
+  const lo=r[0], hi=r[1], span=hi-lo;
+  if(!span) return lo;
+  const h=(Math.imul((S.turnCount||0)+3,2654435761) ^ Math.imul(idx+11,40503) ^ Math.imul(myL+1,97) ^ ((S.roundSeed&&S.roundSeed.shanPai?S.roundSeed.shanPai.length:0)*7919))>>>0;
+  return lo+(h%(span+1));
+}
+function buildAiPaceFrames(S, trace){
+  if(!trace||trace.length<2) return [];
+  let frames=[];
+  let prevKey=paceVisualKey(trace[0]);
+  for(let i=1;i<trace.length;i++){
+    const prev=trace[i-1], cur=trace[i];
+    const info=describeAiPaceStep(S, prev, cur);
+    const key=paceVisualKey(cur), same=key===prevKey;
+    if(!info.txt){
+      if(same) continue;
+      info.kind='other'; info.txt='对局继续';
+    }
+    frames.push({prev, snap:cur, info, delay:paceDelayFor(S, info, frames.length, cur.myL)});
+    prevKey=key;
+  }
+  // 立直后连续自动摸切会长达上百步：去掉「摸牌」过渡帧，只保留每次打牌/鸣牌/和牌
+  if(frames.length>22){
+    const last=frames[frames.length-1];
+    const trimmed=frames.filter(f=>f.info.kind!=='draw');
+    if(trimmed.length){
+      frames=trimmed;
+      if(last.info.kind==='draw') frames.push(last);
+    }
+  }
+  if(frames.length){
+    const total=frames.reduce((a,f)=>a+f.delay,0);
+    if(total>AI_PACE.maxTotal){
+      const k=AI_PACE.maxTotal/total;
+      frames.forEach(f=>{f.delay=Math.max(70,Math.floor(f.delay*k))});
+    }
+  }
+  return frames;
+}
+
+function buildAiPaceLayer(S, frame){
+  const snap=frame.snap, prev=frame.prev, myL=snap.myL;
+  DORA=new Set(snap.baopai.map(nextDora));
+  const ptile=(t,cls)=>tile(t,cls).cloneNode(true);
+  const newRiver={}, newMeld={};
+  for(let l=0;l<4;l++){
+    if(snap.seats[l].river.length>prev.seats[l].river.length) newRiver[l]=snap.seats[l].river.length-1;
+    if(snap.seats[l].melds.length>prev.seats[l].melds.length) newMeld[l]=snap.seats[l].melds.length-1;
+  }
+  const layer=h('div','pace-layer');
+  layer.setAttribute('role','presentation');
+  layer.title='点击跳过 AI 行动回放';
+  const t3=h('div','top3d'), con=h('div','console'), mid=h('div','mid'), rdRow=h('div','rd-row');
+  const roundStr=`${snap.zhuangfeng===1?'南':'东'}${snap.jushu+1}局`;
+  rdRow.append(h('span','rd',roundStr), h('span','left',`余${snap.left}`));
+  const cd=h('div','cdora'); cd.append(h('small',null,'指示'));
+  snap.baopai.forEach(d=>cd.append(ptile(d,'in')));
+  mid.append(rdRow, cd);
+  if(snap.changbang||snap.lizhibang){
+    const cc=h('div','ccnt');
+    if(snap.changbang) cc.append(h('span',null,`本${snap.changbang}`));
+    if(snap.lizhibang) cc.append(h('span',null,`供${snap.lizhibang}`));
+    mid.append(cc);
+  }
+  con.append(mid); t3.append(con);
+
+  for(let r=0;r<4;r++){
+    const l=(myL+r)%4, s=snap.seats[l];
+    const pv=h('div','pivot p'+r+(s.riichi?' riichi':''));
+    const seat=h('div','seat'+(l===0?' oya':'')+(r===0?' me':'')+(frame.info.who===l?' active':''));
+    const wd=h('span','wd','东南西北'[l]), sc=h('span','sc',s.score);
+    seat.append(wd, sc);
+    if(s.riichi) seat.append(h('span','rtag','立直'));
+    seat.title=r===0?'你':REL_LABEL[r];
+    pv.append(seat);
+    if(s.riichi) pv.append(h('div','stick'));
+    const rv=h('div','river'); let row=null;
+    s.river.forEach((d,k)=>{
+      if(!row||(k%6===0&&k<18)){row=h('div','row'); rv.append(row)}
+      let cls='rv'+(d.tg?' tg':'')+(d.r?' rot':'');
+      if(newRiver[l]===k) cls+=' newp';
+      row.append(ptile(d.t,cls));
+    });
+    pv.append(rv);
+    if(r>0){
+      const oh=h('div','ohand'), bks=h('div','bks');
+      const n=Math.max(0,13-3*(s.melds?s.melds.length:0));
+      for(let k=0;k<n;k++) bks.append(ptile('back','bk'));
+      oh.append(bks);
+      if(s.melds&&s.melds.length){
+        const mz=h('div','mz');
+        s.melds.forEach((ml,k)=>{
+          const el=meldEl(ml,'om',ptile);
+          if(newMeld[l]===k) el.classList.add('newm');
+          mz.append(el);
+        });
+        oh.append(mz);
+      }
+      pv.append(oh);
+    }
+    t3.append(pv);
+  }
+  layer.append(t3);
+
+  const me=snap.seats[myL];
+  const myrow=h('div','myrow'), hand=h('div','hand');
+  (me.hand||[]).forEach(t=>hand.append(ptile(t,'')));
+  if(me.draw){hand.append(h('span','gap')); hand.append(ptile(me.draw,''))}
+  myrow.append(hand);
+  const mm=h('div','mymelds');
+  (me.melds||[]).forEach((ml,k)=>{
+    const el=meldEl(ml,'my',ptile);
+    if(newMeld[myL]===k) el.classList.add('newm');
+    mm.append(el);
+  });
+  myrow.append(mm);
+  layer.append(myrow);
+  layer.append(h('div','pace-tip','AI行动中 · 点击跳过'));
+  return layer;
+}
+
+function setAiPaceStatus(info){
+  const txt=info.txt||'AI 思考中…';
+  const pr=document.getElementById('prompt');
+  if(pr) pr.replaceChildren(h('span','cat','AI行动'), h('span',null,txt));
+  const cb=document.getElementById('coachbar');
+  if(cb) cb.replaceChildren(h('span','cb-msg muted',`${txt} · 轻点牌桌跳过`));
+}
+function showAiPaceFrame(P){
+  if(aiPace!==P) return;
+  const frame=P.frames[P.idx], st=document.getElementById('stage');
+  if(!st){finishAiPacing(P); return}
+  const layer=buildAiPaceLayer(P.S, frame);
+  layer.onclick=e=>{e.stopPropagation(); finishAiPacing(P)};
+  st.replaceChildren(layer);
+  const main=document.querySelector('.main');
+  if(main){
+    main.classList.remove('docked');
+    main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
+  }
+  setAiPaceStatus(frame.info);
+}
+function scheduleAiPace(P){
+  const frame=P.frames[P.idx];
+  P.timer=setTimeout(()=>{
+    if(aiPace!==P) return;
+    P.timer=null;
+    P.idx++;
+    if(P.idx>=P.frames.length){finishAiPacing(P); return}
+    showAiPaceFrame(P);
+    if(aiPace===P) scheduleAiPace(P);
+  }, frame.delay);
+}
+function stopAiPacing(){
+  const P=aiPace;
+  if(!P) return;
+  if(P.timer!=null){clearTimeout(P.timer); P.timer=null}
+  P.S.presenting=false;
+  aiPace=null;
+}
+function finishAiPacing(P=aiPace){
+  if(!P||aiPace!==P) return;
+  if(P.timer!=null){clearTimeout(P.timer); P.timer=null}
+  P.S.presenting=false;
+  aiPace=null;
+  if(typeof P.done==='function') P.done();
+}
+function startAiPacing(S, trace, done){
+  stopAiPacing();
+  if(!S||!trace||trace.length<2||typeof setTimeout!=='function'){
+    if(typeof done==='function') done();
+    return;
+  }
+  const frames=buildAiPaceFrames(S, trace);
+  if(!frames.length){
+    if(typeof done==='function') done();
+    return;
+  }
+  const P={S, frames, idx:0, timer:null, done};
+  aiPace=P; S.presenting=true; sel=null;
+  showAiPaceFrame(P);
+  if(aiPace===P) scheduleAiPace(P);
+}
+function advanceWithPacing(S, reply, done){
+  beginAiTrace(S);
+  commitAiStep(S, reply);
+  pumpAiGame(S);
+  const trace=takeAiTrace(S);
+  startAiPacing(S, trace, done);
+}
+
 function makeSessionBase(preset){
   return {
-    preset, game:null, coach:null, humanActive:false, replaying:false,
+    preset, game:null, coach:null, humanActive:false, replaying:false, presenting:false,
     roundSeed:null, preScores:[25000,25000,25000,25000], stepReplies:[],
     postRiichi:[[],[],[],[]], postPassBy:[{},{},{},{}], steps:{}, log:[], lastFb:null, inspectFb:null,
     showDetail:false, riichiArmed:false, comboPick:null, wait:null,
@@ -1554,6 +1869,7 @@ function makeSessionBase(preset){
 }
 
 function newAiSession(preset=aiPreset, customTiles14=null){
+  stopAiPacing();
   if(!window.KobalabMajiang) return;
   const {Majiang}=window.KobalabMajiang;
   aiPreset=preset;
@@ -1654,6 +1970,7 @@ function newAiSession(preset=aiPreset, customTiles14=null){
 function rewindAiToCheckpoint(cpIdx, targetFb=null){
   const S=aiSession;
   if(!S||!S.roundSeed||cpIdx==null) return;
+  stopAiPacing();
   const {Majiang}=window.KobalabMajiang;
   const seed=S.roundSeed;
   // 连续悔棋不能缩短复习区间；原来停留的待选手尚未提交，仍算首次。
@@ -1685,6 +2002,7 @@ function rewindAiToCheckpoint(cpIdx, targetFb=null){
 
 function replayAiMistakeItem(mItem){
   if(!mItem||!mItem.seed||!window.KobalabMajiang) return;
+  stopAiPacing();
   const {Majiang}=window.KobalabMajiang;
   const preset=mItem.preset||'mid';
   aiPreset=preset;
@@ -1729,7 +2047,7 @@ function recordCoachStat(S, cpIdx, fb){
 
 function playAiDiscard(tileStr, key){
   const S=aiSession;
-  if(!S||!S.wait||(S.wait.type!=='zimo'&&S.wait.type!=='fulou')) return;
+  if(!S||S.presenting||!S.wait||(S.wait.type!=='zimo'&&S.wait.type!=='fulou')) return;
   const legal=S.wait.legalDapai||[];
   const dc=resolveDapaiCode(tileStr, key, legal);
   if(!dc) return;
@@ -1748,24 +2066,22 @@ function playAiDiscard(tileStr, key){
   S.lastFb=fb; S.showDetail=false; S.inspectFb=null; S.turnCount++;
   S.riichiArmed=false; S.comboPick=null;
 
-  commitAiStep(S, {dapai:dc+(withRiichi?'*':'')});
-  pumpAiGame(S);
-  sel=null; renderAll();
+  advanceWithPacing(S, {dapai:dc+(withRiichi?'*':'')}, ()=>{sel=null; renderAll()});
 }
 
 function playAiZimoAction(kind, arg){
   const S=aiSession;
-  if(!S||!S.wait||S.wait.type!=='zimo') return;
+  if(!S||S.presenting||!S.wait||S.wait.type!=='zimo') return;
   if(kind==='tsumo'){
     recordCoachStat(S, S.stepReplies.length, null);
     S.riichiArmed=false; S.comboPick=null;
-    commitAiStep(S, {hule:'-'});
-    pumpAiGame(S); sel=null; renderAll(); return;
+    advanceWithPacing(S, {hule:'-'}, ()=>{sel=null; renderAll()});
+    return;
   }
   if(kind==='kyushu'){
     S.riichiArmed=false; S.comboPick=null;
-    commitAiStep(S, {daopai:'-'});
-    pumpAiGame(S); sel=null; renderAll(); return;
+    advanceWithPacing(S, {daopai:'-'}, ()=>{sel=null; renderAll()});
+    return;
   }
   if(kind==='riichi_toggle'){
     S.riichiArmed=!S.riichiArmed; S.comboPick=null; sel=null; renderStage(); return;
@@ -1775,14 +2091,13 @@ function playAiZimoAction(kind, arg){
     if(!arg&&list.length>1){S.comboPick={kind:'杠', action:'zimo_gang', list}; sel=null; renderStage(); return}
     const mCode=arg||list[0];
     S.riichiArmed=false; S.comboPick=null;
-    commitAiStep(S, {gang:mCode});
-    pumpAiGame(S); sel=null; renderAll();
+    advanceWithPacing(S, {gang:mCode}, ()=>{sel=null; renderAll()});
   }
 }
 
 function playAiCallAction(kind, meldArg){
   const S=aiSession;
-  if(!S||!S.wait||S.wait.type!=='call') return;
+  if(!S||S.presenting||!S.wait||S.wait.type!=='call') return;
   const W=S.wait;
   if((kind==='chi'||kind==='peng'||kind==='gang')&&!meldArg){
     const list=kind==='chi'?W.chiList:kind==='peng'?W.pengList:W.gangList;
@@ -1801,15 +2116,13 @@ function playAiCallAction(kind, meldArg){
     S.lastFb=fb; S.showDetail=false; S.inspectFb=null; S.turnCount++;
   }
   S.comboPick=null;
-  if(kind==='ron') commitAiStep(S, {hule:'-'});
-  else if(kind==='skip') commitAiStep(S, {});
-  else commitAiStep(S, {fulou:meldArg});
-  pumpAiGame(S); sel=null; renderAll();
+  const reply=kind==='ron'?{hule:'-'}:kind==='skip'?{}:{fulou:meldArg};
+  advanceWithPacing(S, reply, ()=>{sel=null; renderAll()});
 }
 
 function advanceAiRound(){
   const S=aiSession;
-  if(!S||!S.wait||S.wait.type!=='round_end') return;
+  if(!S||S.presenting||!S.wait||S.wait.type!=='round_end') return;
   if(S.preset==='east'){
     commitAiStep(S, {});
     pumpAiGame(S);
@@ -2390,6 +2703,7 @@ function renderAiStage(main, st, pr){
 }
 
 function setMode(m){
+  stopAiPacing();
   mode=m; sel=null; hlKey=null; cardOpen=(m!=='ai');
   try{history.replaceState(null,'',m==='ai'?(aiPreset==='def'?'#def':'#ai'):'#')}catch(e){}
   if(m==='ai'&&!aiSession) newAiSession(aiPreset);
@@ -2781,6 +3095,7 @@ document.getElementById('stage').addEventListener('click',()=>{
 const fmtP=p=>p==null?'—':p>=1?'100%':p>=.995?'>99%':p<.005?(p>0?'<1%':'0%'):Math.round(p*100)+'%';
 function next(){
   if(mode==='ai'){
+    if(aiPace) stopAiPacing();
     if(aiSession&&aiSession.preset==='east'&&aiSession.wait&&aiSession.wait.type==='round_end') advanceAiRound();
     else newAiSession(aiPreset);
     sel=null; renderAll(); return;
@@ -2892,6 +3207,7 @@ document.addEventListener('keydown',e=>{
   const sh=document.getElementById('sheet');
   if(e.key==='Escape'){
     if(!sh.hidden){sh.hidden=true; return}
+    if(mode==='ai'&&aiPace){e.preventDefault(); finishAiPacing(aiPace); return}
     if(mode==='ai'&&aiSession&&aiSession.comboPick){aiSession.comboPick=null; renderStage(); return}
     if(mode==='ai'&&aiSession&&aiSession.riichiArmed){aiSession.riichiArmed=false; renderStage(); return}
     if(mode==='ai'&&aiSession&&aiSession.showDetail&&(!aiSession.wait||(aiSession.wait.type!=='round_end'&&aiSession.wait.type!=='match_end'))){

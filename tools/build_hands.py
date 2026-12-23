@@ -1,6 +1,6 @@
-"""由人工题目 + Mortal 报告生成错题本题库。
+"""由人工题目 + NAGA / Mortal 报告生成错题本题库。
 用法: python tools/build_hands.py practice/questions.json practice/hands.json practice/seed  records/<报告>.json [更多报告...]
-报告文件名以对局日期开头，题目按 date 找同一天的报告。
+报告文件名以对局日期开头；同日多场时每题须填 game_id（如 92e9940f）。
 
 questions.json 每题只写人工判断的部分：
   id, date, category(牌效/防守/副露), type(discard/call/riichi), src, answers, lesson, explain, situation
@@ -15,21 +15,23 @@ src: {"kyoku":"E1-1","discard":5}（第 5 次切牌前）、{"kyoku":"E4-1","cal
 同时检查：正解是否在手里、解析里写的「N 枚」能否在选项表里找到。"""
 import json,sys,os,re
 from collections import Counter
+from datetime import date
+from pathlib import Path
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from mj import ORDER,norm,idx,shanten,_std
+from mj import norm,idx,shanten,_std
+from naga_actions import CHI, chi_kind, chi_kinds
 
-qs_path,out_path,seed_dir,*reports=sys.argv[1:]
-qs=json.load(open(qs_path,encoding='utf-8'))
 LABEL=['自己','下家','对家','上家']; WIND='东南西北'
 
-def snapshot(rep,key,date):
+def snapshot(rep,key):
     """回放到 src 指定的时刻（实战动作之前），返回当时的完整状态；找不到返回 None。"""
-    me=rep.get('player_id',0); st=None
+    me=rep.get('player_id',0); st=None; round_index=-1
     for ev in rep['mjai_log']:
         t=ev['type']
         if t=='start_kyoku':
+            round_index+=1
             k=f"{ev['bakaze']}{ev['kyoku']}-{ev['honba']}"
-            st=dict(k=k,me=me,oya=ev['oya'],bakaze=ev['bakaze'],kyoku=ev['kyoku'],honba=ev['honba'],kyotaku=ev['kyotaku'],
+            st=dict(k=k,round_index=round_index,me=me,oya=ev['oya'],bakaze=ev['bakaze'],kyoku=ev['kyoku'],honba=ev['honba'],kyotaku=ev['kyotaku'],
                     scores=list(ev['scores']),dora=[ev['dora_marker']],left=70,river=[[] for _ in range(4)],all_disc=[[] for _ in range(4)],
                     melds=[[] for _ in range(4)],reach=[False]*4,after=[None]*4,pend=[False]*4,nd=0,nc=0,np=0,hand=list(ev['tehais'][me]),draw=None)
             continue
@@ -92,6 +94,75 @@ def ukeire2(c,nf,vis):
     s,u=uk(lambda c:shanten(c,nf)); ss,us=uk(lambda c:_std(tuple(c),4-nf))
     return s,u,ss,us
 
+def call_label(q, action, hand, tile):
+    choices = q['choices']
+    if action['type'] == 'chi':
+        kinds = chi_kinds(tile, hand)
+        kind = chi_kind(action)
+        if kind is not None and kind not in kinds:
+            raise ValueError(f"{q['id']}: 吃牌 kind 与手牌不符")
+        if '吃' in choices:
+            if len(kinds) != 1:
+                raise ValueError(f"{q['id']}: 吃法不唯一，请按低吃/中吃/高吃细分选项和概率")
+            return '吃'
+        if kind not in CHI:
+            raise ValueError(f"{q['id']}: 缺少吃牌 kind，需从原报告重新导入")
+        return CHI[kind]
+    return {'pon':'碰', 'daiminkan':'杠', 'none':'跳过' if '跳过' in choices else '不碰'}[action['type']]
+
+
+def review_entry(q, rep, st):
+    """先限定小局，再逐一核实决策类型、手牌、摸牌/副露牌和实战动作。"""
+    entries = rep['review']['kyokus'][st['round_index']]['entries']
+    want = Counter(st['hand'])
+    act = st['act']
+    selected, discards = [], []
+    for e in entries:
+        actual = e['actual']
+        if actual['type'] in ('dahai', 'reach'):
+            reach = any(x['action']['type'] == 'reach' for x in e['details'])
+            if not reach:
+                discards.append(e)
+            if q['type'] != ('riichi' if reach else 'discard') or e['tile'] != st['draw']:
+                continue
+            if (actual['type'] == 'reach') != (reach and st['pend'][st['me']]):
+                continue
+            if actual['type'] == 'dahai' and actual.get('pai') != act['pai']:
+                continue
+        else:
+            if q['type'] != 'call' or e['tile'] != act['pai']:
+                continue
+            expected = 'none' if act['type'] == 'dahai' else act['type']
+            if actual['type'] != expected:
+                continue
+            if expected == 'chi' and 'kind' in actual and chi_kind(actual) != chi_kind(act):
+                continue
+        if Counter(e['state']['tehai']) == want:
+            selected.append(e)
+    if len(selected) > 1 and q['type'] == 'discard':
+        # 旧报告同一手牌重复摸切时，按本局第几打核对，不拿首条顶替。
+        selected = [e for e in discards[st['nd']:st['nd']+1] if e in selected]
+    if len(selected) != 1:
+        raise ValueError(f"{q['id']}: AI 记录匹配到 {len(selected)} 条，无法唯一定位")
+    return selected[0]
+
+
+def pack(q, st, details):
+    rows = []
+    for x in details:
+        action = x['action']
+        if q['type'] == 'riichi':
+            label = {'reach':'立直', 'dahai':'不立直'}[action['type']]
+        elif q['type'] == 'discard':
+            label = action['pai']
+        else:
+            label = call_label(q, action, st['hand'], st['act']['pai'])
+        rows.append({'a': label, 'p': x['prob']})
+    if len({row['a'] for row in rows}) != len(rows):
+        raise ValueError(f"{q['id']}: 存在重复动作，不可合并推荐率")
+    return sorted(rows, key=lambda row: -row['p'])
+
+
 def build(q,rep,st):
     me=st['me']; nf=len(st['melds'][me])
     seats=[]
@@ -106,7 +177,7 @@ def build(q,rep,st):
     if q['type']=='call':
         o['hand']=hand; o['draw']=None
         o['callTile']=act['pai']; o['callFrom']=LABEL[((act['actor'] if act['type']=='dahai' else act['target'])-me)%4]
-        o['pick']={'pon':'碰','chi':'吃','daiminkan':'杠','dahai':'不碰'}[act['type']]
+        o['pick']=call_label(q, {'type':'none'} if act['type']=='dahai' else act, hand, act['pai'])
         o['turn']=f"第{st['nd']+1}巡"
     elif q['type']=='riichi':
         d=st['draw']
@@ -139,67 +210,108 @@ def build(q,rep,st):
         ans={norm(a) for a in q['answers']}
         rows.sort(key=lambda r:(r['shanten'],-r['ukeire'],r['cut'] not in ans))
         miss=ans-{r['cut'] for r in rows}
-        if miss: raise SystemExit(f"{q['id']}: 正解 {miss} 不在手牌里")
+        if miss: raise ValueError(f"{q['id']}: 正解 {miss} 不在手牌里")
         best=rows[0]
         show=[r for i,r in enumerate(rows) if i<3 or r['cut'] in ans or r['cut']==norm(o['pick'])]
         for r in show:   # 退向听的选项不列枚数，避免和同向听的比
             if r['shanten']>best['shanten']: r['ukeire']=None; r['ukStd']=None
         o['options']=show
-    # Mortal 推荐率
-    want=Counter(st['hand']); entries=[e for k in rep['review']['kyokus'] for e in k['entries']]
-    es=[e for e in entries if Counter(e['state']['tehai'])==want and
-        (any(x['action']['type'] in('pon','chi','daiminkan') for x in e['details']) and e['tile']==act['pai'] if q['type']=='call'
-         else e['actual']['type'] in('dahai','reach') and any(x['action']['type']=='reach' for x in e['details']) if q['type']=='riichi'
-         else e['actual']['type']=='dahai' and not any(x['action']['type']=='reach' for x in e['details']))]
-    if len(es)>1 and q['type']!='call':   # 同一手牌出现多次（如摸切同一张），用摸到的牌区分
-        es=[e for e in es if e['tile']==st['draw']] or es
-    if len(es)>1 and q['type']=='discard':
-        es=[e for e in es if e['actual'].get('pai')==act['pai']] or es
-        if len(es)>1 and len({json.dumps(e['actual'],sort_keys=True) for e in es})==1: es=es[:1]   # 同一手牌连续摸切同一张：取第一次
-    if len(es)>1 and q['type']=='riichi':
-        es=[e for e in es if (e['actual']['type']=='reach')==(o['pick']=='立直')] or es
-    if len(es)==1:
-        def _pack(dets):
-            acc={}
-            for x in dets:
-                a=x['action']; t=a['type']
-                if q['type']=='riichi': k='立直' if t=='reach' else '不立直'
-                else: k=a['pai'] if t=='dahai' else {'pon':'碰','chi':'吃','daiminkan':'杠','none':'不碰','reach':'立直'}.get(t,t)
-                acc[k]=acc.get(k,0)+x['prob']
-            return [{'a':k,'p':round(v,4)} for k,v in sorted(acc.items(),key=lambda x:-x[1])]
-        o['ai']=_pack(es[0]['details'])
-        if es[0].get('details_all') and rep.get('ai_names'):
-            ais=[]
-            for nm,dets in zip(rep['ai_names'], es[0]['details_all']):
-                if dets: ais.append({'name':nm,'probs':_pack(dets)})
-            if ais: o['ais']=ais
-    else: print(f"  ! {q['id']}: Mortal 记录匹配到 {len(es)} 条，跳过推荐率")
+    entry = review_entry(q, rep, st)
+    o['ai'] = pack(q, st, entry['details'])
+    if entry.get('details_all') and rep.get('ai_names'):
+        if len(rep['ai_names']) != len(entry['details_all']):
+            raise ValueError(f"{q['id']}: 模型名与推荐率列表长度不同")
+        o['ais'] = [{'name': name, 'probs': pack(q, st, details or [])}
+                    for name, details in zip(rep['ai_names'], entry['details_all'])]
     # 解析里的「N 枚」要能在选项表里找到
     nums={x for r in o.get('options',[]) for x in (r.get('ukeire'),r.get('ukStd')) if x is not None}
     for t in q.get('explain',[]):
         for n in re.findall(r'(\d+)\s*枚',t):
-            if q['type']=='discard' and int(n) not in nums: print(f"  ! {q['id']}: 解析写了 {n} 枚，选项表里没有这个数（{sorted(nums)}）")
+            if q['type']=='discard' and int(n) not in nums: raise ValueError(f"{q['id']}: 解析写了 {n} 枚，选项表里没有这个数（{sorted(nums)}）")
     return o
 
-reps=[(os.path.basename(p),json.load(open(p,encoding='utf-8'))) for p in reports]
-out=[]
-for i,q in enumerate(qs):
-    # 报告文件名以日期开头（records/2026-10-25_mortal_xxx.json），优先用同一天的报告，避免不同对局的同名局混淆
-    cand=[(n,r) for n,r in reps if n.startswith(q.get('date',''))] or reps
-    for name,rep in cand:
-        st=snapshot(rep,q['src'],q.get('date'))
-        if st: break
-    else: raise SystemExit(f"{q['id']}: 在报告里找不到 {q['src']}")
-    o=build(q,rep,st); o['order']=i+1; o.setdefault('added',q['date'])
-    if rep.get('ai_name'): o['aiName']=rep['ai_name']
-    m=re.search(r'_(?:mortal|naga)_(\w+)\.json$',name); o['game']=m.group(1) if m else name   # 对局 id：报告编号
-    out.append(o)
-    print(o['id'],o['turn'],'实战',o['pick'],'|',' '.join(f"{r['cut']}:{r['shanten']}向{r['ukeire']}/{r.get('ukStd')}" for r in o.get('options',[])))
-json.dump(out,open(out_path,'w',encoding='utf-8'),ensure_ascii=False,indent=1)
-os.makedirs(seed_dir,exist_ok=True)
-ids={o['id'] for o in out}
-for f in os.listdir(seed_dir):
-    if f.endswith('.json') and f[:-5] not in ids: os.remove(os.path.join(seed_dir,f)); print('  删除种子',f)
-for o in out:
-    json.dump({k:v for k,v in o.items() if k!='id'},open(os.path.join(seed_dir,o['id']+'.json'),'w',encoding='utf-8'),ensure_ascii=False)
-print(f"共 {len(out)} 题 → {out_path}，种子 → {seed_dir}")
+
+def read_json(path):
+    return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def select_report(q, reports):
+    day = q.get('date')
+    if not isinstance(day, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', day):
+        raise ValueError(f"{q['id']}: 缺少或无效的 date")
+    date.fromisoformat(day)
+    candidates = []
+    for name, rep in reports:
+        match = re.fullmatch(r'(\d{4}-\d{2}-\d{2})_(?:naga|mortal)_([\w-]+)\.json', name)
+        if match and day == match[1] and ('game_id' not in q or q['game_id'] == match[2]):
+            candidates.append((match[2], rep))
+    if len(candidates) != 1:
+        raise ValueError(f"{q['id']}: {day} 匹配到 {len(candidates)} 份报告，请核对 date 和 game_id={q.get('game_id')!r}")
+    return candidates[0]
+
+
+def build_questions(questions, reports):
+    if not questions:
+        raise ValueError('空题库，拒绝生成')
+    ids = set()
+    out = []
+    for i, q in enumerate(questions, 1):
+        key = q.get('id')
+        if not isinstance(key, str) or not re.fullmatch(r'[\w-]+', key) or key in ids:
+            raise ValueError(f'无效或重复的题目 ID: {key!r}')
+        ids.add(key)
+        if {'ai', 'ais', 'aiName', 'pick', 'game', 'hand', 'draw', 'table'} & q.keys():
+            raise ValueError(f'{key}: 题目源不得包含自动生成字段')
+        src = q['src']
+        kinds = set(src) & {'discard', 'call', 'pass'}
+        if len(kinds) != 1 or (q['type'] == 'call') != ('discard' not in kinds) or q['type'] not in ('discard','call','riichi'):
+            raise ValueError(f'{key}: type 与 src 不匹配')
+        game, rep = select_report(q, reports)
+        st = snapshot(rep, src)
+        if not st:
+            raise ValueError(f'{key}: 报告 {game} 中找不到 {src}')
+        o = build(q, rep, st)
+        o['order'] = i
+        o.setdefault('added', q['date'])
+        if rep.get('ai_name'):
+            o['aiName'] = rep['ai_name']
+        o['game'] = game
+        out.append(o)
+    return out
+
+
+def seed(o):
+    return {k:v for k,v in o.items() if k != 'id'}
+
+
+def write_outputs(out, out_path, seed_dir):
+    Path(out_path).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+    seed_dir = Path(seed_dir)
+    seed_dir.mkdir(parents=True, exist_ok=True)
+    ids = {o['id'] for o in out}
+    for f in seed_dir.glob('*.json'):
+        if f.stem not in ids:
+            f.unlink()
+            print('  删除种子', f.name)
+    for o in out:
+        (seed_dir / (o['id'] + '.json')).write_text(json.dumps(seed(o), ensure_ascii=False), encoding='utf-8')
+
+
+def load_reports(paths):
+    return [(Path(p).name, read_json(p)) for p in paths]
+
+
+def main():
+    qs_path, out_path, seed_dir, *paths = sys.argv[1:]
+    out = build_questions(read_json(qs_path), load_reports(paths))
+    for o in out:
+        print(o['id'],o['turn'],'实战',o['pick'],'|',' '.join(f"{r['cut']}:{r['shanten']}向{r['ukeire']}/{r.get('ukStd')}" for r in o.get('options',[])))
+    write_outputs(out, out_path, seed_dir)
+    print(f"共 {len(out)} 题 → {out_path}，种子 → {seed_dir}")
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except ValueError as exc:
+        sys.exit(str(exc))

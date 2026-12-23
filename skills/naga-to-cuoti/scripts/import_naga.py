@@ -15,7 +15,8 @@ import urllib.request
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
-from mj import ORDER, norm, idx, shanten, _std
+from mj import norm, idx, shanten, _std
+from naga_actions import CHI, chi_kind
 
 TILES = [
     "1m","2m","3m","4m","5m","6m","7m","8m","9m",
@@ -37,7 +38,8 @@ SNAKE_ZH = {
     "ウロボロス": ("黑蛇·乌洛波洛斯", "黑蛇·乌洛波洛斯(争一)"),
 }
 
-HURO_KIND = {0: "跳过", 1: "低吃", 2: "中吃", 3: "高吃", 4: "碰", 5: "大明杠"}
+HURO_KIND = {0: "跳过", **CHI, 4: "碰", 5: "大明杠"}
+HURO_TYPE = {0: "none", 1: "chi", 2: "chi", 3: "chi", 4: "pon", 5: "daiminkan"}
 
 
 def extract_report_id(arg: str) -> str:
@@ -66,19 +68,83 @@ def get_dahai_probs(turn: dict, m: int) -> list[float] | None:
     if dp and m < len(dp) and dp[m] is not None:
         if sum(dp[m]) > 0:
             return [x / 10000.0 for x in dp[m]]
-        return None
     dd = turn.get("dahai_detail")
     if dd and m < len(dd) and dd[m] is not None:
-        arr = [0.0] * 34
+        arr = [0] * 34
         for sub in dd[m]:
+            if not sub:
+                continue
+            if len(sub) < 34:
+                return None
             for i in range(34):
-                arr[i] += sub[i] / 10000.0
+                arr[i] += sub[i]
             if len(sub) >= 37:
-                arr[4] += sub[34] / 10000.0
-                arr[13] += sub[35] / 10000.0
-                arr[22] += sub[36] / 10000.0
-        return arr if sum(arr) > 0 else None
+                arr[4] += sub[34]
+                arr[13] += sub[35]
+                arr[22] += sub[36]
+        return [x / 10000.0 for x in arr] if sum(arr) > 0 else None
     return None
+
+
+def reach_decision(kyoku, index, me, num_models):
+    """返回实战及各模型 (立直, 默听)；无立直证据的普通切牌不造立直题。"""
+    turn = kyoku[index]
+    msg = turn["info"]["msg"]
+    if msg.get("actor") != me or msg["type"] != "tsumo" or index + 1 >= len(kyoku):
+        return None
+    nxt = kyoku[index + 1]["info"]["msg"]
+    if nxt.get("actor") != me or nxt["type"] not in ("reach", "dahai"):
+        return None
+    reach = turn.get("reach") or []
+    dd = turn.get("dahai_detail") or []
+    probs = []
+    for m in range(num_models):
+        raw = reach[m] if m < len(reach) else None
+        branches = (dd[m] or []) if m < len(dd) else []
+        if raw is not None:
+            p = raw / 10000.0 if raw > 1 else raw
+            probs.append((p, 1 - p))
+        elif len(branches) >= 2 and branches[0] and branches[1]:
+            s0, s1 = sum(branches[0]), sum(branches[1])
+            total = s0 + s1
+            probs.append((s1 / total, s0 / total) if total > 0 else None)
+        else:
+            probs.append(None)
+    if not (any(x is not None for x in reach) or nxt["type"] == "reach"
+            or any(pair and pair[0] > 0 for pair in probs)):
+        return None
+    tile = msg.get("real_dahai") or nxt.get("pai")
+    actual = {"type": "reach"} if nxt["type"] == "reach" else {"type": "dahai", "pai": tile}
+    return actual, tile, probs
+
+
+def huro_actual(kyoku, index, me):
+    nxt = kyoku[index + 1]["info"]["msg"]
+    if nxt["type"] == "reach_accepted" and index + 2 < len(kyoku):
+        nxt = kyoku[index + 2]["info"]["msg"]
+    if nxt.get("actor") != me or nxt["type"] not in ("chi", "pon", "daiminkan"):
+        return {"type": "none"}
+    if nxt["type"] == "chi":
+        return {"type": "chi", "kind": chi_kind(nxt)}
+    return {"type": nxt["type"]}
+
+
+def huro_details(turn, me, m):
+    models = turn["huro"][str(me)] or []
+    weights = models[m] if m < len(models) else None
+    if not weights or any(v < 0 for v in weights.values()) or sum(weights.values()) <= 0:
+        return None
+    total = sum(weights.values())
+    details = []
+    for key, value in weights.items():
+        kind = int(key)
+        if kind not in HURO_TYPE:
+            return None
+        act = {"type": HURO_TYPE[kind]}
+        if kind in CHI:
+            act["kind"] = kind
+        details.append({"action": act, "prob": value / total})
+    return sorted(details, key=lambda x: -x["prob"])
 
 
 def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -> dict:
@@ -91,51 +157,19 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
         for m in range(num_models)
     ]
 
-    def _reach_details(turn, m, real_dahai):
-        arr = turn.get("reach") or []
-        r_prob = None
-        if m < len(arr) and arr[m] is not None:
-            r_raw = arr[m]
-            r_prob = r_raw / 10000.0 if r_raw > 1.0 else r_raw
-        else:
-            dd = turn.get("dahai_detail")
-            if dd and m < len(dd) and dd[m] is not None and len(dd[m]) >= 2:
-                s0, s1 = sum(dd[m][0]), sum(dd[m][1])
-                if s0 + s1 > 0:
-                    r_prob = s1 / (s0 + s1)
-        if r_prob is None:
-            return None
-        return [
-            {"action": {"type": "reach"}, "prob": round(r_prob, 4)},
-            {"action": {"type": "dahai", "pai": real_dahai}, "prob": round(1.0 - r_prob, 4)},
-        ]
-
-    def _dahai_details(turn, m, hand):
+    def _dahai_details(turn, m, hand, actual):
         probs = get_dahai_probs(turn, m)
         if not probs:
             return None
         details = []
         for i, p in enumerate(probs):
-            if p > 0.0001:
+            if p > 0.0001 or TILES[i] == norm(actual):
                 t_name = TILES[i]
                 if t_name in ("5m", "5p", "5s") and (t_name + "r") in hand and t_name not in hand:
                     t_name = t_name + "r"
-                details.append({"action": {"type": "dahai", "pai": t_name}, "prob": round(p, 4)})
+                details.append({"action": {"type": "dahai", "pai": t_name}, "prob": p})
         details.sort(key=lambda x: -x["prob"])
         return details
-
-    def _huro_details(turn, m):
-        h_list = (turn.get("huro") or {}).get(str(me)) or []
-        if m >= len(h_list) or not h_list[m]:
-            return None
-        h_probs = h_list[m]
-        tot = sum(h_probs.values()) or 1.0
-        kind_map = {0: "none", 1: "chi", 2: "chi", 3: "chi", 4: "pon", 5: "daiminkan"}
-        agg = {}
-        for k_str, v in h_probs.items():
-            act_t = kind_map.get(int(k_str), "none")
-            agg[act_t] = agg.get(act_t, 0.0) + v / tot
-        return [{"action": {"type": k}, "prob": round(v, 4)} for k, v in sorted(agg.items(), key=lambda x: -x[1])]
 
     mjai_log = []
     review_kyokus = []
@@ -154,6 +188,8 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                     "dora_marker", "tehais", "deltas"
                 )
             }
+            if tp == "chi":
+                ev["kind"] = chi_kind(msg)
             mjai_log.append(ev)
 
             a = msg.get("actor")
@@ -167,20 +203,23 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                 if msg["pai"] in hand:
                     hand.remove(msg["pai"])
 
-            if "reach" in turn and a == me and t_idx + 1 < len(kyoku):
-                d_all = [_reach_details(turn, m, msg.get("real_dahai")) for m in range(num_models)]
-                if d_all[primary_model]:
-                    nxt = kyoku[t_idx + 1]["info"]["msg"]
+            decision = reach_decision(kyoku, t_idx, me, num_models)
+            if decision:
+                actual, tile, probs = decision
+                d_all = [[{"action": {"type": "reach"}, "prob": pair[0]},
+                          {"action": {"type": "dahai", "pai": tile}, "prob": pair[1]}]
+                         if pair else None for pair in probs]
+                if any(d_all):
                     entries.append({
                         "state": {"tehai": list(hand)},
                         "tile": msg.get("pai"),
-                        "actual": {"type": "reach"} if nxt["type"] == "reach" else {"type": "dahai", "pai": msg.get("real_dahai")},
-                        "details": d_all[primary_model],
+                        "actual": actual,
+                        "details": d_all[primary_model] or [],
                         "details_all": d_all,
                     })
 
             if a == me and msg.get("real_dahai") is not None:
-                d_all = [_dahai_details(turn, m, hand) for m in range(num_models)]
+                d_all = [_dahai_details(turn, m, hand, msg["real_dahai"]) for m in range(num_models)]
                 if d_all[primary_model]:
                     entries.append({
                         "state": {"tehai": list(hand)},
@@ -191,16 +230,12 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                     })
 
             if "huro" in turn and str(me) in turn["huro"] and t_idx + 1 < len(kyoku):
-                d_all = [_huro_details(turn, m) for m in range(num_models)]
+                d_all = [huro_details(turn, me, m) for m in range(num_models)]
                 if d_all[primary_model]:
-                    nxt = kyoku[t_idx + 1]["info"]["msg"]
-                    if nxt["type"] == "reach_accepted" and t_idx + 2 < len(kyoku):
-                        nxt = kyoku[t_idx + 2]["info"]["msg"]
-                    actual_t = nxt["type"] if nxt.get("actor") == me and nxt["type"] in ("chi", "pon", "daiminkan") else "none"
                     entries.append({
                         "state": {"tehai": list(hand)},
                         "tile": msg["pai"],
-                        "actual": {"type": actual_t},
+                        "actual": huro_actual(kyoku, t_idx, me),
                         "details": d_all[primary_model],
                         "details_all": d_all,
                     })
@@ -351,42 +386,34 @@ def analyze_player(naga: dict, me: int) -> None:
                     print(f"      牌效: {' | '.join(effs)} | 立直家:{[names[p] for p in range(4) if reached[p]]}")
 
             # 2. Reach evaluation
-            if a == me and "reach" in turn and t_idx + 1 < len(kyoku):
-                nxt = kyoku[t_idx + 1]["info"]["msg"]
-                r_vals = []
-                dd_all = turn.get("dahai_detail") or []
-                for m in range(num_models):
-                    x = turn["reach"][m] if m < len(turn["reach"]) else None
-                    if x is not None:
-                        r_vals.append(x / 10000.0 if x > 1.0 else x)
-                    elif m < len(dd_all) and dd_all[m] is not None and len(dd_all[m]) >= 2 and (sum(dd_all[m][0]) + sum(dd_all[m][1])) > 0:
-                        r_vals.append(sum(dd_all[m][1]) / (sum(dd_all[m][0]) + sum(dd_all[m][1])))
-                    else:
-                        r_vals.append(None)
-                if any(p is not None and ((p > 0.5 and nxt["type"] not in ("reach", "ankan")) or (p < 0.5 and nxt["type"] == "reach")) for p in r_vals):
-                    print(f"  [立直分歧] {k_str} 第{nd+1}打 实战={'立直' if nxt['type']=='reach' else '不立直'} | 手牌={' '.join(sorted(hands[me], key=idx))} | 推荐率={[round(x*100,1) if x is not None else None for x in r_vals]}")
+            decision = reach_decision(kyoku, t_idx, me, num_models)
+            if decision:
+                actual, _, probs = decision
+                declared = actual["type"] == "reach"
+                if any(pair and pair[int(declared)] > 0.5 for pair in probs):
+                    rates = [round(pair[0]*100, 1) if pair else None for pair in probs]
+                    print(f"  [立直分歧] {k_str} 第{nd+1}打 实战={'立直' if declared else '不立直'} | 手牌={' '.join(sorted(hands[me], key=idx))} | 立直推荐率={rates}")
 
             # 3. Huro evaluation
             if "huro" in turn and str(me) in turn["huro"] and t_idx + 1 < len(kyoku):
-                nxt = kyoku[t_idx + 1]["info"]["msg"]
-                if nxt["type"] == "reach_accepted" and t_idx + 2 < len(kyoku):
-                    nxt = kyoku[t_idx + 2]["info"]["msg"]
-                h_dict = turn["huro"][str(me)]
+                actual = huro_actual(kyoku, t_idx, me)
                 disagree = False
                 recs = []
                 for m in range(num_models):
-                    probs = h_dict[m]
-                    if not probs:
-                        recs.append("N/A"); continue
-                    bk = int(max(probs.keys(), key=lambda k: probs[k]))
-                    tot = sum(probs.values()) or 1.0
-                    recs.append(f"{HURO_KIND.get(bk, bk)}:{probs[str(bk)]/tot*100:.1f}%")
-                    is_me = nxt.get("actor") == me
-                    if (bk == 0 and is_me and nxt["type"] != "tsumo") or (bk != 0 and not (is_me and nxt.get("kind") == bk)):
+                    details = huro_details(turn, me, m)
+                    if not details:
+                        recs.append("N/A")
+                        continue
+                    top = details[0]["action"]
+                    label = CHI.get(top.get("kind"), {"none":"跳过", "pon":"碰", "daiminkan":"大明杠"}.get(top["type"]))
+                    prob = next((x["prob"] for x in details if x["action"] == actual), None)
+                    rate = f"{prob*100:.3f}%" if prob is not None else "N/A"
+                    recs.append(f"{label}:{details[0]['prob']*100:.1f}% (实战:{rate})")
+                    if top != actual:
                         disagree = True
                 if disagree:
-                    actual = nxt["type"] if nxt.get("actor") == me and nxt["type"] in ("chi", "pon", "daiminkan") else "跳过"
-                    print(f"  [副露分歧] {k_str} {names[msg['actor']]}打{msg['pai']}(第{pass_cnt.get(norm(msg['pai']),1)}次) 实战={actual} | 推荐={dict(zip(snake_labels, recs))} | 手牌={' '.join(sorted(hands[me], key=idx))}")
+                    label = CHI.get(actual.get("kind"), {"none":"跳过", "pon":"碰", "daiminkan":"大明杠", "chi":"吃法未知"}[actual["type"]])
+                    print(f"  [副露分歧] {k_str} {names[msg['actor']]}打{msg['pai']}(第{pass_cnt.get(norm(msg['pai']),1)}次) 实战={label} | 推荐={dict(zip(snake_labels, recs))} | 手牌={' '.join(sorted(hands[me], key=idx))}")
 
     print("\n=== 总体统计 ===")
     for m in range(num_models):

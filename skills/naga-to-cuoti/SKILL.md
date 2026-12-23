@@ -15,10 +15,11 @@ description: 将 NAGA 日麻牌谱解析（naga.dmv.nico）中的恶手与关键
 运行本 skill 自带的解析脚本：
 
 ```bash
-python3 skills/naga-to-cuoti/scripts/import_naga.py "<NAGA_URL>" --player Cody --date YYYY-MM-DD
+python3 -IB skills/naga-to-cuoti/scripts/import_naga.py "<NAGA_URL>" --player Cody --date YYYY-MM-DD --dry-run
 ```
 
 - **绝对不要假设目标玩家是座位 0（`tw=0`）**：脚本会按 `--player` 在 `player_info.name` 中自动定位真实座位号。
+- 离线时加 `--file <原始报告.json.gz>` 并保留报告 ID；不能用已转换的记录代替。仅复盘保留 `--dry-run`，确认要入库、日期和同名文件后才去掉。
 - 脚本会自动：
   1. 拉取 `https://naga.dmv.nico/reports/<report_id>.json.gz`；
   2. 兼容旧模型（`dahai_pred`，如锦/鹿子/伽马）与新模型（`dahai_detail`，如白蛇·阿南塔/黑蛇·乌洛波洛斯）；
@@ -28,7 +29,11 @@ python3 skills/naga-to-cuoti/scripts/import_naga.py "<NAGA_URL>" --player Cody -
 ### 2. 筛选高质量错题并写入 `practice/questions.json`
 - **选材原则**：
   - **严格只收录双模型共同恶手**：两条蛇对实战选择（切牌、立直或副露）的推荐率**均 `< 5%`**（`★双模型恶手`）；单蛇分歧或其中一条蛇 `>= 5%` 的局面一律不收；
-  - 同一局连续两巡犯完全相同防守失误时，保留最有代表性的 1 巡，避免题库重复。
+  - 同一局连续两巡犯完全相同防守失误时，保留最有代表性的 1 巡，避免题库重复。两蛇各自首选均写入 `answers`；分歧提示不是收录依据，核对 `details_all`，勿用显示百分比卡阈值。
+  - 单日报告唯一时旧题可只写 `date`；同日多场须为当天**每题**在顶层写 `"game_id":"92e9940f"`（文件名 `_naga_` 后、`.json` 前的完整编号）。不改旧题 `id`，新题撞名时加对局编号区分；日期、编号、`src` 必须同时匹配。
+  - 立直优先读各模型的 `reach`；缺失时用 `dahai_detail` 的不立直/立直分支总权重。无显式信号、无正权重立直分支且实战未立直时不生成立直决策。默听看“不立直”推荐率。
+  - 吃牌按 `action.kind` 和 `actual.kind` 区分 1/2/3（低吃/中吃/高吃）；无编号时可据 `pai` 和 `consumed` 推断实战。多种吃法必须在 `choices`、`options[].cut`、`answers` 用细分名称，不能相加后比较；旧记录只有合计值时须重新导入。唯一吃法仍可写 `吃`，跳过写 `不碰`（也支持 `跳过`）。不区分同一吃法选用赤五还是普通五。
+  - 新导入保存极小实切概率。旧数据可能省略，检查器只按近完整分布的剩余质量及舍入误差验证上界，不当作精确 0；缺模型、立直或副露实战概率缺失一律不收。切牌导入仍按牌种合计赤黑五；两者同手时不要据此判断二者取舍，须回查原始分支。
 - **中文蛇名对照（题库与解析中禁止出现日文片假名）**：
   - `ニシキ` → `锦(平衡)`
   - `アナンタ` → `白蛇·阿南塔(超避四)`
@@ -44,16 +49,15 @@ python3 skills/naga-to-cuoti/scripts/import_naga.py "<NAGA_URL>" --player Cody -
   4. `id` 格式：`YYYYMMDD-<局>-<打数或动作>`（如 `20261210-E1-0-4`、`20261210-S1-0-pon2`）。
 
 ### 3. 重建题库并校验
-将 `records/` 中所有被 `questions.json` 引用的报告传入 `tools/build_hands.py`：
+在仓库根目录传入**完整题库与全部报告**；构建会删除不在输入题库内的种子，试跑务必换独立输出路径。
 
 ```bash
-cd /Users/moonignis/ccode/majsoul
-python3 tools/build_hands.py practice/questions.json practice/hands.json practice/seed records/*_naga_*.json
+python3 -IB tools/build_hands.py practice/questions.json practice/hands.json practice/seed records/*_naga_*.json
+python3 -IB tools/check_hands.py
+python3 -IB -m unittest discover -s tests -p 'test_*.py'
 ```
 
-确认：
-- 输出 **0 条 `!` 警告**（无枚数不匹配、无 AI 记录缺失）；
-- 所有新增题目均成功生成 `practice/seed/<id>.json` 且 `hands.json` 中 `ai` 非空。
+`check_hands.py` 可单独在 CI 中只读运行：内存重建、检查 ID、可选正解、两个不同模型首选和实战阈值，再比对 `hands.json` 与全部种子；不一致返回非零。检查临时题库可指定 `--practice <含 questions.json、hands.json 和 seed 的目录> [报告文件...]`。仍须人工核对牌理、役种和文字解析。
 
 ### 4. 提交并推送到 GitHub Pages
 ```bash

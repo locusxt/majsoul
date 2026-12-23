@@ -19,7 +19,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check report import and question bank
+        run: |
+          python -IB -m unittest discover -s tests -p 'test_*.py'
+          python -IB tools/check_hands.py
       - run: python tools/build_site.py site
+      - name: Test coaching, replay and mobile layout
+        run: node --test tests/*.test.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

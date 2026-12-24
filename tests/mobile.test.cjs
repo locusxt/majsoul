@@ -40,8 +40,51 @@ async function checkPage(){
   check(actions.filter(b=>b.classList.contains('chi')).length===3,'低、中、高吃未独立显示');
   hands.pop();
   mode='ai';newAiSession('mid',parseMpsz('123456789m123p55s').tiles);renderAll();
-  playAiDiscard('1m',0);rewindAiToCheckpoint(aiSession.log[0].cpIdx,aiSession.lastFb);
+  const S1=aiSession;
+  playAiDiscard('1m',0);
+  check(S1.presenting===true,'AI行动未进入逐步播放');
+  let layer=document.querySelector('.pace-layer');
+  check(layer&&layer.querySelectorAll('.river .tile').length>=1,'逐步播放遮罩或牌河缺失');
+  check(document.getElementById('prompt').textContent.includes('你打出 1万'),'回放提示未显示当前动作');
+  check(document.getElementById('coachbar').textContent.includes('跳过'),'回放未提示可跳过');
+  check(layer.querySelectorAll('.myrow .tile').length===13,'回放手牌数量错误');
+  const beforeReplies=S1.stepReplies.length;
+  playAiDiscard('2m',0);
+  check(S1.stepReplies.length===beforeReplies,'播放期间未锁住出牌');
+  window.frameElement.width=320; window.frameElement.height=800; window.frameElement.getBoundingClientRect(); fitStage();
+  const stageRect=document.getElementById('stage').getBoundingClientRect();
+  for(const t of layer.querySelectorAll('.myrow .tile')){
+    const r=t.getBoundingClientRect();
+    check(r.width>0&&r.left>=stageRect.left&&r.right<=stageRect.right&&r.bottom<=stageRect.bottom,'回放手牌越界');
+  }
+  check(!layer.querySelector('.actions, .card, .mini'),'回放层混入可交互操作');
+  window.frameElement.width=420; window.frameElement.height=800; window.frameElement.getBoundingClientRect(); fitStage();
+  layer.click();
+  check(!S1.presenting&&!document.querySelector('.pace-layer'),'点击跳过后回放未结束');
+  check(document.querySelector('.cb-msg').textContent.includes('明显失误'),'跳过后教练反馈未刷新');
+  rewindAiToCheckpoint(S1.log[0].cpIdx,S1.log[0].fb);
   check(document.querySelector('.cb-msg').textContent.includes('明显失误'),'教练反馈未更新');
+  playAiDiscard('1m',0);
+  check(S1.presenting===true,'重打未进入逐步播放');
+  for(let i=0;i<450&&S1.presenting;i++) await new Promise(r=>setTimeout(r,30));
+  check(!S1.presenting,'自然播放超时未结束');
+  check(!document.querySelector('.pace-layer'),'自然播放后遮罩残留');
+  check(document.querySelector('.cb-msg').textContent.includes('明显失误'),'自然播放后教练反馈未出现');
+  rewindAiToCheckpoint(S1.log[0].cpIdx,S1.log[0].fb);
+  playAiDiscard('1m',0);
+  check(S1.presenting===true,'取消回放测试未启动');
+  newAiSession('mid',parseMpsz('123456789m123p55s').tiles);
+  renderAll();
+  await new Promise(r=>setTimeout(r,80));
+  check(!S1.presenting&&!document.querySelector('.pace-layer'),'新开一局未取消旧回放');
+  const baseSnap=captureAiPaceFrame(aiSession,[]);
+  const snap2=JSON.parse(JSON.stringify(baseSnap)), mySeat=snap2.myL;
+  snap2.seats[mySeat].river.push({t:'5m',tg:false,r:false});
+  snap2.seats[mySeat].riichi=true;
+  snap2.seats[mySeat].melds.push(parseKobaMeld('m555-'));
+  const layer2=buildAiPaceLayer(aiSession,{prev:baseSnap,snap:snap2,info:{who:mySeat,kind:'call',txt:'你碰 5万'}});
+  check(layer2.querySelector('.tile.newp')&&layer2.querySelector('.g.newm .tile'),'回放新舍牌/鸣牌高亮缺失');
+  check(layer2.querySelector('.pivot.riichi .stick')&&layer2.querySelector('.seat.active'),'回放立直/行动者标记缺失');
   for(const width of [320,375,390,420,430,768]){
     window.frameElement.width=width;
     window.frameElement.height=width>500?1024:800;
@@ -78,7 +121,7 @@ test('Chrome：赤五判题、教练反馈、手机竖屏手牌',async t=>{
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>server.close());
   const {stdout}=await exec(chrome,['--headless','--disable-background-networking','--disable-sync','--no-first-run',
-    '--no-default-browser-check','--disable-extensions',`--user-data-dir=${profile}`,'--virtual-time-budget=8000','--dump-dom',
+    '--no-default-browser-check','--disable-extensions',`--user-data-dir=${profile}`,'--virtual-time-budget=15000','--dump-dom',
     `http://127.0.0.1:${server.address().port}/`],{timeout:30000});
   assert.match(stdout,/<output>ok<\/output>/);
 });

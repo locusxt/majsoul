@@ -149,9 +149,15 @@ async function touchBrowser(t){
   const child=spawn(chrome,['--headless','--disable-background-networking','--disable-sync','--no-first-run',
     '--no-default-browser-check','--disable-extensions',`--user-data-dir=${profile}`,'--remote-debugging-pipe'],
     {stdio:['ignore','ignore','ignore','pipe','pipe']});
+  const closed=once(child,'close');
   t.after(async()=>{
-    if(child.exitCode===null&&!child.signalCode){const exited=once(child,'exit');child.kill();await exited}
-    fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});
+    // 先请求 Chrome 落盘退出。仅等待主进程的 exit 会和 Linux 子进程写入 Default 目录竞争。
+    if(child.exitCode===null&&!child.signalCode){
+      child.stdio[3].write(JSON.stringify({id:++id,method:'Browser.close'})+'\0');
+    }
+    const timeout=setTimeout(()=>child.kill(),5000);
+    try{await closed}finally{clearTimeout(timeout)}
+    await fs.promises.rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:150});
   });
   let id=0, sessionId, buffer='';
   const pending=new Map();

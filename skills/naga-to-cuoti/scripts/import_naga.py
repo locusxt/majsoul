@@ -24,9 +24,8 @@ TILES = [
     "1s","2s","3s","4s","5s","6s","7s","8s","9s",
     "E","S","W","N","P","F","C"
 ]
-TILE2IDX = {t: i for i, t in enumerate(TILES)}
-for r in ("5mr", "5pr", "5sr"):
-    TILE2IDX[r] = TILE2IDX[r[:2]]
+DISCARDS = TILES + ["5mr", "5pr", "5sr"]
+TILE2IDX = {t: i for i, t in enumerate(DISCARDS)}
 
 SNAKE_ZH = {
     "ニシキ": ("锦", "锦(平衡)"),
@@ -62,27 +61,34 @@ def load_naga(url_or_id: str, local_file: str | None) -> tuple[str, dict]:
     return report_id, data
 
 
-def get_dahai_probs(turn: dict, m: int) -> list[float] | None:
-    """兼容 NAGA 旧模型 (dahai_pred) 与新模型如阿南塔/乌洛波洛斯 (dahai_detail)。"""
-    dp = turn.get("dahai_pred")
-    if dp and m < len(dp) and dp[m] is not None:
-        if sum(dp[m]) > 0:
-            return [x / 10000.0 for x in dp[m]]
-    dd = turn.get("dahai_detail")
-    if dd and m < len(dd) and dd[m] is not None:
-        arr = [0] * 34
-        for sub in dd[m]:
-            if not sub:
+def get_dahai_probs(turn: dict, m: int, hand=()) -> list[float] | None:
+    """37 项以末三项区分赤五，34 项只在手牌可唯一确定颜色时映射。"""
+    dp = turn.get("dahai_pred") or []
+    dd = turn.get("dahai_detail") or []
+    pred = dp[m] if m < len(dp) else None
+    branches = [row for row in (dd[m] or []) if row] if m < len(dd) else []
+    choices = [pred] if pred and sum(pred) else []
+    if branches and len({len(row) for row in branches}) == 1:
+        choices.append([sum(values) for values in zip(*branches)])
+    for values in sorted(choices, key=len, reverse=True):
+        if len(values) not in (34, 37) or not sum(values):
+            continue
+        probs = [x / 10000.0 for x in values]
+        if len(values) == 37:
+            return probs
+        probs.extend([0.0]*3)
+        actual = turn.get("info", {}).get("msg", {}).get("real_dahai")
+        for red in DISCARDS[34:]:
+            plain = norm(red)
+            if red not in hand:
                 continue
-            if len(sub) < 34:
-                return None
-            for i in range(34):
-                arr[i] += sub[i]
-            if len(sub) >= 37:
-                arr[4] += sub[34]
-                arr[13] += sub[35]
-                arr[22] += sub[36]
-        return [x / 10000.0 for x in arr] if sum(arr) > 0 else None
+            i = TILE2IDX[plain]
+            if plain in hand:
+                if probs[i] or actual in (plain, red):
+                    return None  # 无法把合计推荐率归给任一动作
+            else:
+                probs[TILE2IDX[red]], probs[i] = probs[i], 0.0
+        return probs
     return None
 
 
@@ -158,16 +164,11 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
     ]
 
     def _dahai_details(turn, m, hand, actual):
-        probs = get_dahai_probs(turn, m)
+        probs = get_dahai_probs(turn, m, hand)
         if not probs:
             return None
-        details = []
-        for i, p in enumerate(probs):
-            if p > 0.0001 or TILES[i] == norm(actual):
-                t_name = TILES[i]
-                if t_name in ("5m", "5p", "5s") and (t_name + "r") in hand and t_name not in hand:
-                    t_name = t_name + "r"
-                details.append({"action": {"type": "dahai", "pai": t_name}, "prob": p})
+        details = [{"action": {"type": "dahai", "pai": tile}, "prob": p}
+                   for tile, p in zip(DISCARDS, probs) if p > 0.0001 or tile == actual]
         details.sort(key=lambda x: -x["prob"])
         return details
 
@@ -330,13 +331,15 @@ def analyze_player(naga: dict, me: int) -> None:
                 rt = msg["real_dahai"]
                 ri = TILE2IDX[rt]
                 bads, tops, rprobs = [], [], []
+                candidates = {norm(rt)}
                 for m in range(num_models):
-                    probs = get_dahai_probs(turn, m)
+                    probs = get_dahai_probs(turn, m, hands[me])
                     if probs is None:
                         bads.append(False); tops.append("N/A"); rprobs.append(None)
                         continue
                     n_dec[m] += 1
-                    bi = max(range(34), key=lambda i: probs[i])
+                    bi = max(range(len(probs)), key=probs.__getitem__)
+                    candidates.add(norm(DISCARDS[bi]))
                     l, h = probs[ri], probs[bi]
                     rprobs.append(round(l * 100, 1))
                     if ri != bi:
@@ -348,7 +351,7 @@ def analyze_player(naga: dict, me: int) -> None:
                             n_bad[m] += 1
                     else:
                         bads.append(False)
-                    top3 = sorted([(probs[i], TILES[i]) for i in range(34) if probs[i] > 0.002], reverse=True)[:3]
+                    top3 = sorted([(p, t) for t, p in zip(DISCARDS, probs) if p > 0.002], reverse=True)[:3]
                     tops.append(", ".join(f"{t}:{p*100:.1f}%" for p, t in top3))
                 if any(bads):
                     full = list(hands[me])
@@ -363,7 +366,7 @@ def analyze_player(naga: dict, me: int) -> None:
                     c = [0] * 34
                     for x in full: c[idx(x)] += 1
                     effs = []
-                    for cand in sorted({norm(rt)} | {norm(TILES[max(range(34), key=lambda i: get_dahai_probs(turn, m)[i])]) for m in range(num_models) if get_dahai_probs(turn, m)}, key=idx):
+                    for cand in sorted(candidates, key=idx):
                         if c[idx(cand)] <= 0:
                             continue
                         c[idx(cand)] -= 1
@@ -417,7 +420,10 @@ def analyze_player(naga: dict, me: int) -> None:
 
     print("\n=== 总体统计 ===")
     for m in range(num_models):
-        n = n_dec[m] or 1
+        n = n_dec[m]
+        if not n:
+            print(f"  {snake_labels[m]}: 无可核实的切牌推荐率")
+            continue
         print(f"  {snake_labels[m]}: NAGA度={(n-n_diff[m])/n*100:.1f}%, 一致率={(n-n_nm[m])/n*100:.1f}%, 恶手率={n_bad[m]/n*100:.1f}% ({n_bad[m]}/{n})")
 
 

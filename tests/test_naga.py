@@ -56,6 +56,36 @@ def riichi_sample():
     return q, raw
 
 
+class RedFiveTests(unittest.TestCase):
+    def test_both_fives_have_independent_probabilities_and_options(self):
+        for suit, plain_idx, red_idx in [('m', 4, 34), ('p', 13, 35), ('s', 22, 36)]:
+            plain, red = '5'+suit, '5'+suit+'r'
+            for actual, best in [(red, plain), (plain, red)]:
+                turn = event('tsumo', actor=ME, pai=red, real_dahai=actual)
+                values = [0]*37
+                values[plain_idx], values[red_idx] = (9900, 100) if actual == red else (100, 9900)
+                turn['dahai_pred'] = [values, None]
+                turn['dahai_detail'] = [None, [values]]
+                raw = naga([plain]+['1m','2m','3m']*3+['1p','2p','3p'], turn,
+                           event('dahai', actor=ME, pai=actual, tsumogiri=actual == red))
+                q = question('discard', [], best, discard=1)
+                h = build(q, convert(raw))
+                self.assertEqual(validate_hand(h), 0)
+                for model in h['ais']:
+                    self.assertEqual(model['probs'], [{'a':best, 'p':.99}, {'a':actual, 'p':.01}])
+                with redirect_stdout(StringIO()) as output:
+                    analyze_player(raw, ME)
+                self.assertIn('双模型恶手', output.getvalue())
+
+    def test_merged_five_requires_unique_color(self):
+        turn = event('tsumo', actor=ME, pai='5mr', real_dahai='5mr')
+        turn['dahai_pred'] = [[9900,0,0,0,100]+[0]*29]*2
+        def entries(hand):
+            return convert(naga(hand, turn))['review']['kyokus'][0]['entries']
+        self.assertFalse(entries(['1m','5m']))
+        self.assertEqual(entries(['1m'])[0]['details'][1]['action']['pai'], '5mr')
+
+
 class SelectionTests(unittest.TestCase):
     def test_report_must_be_unique_even_if_only_one_contains_src(self):
         q, raw = riichi_sample()

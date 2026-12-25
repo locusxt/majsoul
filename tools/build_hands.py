@@ -207,12 +207,18 @@ def build(q,rep,st):
             note=q.get('notes',{}).get(b)
             if note: row['safe']=(row.get('safe','')+'，' if row.get('safe') else '')+note
             rows.append(row)
-        ans={norm(a) for a in q['answers']}
+        # 牌效相同，判题与概率仍须保留赤黑两个选项。旧题未涉及赤五时不改选项表。
+        actions=set(q['answers'])|{o['pick']}
+        for tile in sorted(actions):
+            if tile.endswith('r') and tile in full and norm(tile) in full:
+                plain=next(r for r in rows if r['cut']==norm(tile))
+                rows.append(dict(plain,cut=tile))
+        ans={a if a in full and norm(a) in full else norm(a) for a in q['answers']}
         rows.sort(key=lambda r:(r['shanten'],-r['ukeire'],r['cut'] not in ans))
         miss=ans-{r['cut'] for r in rows}
         if miss: raise ValueError(f"{q['id']}: 正解 {miss} 不在手牌里")
         best=rows[0]
-        show=[r for i,r in enumerate(rows) if i<3 or r['cut'] in ans or r['cut']==norm(o['pick'])]
+        show=[r for i,r in enumerate(rows) if i<3 or r['cut'] in ans or r['cut'] in (o['pick'],norm(o['pick']))]
         for r in show:   # 退向听的选项不列枚数，避免和同向听的比
             if r['shanten']>best['shanten']: r['ukeire']=None; r['ukStd']=None
         o['options']=show

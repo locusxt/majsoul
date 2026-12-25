@@ -118,6 +118,12 @@ def review_entry(q, rep, st):
     act = st['act']
     selected, discards = [], []
     for e in entries:
+        if 'src' in e:
+            src = e['src']
+            if ('discard' in src and src['discard'] != st['nd'] + 1
+                    or 'call' in src and src['n'] != st['nc'] + 1
+                    or 'pass' in src and src['pass']['n'] != st['np']):
+                continue
         actual = e['actual']
         if actual['type'] in ('dahai', 'reach'):
             reach = any(x['action']['type'] == 'reach' for x in e['details'])

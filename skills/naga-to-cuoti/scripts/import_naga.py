@@ -12,6 +12,8 @@ import os
 import re
 import sys
 import urllib.request
+from collections import Counter
+from urllib.parse import parse_qs, urlsplit
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
@@ -43,16 +45,32 @@ HURO_TYPE = {0: "none", 1: "chi", 2: "chi", 3: "chi", 4: "pon", 5: "daiminkan"}
 
 
 def extract_report_id(arg: str) -> str:
-    m = re.search(r"report_id=([A-Za-z0-9_\-]+)", arg)
-    if m:
-        return m.group(1)
-    return arg.strip().removesuffix(".json.gz")
+    value = arg.strip()
+    if '://' in value:
+        url = urlsplit(value)
+        if url.hostname != 'naga.dmv.nico' or url.scheme not in ('http', 'https'):
+            raise ValueError('需要 NAGA 解析链接或报告 ID，不能直接读取雀魂回放')
+        ids = parse_qs(url.query).get('report_id', [])
+        value = ids[0] if len(ids) == 1 else url.path.removeprefix('/reports/')
+    value = value.removesuffix('.json.gz')
+    if not re.fullmatch(r'[A-Za-z0-9_-]+', value):
+        raise ValueError('无效的 NAGA 报告 ID')
+    return value
+
+
+def player_seat(naga, player):
+    names = naga['player_info']['name']
+    matches = [i for i, name in enumerate(names) if name.casefold() == player.casefold()]
+    if len(matches) != 1:
+        raise ValueError(f'玩家 {player!r} 匹配到 {len(matches)} 个座位，请核对昵称')
+    return matches[0]
 
 
 def load_naga(url_or_id: str, local_file: str | None) -> tuple[str, dict]:
     report_id = extract_report_id(url_or_id) if url_or_id else "local"
     if local_file:
-        raw = open(local_file, "rb").read()
+        with open(local_file, 'rb') as stream:
+            raw = stream.read()
     else:
         url = f"https://naga.dmv.nico/reports/{report_id}.json.gz"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
@@ -176,6 +194,9 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
     for kyoku in naga["pred"]:
         sm = kyoku[0]["info"]["msg"]
         hand = list(sm["tehais"][me])
+        key = f"{sm['bakaze']}{sm['kyoku']}-{sm['honba']}"
+        discards = calls = 0
+        seen = Counter()
         entries = []
         for t_idx, turn in enumerate(kyoku):
             msg = turn["info"]["msg"]
@@ -193,6 +214,14 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
             mjai_log.append(ev)
 
             a = msg.get("actor")
+            # 按实际事件计数，模型缺少一巡的数据时后续题号仍与 snapshot 对齐。
+            if tp == 'dahai':
+                if a == me:
+                    discards += 1
+                else:
+                    seen[norm(msg['pai'])] += 1
+            if tp in ('chi', 'pon', 'daiminkan') and a == me:
+                calls += 1
             if tp == "tsumo" and a == me:
                 hand.append(msg["pai"])
             elif tp in ("chi", "pon", "daiminkan", "ankan") and a == me:
@@ -211,6 +240,7 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                          if pair else None for pair in probs]
                 if any(d_all):
                     entries.append({
+                        "src": {"kyoku": key, "discard": discards + 1},
                         "state": {"tehai": list(hand)},
                         "tile": msg.get("pai"),
                         "actual": actual,
@@ -222,6 +252,7 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
                 d_all = [_dahai_details(turn, m, hand, msg["real_dahai"]) for m in range(num_models)]
                 if d_all[primary_model]:
                     entries.append({
+                        "src": {"kyoku": key, "discard": discards + 1},
                         "state": {"tehai": list(hand)},
                         "tile": msg.get("pai") if tp == "tsumo" else None,
                         "actual": {"type": "dahai", "pai": msg["real_dahai"]},
@@ -232,10 +263,15 @@ def convert_to_record(naga: dict, me: int, primary_model: int, report_id: str) -
             if "huro" in turn and str(me) in turn["huro"] and t_idx + 1 < len(kyoku):
                 d_all = [huro_details(turn, me, m) for m in range(num_models)]
                 if d_all[primary_model]:
+                    actual = huro_actual(kyoku, t_idx, me)
+                    tile = norm(msg['pai'])
+                    src = ({'pass': {'tile': tile, 'n': seen[tile]}} if actual['type'] == 'none'
+                           else {'call': True, 'n': calls + 1})
                     entries.append({
+                        "src": {"kyoku": key, **src},
                         "state": {"tehai": list(hand)},
                         "tile": msg["pai"],
-                        "actual": huro_actual(kyoku, t_idx, me),
+                        "actual": actual,
                         "details": d_all[primary_model],
                         "details_all": d_all,
                     })
@@ -435,11 +471,10 @@ def main():
         ap.error("请提供 NAGA 报告 URL/report_id 或 --file 本地文件")
 
     report_id, naga = load_naga(args.source, args.file)
-    names = naga["player_info"]["name"]
-    matches = [i for i, n in enumerate(names) if n.lower() == args.player.lower()]
-    if not matches:
-        sys.exit(f"在牌谱玩家 {names} 中找不到 {args.player!r}")
-    me = matches[0]
+    try:
+        me = player_seat(naga, args.player)
+    except ValueError as exc:
+        ap.error(str(exc))
 
     analyze_player(naga, me)
 

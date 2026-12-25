@@ -21041,5 +21041,431 @@
   "added": "2026-12-22",
   "aiName": "NAGA(锦)",
   "game": "b5ead21a"
+ },
+ {
+  "date": "2026-12-26",
+  "game_id": "c20daea7",
+  "type": "discard",
+  "src": {
+   "kyoku": "E1-0",
+   "discard": 5
+  },
+  "answers": [
+   "1m"
+  ],
+  "id": "20261226-E1-0-5-c20daea7",
+  "category": "防守",
+  "situation": "东一局第5打，下家已立直。门前摸进1万，要在进听和应对立直之间取舍。",
+  "lesson": "面对立直，先用实际待牌和手牌打点衡量进听价值，再决定是否值得切非现物。",
+  "explain": [
+   "牌效分析：切6万保留11万作雀头，以234万、888万、456筒为三组面子，57索嵌张听6索，可见牌扣除后还剩4张。切1万退回一向听，能再进听的牌有1、4、5、6、7万及5、6、7索，合计25张。",
+   "下家的首切是1万，摸切1万是对这家立直的现物。6万未在下家河里出现，已见的8万也不能排除45万两面听3、6万。这里无宝牌，也没有平和或其他默听役。用一张非现物换嵌张听牌，进攻回报有限，先用现物争取安全巡目。"
+  ],
+  "added": "2026-12-26",
+  "table": {
+   "round": "东1局",
+   "honba": 0,
+   "kyotaku": 1,
+   "left": 51,
+   "dora": [
+    "W"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "西",
+     "score": 25000,
+     "river": [
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "F",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "2p",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "9m",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "下家",
+     "wind": "北",
+     "score": 24000,
+     "river": [
+      {
+       "t": "1m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "E",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "P",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "2p",
+       "tg": false,
+       "r": true
+      }
+     ],
+     "melds": [],
+     "riichi": true,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "东",
+     "score": 25000,
+     "river": [
+      {
+       "t": "W",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "E",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "8m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "1s",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "8p",
+       "tg": true,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": true
+    },
+    {
+     "label": "上家",
+     "wind": "南",
+     "score": 25000,
+     "river": [
+      {
+       "t": "E",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "F",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "C",
+       "tg": true,
+       "r": false
+      },
+      {
+       "t": "2m",
+       "tg": false,
+       "r": false
+      },
+      {
+       "t": "8p",
+       "tg": false,
+       "r": false
+      }
+     ],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    }
+   ]
+  },
+  "hand": [
+   "1m",
+   "2m",
+   "3m",
+   "4m",
+   "6m",
+   "8m",
+   "8m",
+   "8m",
+   "4p",
+   "5p",
+   "6p",
+   "5s",
+   "7s"
+  ],
+  "draw": "1m",
+  "pick": "6m",
+  "turn": "第5打",
+  "options": [
+   {
+    "cut": "6m",
+    "shanten": 0,
+    "ukeire": 4,
+    "ukStd": 4,
+    "safe": "生张"
+   },
+   {
+    "cut": "5s",
+    "shanten": 1,
+    "ukeire": null,
+    "ukStd": null,
+    "safe": "生张"
+   },
+   {
+    "cut": "7s",
+    "shanten": 1,
+    "ukeire": null,
+    "ukStd": null,
+    "safe": "生张"
+   },
+   {
+    "cut": "1m",
+    "shanten": 1,
+    "ukeire": null,
+    "ukStd": null,
+    "safe": "现物"
+   }
+  ],
+  "ai": [
+   {
+    "a": "1m",
+    "p": 0.9976
+   },
+   {
+    "a": "6m",
+    "p": 0.0023
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "1m",
+      "p": 0.9976
+     },
+     {
+      "a": "6m",
+      "p": 0.0023
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "1m",
+      "p": 1.0
+     },
+     {
+      "a": "6m",
+      "p": 0.0
+     }
+    ]
+   }
+  ],
+  "order": 72,
+  "aiName": "NAGA(锦)",
+  "game": "c20daea7"
+ },
+ {
+  "date": "2026-12-26",
+  "game_id": "c20daea7",
+  "type": "discard",
+  "src": {
+   "kyoku": "E3-1",
+   "discard": 1
+  },
+  "answers": [
+   "5m"
+  ],
+  "id": "20261226-E3-1-1-c20daea7",
+  "category": "牌效",
+  "situation": "东三局一本场，庄家配牌第一打。手里有两组暗刻、一组两面和两组对子。",
+  "lesson": "两个孤张的取舍不影响当前进张时，优先留能和现成面子一起发展高打点的牌。",
+  "explain": [
+   "牌效分析：切5万或7筒都是一向听，进张完全相同。111筒和三张发财是两组暗刻，45索是两面，西风、北风各一对。进3索或6索各还剩4张，进西风或北风各还剩2张，共12张。",
+   "切5万后，保留7筒和已有的111筒、发财暗刻以及两组风牌对子。如果7筒一带先发展成搭子，就有机会把45索换成筒子面子，做筒子混一色加发财。若45索先成顺子，仍可顺着原来的路线进听。发财已经提供役牌，后续也可以按进张速度决定是否副露。"
+  ],
+  "added": "2026-12-26",
+  "table": {
+   "round": "东3局",
+   "honba": 1,
+   "kyotaku": 0,
+   "left": 69,
+   "dora": [
+    "9s"
+   ],
+   "seats": [
+    {
+     "label": "自己",
+     "wind": "东",
+     "score": 33800,
+     "river": [],
+     "melds": [],
+     "riichi": false,
+     "oya": true
+    },
+    {
+     "label": "下家",
+     "wind": "南",
+     "score": 33500,
+     "river": [],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "对家",
+     "wind": "西",
+     "score": 8700,
+     "river": [],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    },
+    {
+     "label": "上家",
+     "wind": "北",
+     "score": 24000,
+     "river": [],
+     "melds": [],
+     "riichi": false,
+     "oya": false
+    }
+   ]
+  },
+  "hand": [
+   "5m",
+   "1p",
+   "1p",
+   "7p",
+   "4s",
+   "5s",
+   "W",
+   "W",
+   "N",
+   "N",
+   "F",
+   "F",
+   "F"
+  ],
+  "draw": "1p",
+  "pick": "7p",
+  "turn": "第1打",
+  "options": [
+   {
+    "cut": "5m",
+    "shanten": 1,
+    "ukeire": 12,
+    "ukStd": 12
+   },
+   {
+    "cut": "7p",
+    "shanten": 1,
+    "ukeire": 12,
+    "ukStd": 12
+   },
+   {
+    "cut": "4s",
+    "shanten": 2,
+    "ukeire": null,
+    "ukStd": null
+   }
+  ],
+  "ai": [
+   {
+    "a": "5m",
+    "p": 0.99
+   },
+   {
+    "a": "4s",
+    "p": 0.0065
+   },
+   {
+    "a": "5s",
+    "p": 0.0019
+   },
+   {
+    "a": "7p",
+    "p": 0.0011
+   },
+   {
+    "a": "1p",
+    "p": 0.0002
+   }
+  ],
+  "ais": [
+   {
+    "name": "NAGA(锦)",
+    "probs": [
+     {
+      "a": "5m",
+      "p": 0.99
+     },
+     {
+      "a": "4s",
+      "p": 0.0065
+     },
+     {
+      "a": "5s",
+      "p": 0.0019
+     },
+     {
+      "a": "7p",
+      "p": 0.0011
+     },
+     {
+      "a": "1p",
+      "p": 0.0002
+     }
+    ]
+   },
+   {
+    "name": "NAGA(白蛇·阿南塔)",
+    "probs": [
+     {
+      "a": "5m",
+      "p": 0.9871
+     },
+     {
+      "a": "4s",
+      "p": 0.0126
+     },
+     {
+      "a": "7p",
+      "p": 0.0
+     }
+    ]
+   }
+  ],
+  "order": 73,
+  "aiName": "NAGA(锦)",
+  "game": "c20daea7"
  }
 ]

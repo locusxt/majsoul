@@ -1,4 +1,4 @@
-const CACHE = 'majsoul-v12';
+const CACHE = 'majsoul-v13';
 const CORE = ['./', './index.html', './hands.json', './tiles.js', './majiang.min.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

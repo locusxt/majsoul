@@ -1,10 +1,10 @@
-const CACHE = 'majsoul-v14';
+const CACHE = 'majsoul-dev';
 const CORE = ['./', './index.html', './hands.json', './tiles.js', './majiang.min.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.all(CORE.map(u => fetch(new Request(u, { cache: 'reload' })).then(r => r.ok ? c.put(u, r) : null))))
+      .then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });

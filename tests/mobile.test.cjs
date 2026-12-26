@@ -181,12 +181,13 @@ async function touchBrowser(t){
   return send;
 }
 
-async function mobilePage(t){
+async function mobilePage(t,serve){
   const index=fs.readFileSync(path.join(site,'index.html'),'utf8');
   const rawPage=fs.readFileSync(path.join(__dirname,'../practice/cuoti.html'),'utf8');
   const server=http.createServer((req,res)=>{
     res.setHeader('Content-Security-Policy',"default-src 'self' 'unsafe-inline' data:");
     const send=(mime,data)=>{res.setHeader('Content-Type',mime);res.end(data)};
+    if(serve)return serve(req,res,send);
     if(req.url==='/')return send('text/html','<iframe width="420" height="800" src="/app"></iframe><output>pending</output>');
     if(req.url.startsWith('/race?'))return send('text/html; charset=utf-8',`<!doctype html><meta charset="utf-8"><script>
       const realFetch=window.fetch;
@@ -194,7 +195,7 @@ async function mobilePage(t){
         window.finishLoad=ok=>resolve(ok?realFetch(url,init):new Response('',{status:503}));
       });
     </script>`+rawPage);
-    if(req.url==='/landscape')return send('text/html; charset=utf-8',index);
+    if(req.url.split('?')[0]==='/landscape')return send('text/html; charset=utf-8',index);
     if(req.url==='/app')return send('text/html; charset=utf-8',index.replace('</body>',`<script>
       const report=msg=>parent.document.querySelector('output').textContent=msg;
       (${checkPage.toString()})().then(()=>report('ok'),e=>report(e.stack));
@@ -249,46 +250,100 @@ test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异�
 });
 
 
-test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{timeout:60000},async t=>{
+// 在浏览器内用屏幕坐标检查，包括页面内旋转后的矩形。
+function checkRivers(){
+  const boxes=selector=>[...document.querySelectorAll(selector)].filter(el=>el.offsetWidth)
+    .map(el=>({el,r:el.getBoundingClientRect()}));
+  const rivers=boxes('.river .tile'),scores=boxes('.seat .sc,.seat .wd,.seat .rtag,.rd-row span');
+  // 版本文字比退出按钮矮，分别检查实际边界，避免把工具栏的透明留白当成遮挡。
+  const controls=boxes('#version,#landscape,.table-tools,.cdora,.ccnt,.actions,.combo-bar,.tip,.eff-pill,.mini');
+  const handTiles=boxes('.myrow .tile,.ohand .tile');
+  function separate(a,b){
+    for(const {el,r} of a)for(const {el:other,r:t} of b){
+      if(el===other)continue;
+      if(Math.min(r.right,t.right)-Math.max(r.left,t.left)>.5&&Math.min(r.bottom,t.bottom)-Math.max(r.top,t.top)>.5){
+        throw Error(`${mode} ${curId} ${innerWidth}×${innerHeight} ${el.className} 遮挡 ${other.className}`);
+      }
+    }
+  }
+  separate(rivers,[...handTiles,...controls,...boxes('.rd-row')]);
+  separate(controls,handTiles);
+  separate(controls,controls);
+  separate(scores,scores);
+  for(const {el} of boxes('.seat .sc,.rd-row .rd')){
+    if(parseFloat(getComputedStyle(el).fontSize)<12)throw Error('点数或局数过小');
+  }
+  const stage=document.querySelector('.stage');
+  for(const {el} of rivers){
+    if(el.offsetWidth<Math.min(stage.clientHeight*.048,stage.clientWidth*.03)-.5)throw Error('河牌过小');
+  }
+  if(mode==='cuoti'){
+    const q=view(hands.find(x=>x.id===curId));
+    q.table.seats.forEach((seat,i)=>{
+      const tiles=document.querySelectorAll(`.p${i} .river .tile`);
+      if(tiles.length!==seat.river.length||seat.river.some((d,k)=>tiles[k].dataset.k!==base(d.t)||tiles[k].classList.contains('rot')!==!!d.r)){
+        throw Error(`${q.order} 第 ${i} 家出牌顺序或立直横牌错误`);
+      }
+    });
+  }
+}
+
+test('Chrome 手动横屏、旋转、触摸落点及错题与 AI 牌局状态',{timeout:60000},async t=>{
   const {send,base,evaluate}=await mobilePage(t);
-  const portrait=[390,844], wide=[844,320,47,21], small=[568,260];
-  async function rotate([width,height,side=0,bottom=0]){
+  const portrait=[390,844,0,34,47], wide=[844,320,47,21], small=[568,260];
+  const version=fs.readFileSync(path.join(site,'sw.js'),'utf8').match(/majsoul-(v[\w.-]+)/)[1];
+  assert.match(version,/^v15-[a-f0-9]{8}(?:\.\d+)*$/);
+  async function rotate([width,height,side=0,bottom=0,top=0],enabled=true){
     await send('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:1});
-    await send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:side,right:side,bottom}});
+    await send('Emulation.setSafeAreaInsetsOverride',{insets:{top,left:side,right:side,bottom}});
     await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
     const sizes=await evaluate(`(()=>{
-      const box=q=>document.querySelector(q).getBoundingClientRect();
-      const stage=box('.stage'), header=box('header');
-      return [innerWidth,innerHeight,stage.width,stage.height,stage.right<=header.left,header.bottom<=stage.top];
+      const stage=document.querySelector('.stage'), version=document.querySelector('#version');
+      return [innerWidth,innerHeight,landscape.getAttribute('aria-pressed'),version.textContent,
+        stage.clientWidth,stage.clientHeight,getComputedStyle(document.querySelector('.view')).transform];
     })()`);
-    assert.deepEqual(sizes.slice(0,2),[width,height]);
-    if(width>height){
-      assert.ok(sizes[4]&&sizes[2]>width*.55&&sizes[3]>=height-bottom-12,'横屏没有用足高度 '+sizes);
-    }else assert.ok(sizes[5]&&sizes[3]>sizes[2],'竖屏布局未恢复 '+sizes);
+    assert.deepEqual(sizes.slice(0,4),[width,height,String(enabled),version]);
+    assert.equal(sizes[6]!=='none',enabled&&width<height,'仅主动开启且物理竖屏时旋转');
+    if(!enabled){
+      assert.ok(await evaluate(`document.querySelector('h1').offsetHeight>0&&landscape.textContent==='横屏'`));
+      return;
+    }
+    const w=width-2*side,h=height-top-bottom;
+    assert.ok(sizes[4]>=Math.max(w,h)-6&&sizes[5]>=Math.min(w,h)-6,'横屏未铺满安全区 '+sizes);
     await evaluate(`(()=>{
       const stage=document.querySelector('.stage').getBoundingClientRect();
       const within=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
-      const safe={left:${side},right:innerWidth-${side},top:0,bottom:innerHeight-${bottom}};
-      for(const el of document.querySelectorAll('.stage,header,.coachbar:not([hidden]),.mini,.card,.sheet:not([hidden]) .sheet-in')){
-        if(!within(el.getBoundingClientRect(),safe))throw Error(el.className+' 超出安全区');
+      const safe={left:${side},right:innerWidth-${side},top:${top},bottom:innerHeight-${bottom}};
+      for(const el of document.querySelectorAll('.stage,#table-menu,.table-tools button,#landscape,#version,.coachbar,.mini,.card,.sheet-in')){
+        if(!el.offsetWidth)continue;
+        if(!within(el.getBoundingClientRect(),safe))throw Error(el.id+' '+el.className+' 超出安全区');
+        if(parseFloat(getComputedStyle(el).fontSize)<(el.id==='version'?11:12))throw Error(el.id+' 字体过小');
       }
       for(const el of document.querySelectorAll('.myrow .tile,.actions button,.combo-bar button,.console,.river .tile,.ohand .tile')){
         const r=el.getBoundingClientRect();
         if(!within(r,stage)||!r.width)throw Error(el.className+' 超出牌桌 '+JSON.stringify(r));
-        if(innerWidth>innerHeight&&el.matches('.hand button')&&r.width<22)throw Error('手牌过小');
+        if(el.matches('.hand button')&&(el.offsetWidth<31||el.offsetHeight<40))throw Error('手牌过小');
+        if(el.matches('.actions button')&&parseFloat(getComputedStyle(el.querySelector('.tx')).fontSize)<17)throw Error('动作文字过小');
+        if(el.matches('.myrow .tile')&&document.querySelector('#sheet').hidden&&!el.closest('.pace-layer')&&
+          !el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))throw Error('手牌被遮挡 '+el.outerHTML.slice(0,90));
       }
     })()`);
   }
   async function tap(selector){
     const point=await evaluate(`(async()=>{
-      const el=document.querySelector(${JSON.stringify(selector)});
-      if(!el) throw Error('缺少 '+${JSON.stringify(selector)});
-      el.scrollIntoView({block:'nearest',inline:'nearest'});
+      const selector=${JSON.stringify(selector)};
+      document.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
       await new Promise(r=>requestAnimationFrame(r));
+      // 回放逐帧替换整层。滚动完成后才取当前节点，若已自然播完则无需跳过。
+      if(selector==='.pace-layer'&&!aiPace)return null;
+      const el=document.querySelector(selector);
+      if(!el) throw Error('缺少 '+selector);
       const b=el.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
-      if(!el.contains(document.elementFromPoint(x,y)))throw Error(el.outerHTML.slice(0,100)+' 被遮挡');
+      const hit=document.elementFromPoint(x,y);
+      if(!el.contains(hit))throw Error(selector+' 被遮挡 '+hit?.outerHTML.slice(0,100));
       return {x,y};
     })()`);
+    if(!point)return;
     await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
     await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
@@ -297,43 +352,108 @@ test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{t
     if(await evaluate('!!aiPace'))await tap('.pace-layer');
     assert.equal(await evaluate('aiSession.presenting'),false);
   }
-  await send('Page.navigate',{url:base+'/landscape'});
-  await evaluate(`(async()=>{
-    while(!document.querySelector('.hand button')||!window.KobalabMajiang)await new Promise(r=>setTimeout(r,30));
+  let visit=0;
+  async function load(hash=''){
+    await send('Page.navigate',{url:`${base}/landscape?visit=${++visit}${hash}`});
+    await evaluate(`(async()=>{
+      window.checkRivers=${checkRivers.toString()};
+      for(let i=0;i<150;i++){
+        if(window.KobalabMajiang&&hands.length&&document.querySelector('.hand .tile'))return;
+        await new Promise(r=>setTimeout(r,30));
+      }
+      throw Error('加载超时 '+location.href+' '+document.body.innerText.slice(0,150));
+    })()`);
+  }
+  await load();await rotate(wide,false);await rotate(portrait,false);
+  await tap('#landscape');await rotate(portrait);await load();await rotate(portrait);
+  await rotate(wide);await tap('#landscape');await rotate(wide,false);await load();await rotate(wide,false);
+  await tap('#landscape');
+  await evaluate(`(()=>{
     curId=hands.find(q=>q.order===72).id;perm={m:'m',p:'p',s:'s'};renderAll();
   })()`);
   await rotate(small);
+  await tap('#menu-toggle');await rotate(portrait);
+  assert.ok(await evaluate(`document.querySelector('#prompt').innerText.includes('#72')&&menuToggle.getAttribute('aria-expanded')==='true'`));
+  await tap('#menu-toggle');await rotate(small);
+  assert.ok(await evaluate(`!document.querySelector('#table-menu').offsetWidth`));
   // 各题的手牌、副露和河牌都要留在桌面内，检查完成后恢复原题。
   const checked=await evaluate(`(()=>{
     const saved=curId;
     for(const q of hands){
-      curId=q.id;renderStage();
+      curId=q.id;renderStage();checkRivers();
       const stage=document.querySelector('.stage').getBoundingClientRect();
       for(const el of document.querySelectorAll('.stage .tile,.actions button')){
         const r=el.getBoundingClientRect();
         if(r.x<stage.x||r.y<stage.y||r.right>stage.right||r.bottom>stage.bottom)throw Error(q.id+' '+el.className+' 越界');
+        if(el.matches('.hand button,.actions button')&&!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))throw Error(q.id+' 操作被遮挡');
       }
     }
     curId=saved;renderStage();return hands.length;
   })()`);
   assert.equal(checked,JSON.parse(fs.readFileSync(path.join(site,'hands.json'),'utf8')).length);
+  // 第 17 题有自家满三排、副露及对家立直，第 31 题在三排牌河上需要鸣牌决策。
+  for(const order of [17,31,42,56]){
+    await evaluate(`curId=hands.find(q=>q.order===${order}).id;renderAll()`);
+    for(const size of [[568,320],[320,568,0,20,25],wide,small]){
+      await rotate(size);await evaluate('checkRivers()');
+    }
+    if(order===17){
+      await tap('.rd');assert.ok(await evaluate(`document.querySelector('.p1 .wd').textContent.endsWith('位')`));
+      await evaluate('checkRivers()');await tap('.p0 .sc');
+      await tap('.hand button:nth-child(6)');await evaluate('checkRivers()');
+      await tap('.river .tile.rot');assert.ok(await evaluate(`!!document.querySelector('.river .rot.same')`));
+    }
+    await evaluate('sel=null;clearHl()');
+  }
+  // 用副本做极端布局检查，第三行延长到 20 张舍牌，五枚宝牌指示牌分行。
+  await evaluate(`(()=>{
+    const original=hands;
+    try{
+      const q=structuredClone(hands.find(q=>q.order===31));
+      q.table.dora=['4s','9s','7p','1m','2m'];q.table.honba=2;q.table.kyotaku=1;
+      for(const seat of q.table.seats)while(seat.river.length<20)seat.river.push({t:'1s',tg:false,r:false});
+      hands=[q];curId=q.id;renderStage();checkRivers();
+      if(document.querySelectorAll('.cdora .tile').length!==5)throw Error('宝牌指示牌缺失');
+    }finally{hands=original;curId=hands.find(q=>q.order===72).id;renderAll()}
+  })()`);
   await rotate(portrait);
   const tile='.hand button[data-k="1m"]';
   await tap(tile);
   const selection=await evaluate('[curId,sel,JSON.stringify(perm)]');
   assert.notEqual(selection[1],null);
-  await rotate(wide);
+  await tap('#landscape');await rotate(portrait,false);await tap('#landscape');
+  await rotate(wide);await rotate(portrait);
   assert.deepEqual(await evaluate('[curId,sel,JSON.stringify(perm)]'),selection);
   await tap(tile);
   assert.ok(await evaluate('answered.ok&&rec(curId).tries===1'));
   await evaluate(`window.openPanel=document.querySelector('.card');openPanel.scrollTop=openPanel.scrollHeight`);
+  await tap('#landscape');await rotate(portrait,false);await tap('#landscape');
   await rotate(portrait);await rotate(small);
   assert.ok(await evaluate(`openPanel===document.querySelector('.card')&&openPanel.scrollHeight>openPanel.clientHeight&&answered.ok&&rec(curId).tries===1`));
   await tap('.card .head .btn');await rotate(wide);
-  await tap('.mini .btn');await tap('.card .head .btn');await tap('#listbtn');
+  await tap('.mini .btn');await tap('.card .head .btn');await tap('#menu-toggle');await tap('#listbtn');
   await rotate(portrait);await rotate(wide);
   assert.ok(await evaluate(`!document.querySelector('#sheet').hidden&&document.querySelectorAll('#index tr').length===hands.length`));
-  await tap('#closelist');await tap('#modesw');
+  await tap('#landscape');await rotate(wide,false);await tap('#landscape');
+  await tap('#closelist');await tap('#menu-toggle');await tap('#modesw');
+  await rotate(portrait);await load('#ai');await rotate(portrait);
+  assert.ok(await evaluate(`mode==='ai'&&menuToggle.textContent.includes('对局')&&rec(hands.find(q=>q.order===72).id).tries===1`));
+  // 由引擎实际发牌，覆盖立直后的多行牌河和侧边副露。
+  for(const seed of [4,10,15]){
+    await evaluate(`(()=>{
+      const random=Math.random;let n=${seed};
+      Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+      try{newAiSession('def')}finally{Math.random=random}
+      renderAll();
+    })()`);
+    assert.ok(await evaluate(`!!document.querySelector('.pivot.riichi .rtag')&&!!document.querySelector('.river .row:nth-child(2)')`));
+    for(const size of [[568,320],small,portrait]){await rotate(size);await evaluate('checkRivers()')}
+  }
+  await tap('#menu-toggle');
+  assert.ok(await evaluate(`document.querySelectorAll('#table-copy button').length===2`));
+  await tap('#menu-toggle');await tap('#landscape');
+  assert.ok(await evaluate(`document.querySelectorAll('.eff-hud button').length===2`));
+  await tap('#landscape');
   // 固定牌山，首切 9 索后由其他玩家实际打出可鸣的牌。
   async function startHand(seed,tiles){
     await evaluate(`(()=>{
@@ -347,18 +467,22 @@ test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{t
     await startHand(action==='chi'?40:5,'23456m11223p777z9s');
     await rotate(small);
     const nine='.hand button[data-k="9s"]';
-    await tap(nine);await rotate(portrait);await rotate(wide);await tap(nine);
+    await tap(nine);await rotate(portrait);await tap('#landscape');await rotate(portrait,false);
+    await tap('#landscape');await rotate(portrait);await tap(nine);
     await finishPace();
     assert.ok(await evaluate(`currentGame===aiSession&&aiSession.wait.type==='call'&&aiSession.log.length===1`));
+    await rotate(small);await evaluate('checkRivers()');await rotate(wide);
     const btn=`.actions button[data-key="${action}"]`;
     await tap(btn);await tap(btn);
     if(action==='chi'){
       await rotate(portrait);await rotate(small);
       assert.ok(await evaluate(`aiSession.comboPick.list.length===2`));
-      await tap('.combo-btn .tile');
+      await evaluate('checkRivers()');await tap('.combo-btn .tile');
     }
     await finishPace();
     assert.ok(await evaluate(`aiSession.game._model.shoupai[aiSession.myL()]._fulou.length===1`),action);
+    await tap('#coach-toggle');await rotate(small);await rotate(portrait);
+    assert.ok(await evaluate(`document.querySelector('.cb-msg').offsetWidth>0&&coachToggle.getAttribute('aria-expanded')==='true'`));
     await tap('.cb-acts button:last-child');
     assert.equal(await evaluate('aiSession.wait.type'),'call');
   }
@@ -366,7 +490,7 @@ test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{t
   await rotate([915,412]);await tap('.actions .riichi');await rotate(wide);
   assert.ok(await evaluate('aiSession.riichiArmed'));
   await tap('.hand .riichi-hint');await tap('.hand .riichi-hint');await finishPace();
-  await tap('.cb-acts button:first-child');await rotate(portrait);await rotate(small);
+  await tap('#coach-toggle');await tap('.cb-acts button:first-child');await rotate(portrait);await rotate([667,375]);await rotate(small);
   assert.ok(await evaluate(`aiSession.showDetail&&!!document.querySelector('.card .result')`));
   await tap('.card .head .btn:last-child');
   await tap('[data-key="ron"]');await tap('[data-key="ron"]');await finishPace();
@@ -374,8 +498,57 @@ test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{t
   assert.ok(await evaluate(`currentGame===aiSession&&aiSession.wait.type==='round_end'&&document.querySelector('.card').textContent.includes('37000')`));
   await tap('.card .head .btn:nth-last-child(2)');await rotate(small);await tap('.mini .btn');
   assert.ok(await evaluate(`document.querySelector('.card').textContent.includes('12000')`));
+  await tap('#landscape');
   // 同样的窗口尺寸，桌面鼠标环境应继续使用原来的纵向排列。
   await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   await send('Emulation.setDeviceMetricsOverride',{width:844,height:320,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.app')).display`),'flex');
+});
+
+test('Chrome 离线页面保持自身版本，升级缓存后保留两种学习记录',{timeout:45000},async t=>{
+  const worker=fs.readFileSync(path.join(site,'sw.js'),'utf8');
+  const version=worker.match(/majsoul-(v[\w.-]+)/)[1];
+  let old=true,online=true;
+  const {send,base,evaluate}=await mobilePage(t,(req,res,respond)=>{
+    if(!online)return req.socket.destroy();
+    const file=req.url==='/'?'index.html':path.basename(req.url);
+    const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.json':'application/json',
+      '.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(file)];
+    const full=path.join(site,file);
+    if(!mime||!fs.existsSync(full)){res.writeHead(404);return res.end()}
+    res.setHeader('Cache-Control','no-store');
+    // 模拟已带版本标记的旧页面，仅替换构建号，使用真实安装、接管与离线读取流程。
+    if(old&&['sw.js','index.html'].includes(file))return respond(mime,fs.readFileSync(full,'utf8').replace(version,'v14'));
+    respond(mime,fs.readFileSync(full));
+  });
+  async function waitFor(expected){
+    for(let i=0;i<120;i++){
+      try{
+        if(await evaluate(`(async()=>!window.beforeReload&&document.readyState==='complete'&&!!navigator.serviceWorker.controller&&
+          document.querySelector('#version').textContent==='${expected}'&&hands.length>0&&
+          (await caches.keys()).join()==='majsoul-${expected}')()`))return;
+      }catch{} // 接管时浏览器会替换原文档。
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    assert.fail('等待离线版本超时 '+expected);
+  }
+  await send('Page.navigate',{url:base+'/'});
+  await waitFor('v14');
+  await evaluate(`localStorage.setItem('mj-cuoti-v1',JSON.stringify({[hands[0].id]:{tries:3,ok:2,streak:2}}));
+    localStorage.setItem('mj-ai-v1',JSON.stringify({tries:17,ok:14}));landscape.click()`);
+  async function reloadOffline(expected){
+    online=false;
+    await evaluate('window.beforeReload=true');
+    await send('Page.reload');
+    await waitFor(expected);
+    assert.deepEqual(await evaluate(`(async()=>[!!window.beforeReload,rec(hands[0].id).streak,aiState.tries,
+      landscape.getAttribute('aria-pressed'),(await (await caches.open('majsoul-${expected}')).keys()).length])()`),[false,2,17,'true',8]);
+  }
+  old=false;
+  await reloadOffline('v14');
+  online=true;
+  await evaluate('navigator.serviceWorker.ready.then(r=>r.update());true');
+  await waitFor(version);
+  await reloadOffline(version);
+  assert.ok(await evaluate(`setMode('ai');!!aiSession&&!!window.TILE_SVG&&!!document.querySelector('.hand .tile')`));
 });

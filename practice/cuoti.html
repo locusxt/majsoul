@@ -374,88 +374,197 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-pairi-panel{padding:6px 8px;gap:5px}
   .mt .tile{--w:20px}
 }
-/* 手机横屏。牌桌占满左侧，右栏可独立滚动。旋转只改变布局，不重建牌桌或弹层。 */
-@media (orientation:landscape) and (max-height:540px) and (max-width:1100px) and (any-pointer:coarse){
-  .app{
-    padding:max(4px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px))
-      max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
-    display:grid;grid-template-columns:minmax(0,1fr) clamp(166px,24vw,220px);
-    grid-template-rows:minmax(0,1fr) auto auto;gap:4px 6px;position:relative;
-    -webkit-text-size-adjust:100%;text-size-adjust:100%;
-  }
-  .main{display:contents}
-  header{grid-area:1/2;min-height:0;overflow:auto;align-content:flex-start;gap:6px;overscroll-behavior:contain}
-  header>*{width:100%;min-width:0}
-  h1{justify-content:space-between;font-size:14px;gap:2px}
-  .modetitle{font-size:15px;letter-spacing:0}
-  .modesw{font-size:12px;padding:5px 7px}
-  .app .prompt,.app.ai-mode .prompt{display:block;margin:0;white-space:normal;font-size:14px;line-height:1.45;overflow:visible}
-  .prompt .cat{font-size:11px;padding:1px 5px}
-  .prompt span+span{margin-left:5px}
-  header>.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-  #filters{grid-column:1/-1;display:grid;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
-  .ai-mode #filters{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .chip{padding:4px 2px;min-height:32px;font-size:12px}
-  .stats{order:5;display:grid;grid-template-columns:repeat(2,1fr);gap:2px 4px;font-size:11px}
-  .stats b{font-size:13px}
-  .coachbar{grid-area:2/2;width:auto!important;height:auto;max-height:42dvh;display:block;overflow:auto;padding:5px 7px;font-size:12px;line-height:1.45}
-  .coachbar .cb-msg,.coachbar .cb-ev{display:block;white-space:normal;overflow:visible}
-  .coachbar .cb-sub{display:grid;gap:4px;margin-top:4px}
-  .coachbar .cb-ev{font-size:11px;padding:2px 4px;border-radius:6px}
-  .coachbar .cb-acts{justify-content:space-between;gap:3px}
-  .coachbar .def-link{padding:6px;white-space:nowrap}
-  .main>.mini{grid-area:3/2;position:static;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
-  .mini strong{grid-column:1/-1;font-size:13px;text-align:center}
-  .mini .btn{padding:5px 2px}
-
-  /* 宽度受手牌张数约束，高度受上下两条牌河约束。覆盖 fitStage 在竖屏写入的尺寸。 */
-  .stage{grid-area:1/1/-1/2;width:100%!important;height:100%!important;aspect-ratio:auto;container-type:size;border-width:2px;
-    --hw:min(6.45cqw,12cqh);--mw:min(4.7cqw,9cqh);--rw:min(4.5cqw,4cqh);
-    --cs:calc(var(--rw) * 7.1);--cy:41cqh;--bw:min(4cqw,4.2cqh);--dt:34.9cqh;--ds:calc(49cqw - var(--bw) * 1.5)}
-  .seat .wd,.seat .sc{font-size:max(9px,calc(var(--cs) * .11))}
-  .console .left,.console .ccnt,.console .cdora small,.seat .rtag{font-size:max(8px,calc(var(--cs) * .08))}
-  .console .mid{gap:1px}
-  .myrow{left:1.4cqw;right:1.4cqw;bottom:4.5cqh;gap:1cqw;justify-content:space-around}
-  .hand{gap:calc(var(--hw) * .02)} .hand .gap{width:calc(var(--hw) * .25)}
-  .ohand .bks{gap:calc(var(--bw) * .04)}
-  .eff-hud{inset:4px calc(2cqw + var(--bw) * 1.5) auto;display:grid;grid-template-columns:1fr auto;align-items:start;gap:4px;pointer-events:none}
-  .eff-pill,.eff-copy-btn{justify-self:start;padding:3px 7px;font-size:11px}
-  .eff-copy-btn{grid-column:2;min-height:29px;pointer-events:auto}
-  .actions,.combo-bar{right:calc(2cqw + var(--bw) * 1.5);bottom:calc(6cqh + var(--hw) * 1.6);max-width:calc(96cqw - var(--bw) * 3);gap:5px}
-  .act,.act.skip{width:min(16cqw,92px);height:clamp(36px,13cqh,52px)}
-  /* 多个操作沿牌河右侧排列，低高度时整组可滚动，仍给上方复制按钮留位置。 */
-  .actions:not(.many):has(>:nth-child(3)),.combo-bar{
-    flex-direction:column;flex-wrap:nowrap;max-height:calc(94cqh - var(--hw) * 1.6 - 70px);overflow-y:auto}
-  .actions:not(.many) .act,.combo-btn{flex:none}
-  .act .tx,.act.skip .tx,.actions.many .tx{font-size:clamp(17px,7.5cqh,28px)}
-  .combo-bar{box-sizing:border-box;padding:4px;justify-content:flex-start;overflow-x:hidden}
-  .combo-btn{min-height:36px;padding:3px 7px}
-  .tip{bottom:calc(6cqh + var(--hw) * 1.6);left:calc(2cqw + var(--bw) * 1.5);transform:none;padding:3px 7px;font-size:12px}
-  .actions.many~.tip{bottom:calc(7cqh + var(--hw) * 1.6 + clamp(36px,13cqh,52px))}
-
-  .main>.card{grid-area:1/1/-1/-1;top:50%;width:min(100%,640px);max-height:100%;padding:10px 12px;
-    grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;z-index:25}
-  .card .head{top:-10px;z-index:1;margin:-10px -12px 0;padding:6px 12px;gap:5px;background:var(--panel)}
-  .card .head div{flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:100%}
-  .card .btn,.sheet .btn{padding:5px 10px;min-height:34px;font-size:13px}
-  .card .result{min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
-  .card .optwrap,.card .result>table{display:block;overflow-x:auto}
-  .sheet{padding:max(4px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
-    grid-template:minmax(0,1fr)/minmax(0,1fr);z-index:30}
-  .sheet-in{box-sizing:border-box;max-height:100%;min-width:0;grid-template-columns:minmax(0,1fr);padding:10px}
-  .sheet-h{position:sticky;top:-10px;z-index:1;background:var(--panel2);padding:5px 0}
-  .index{display:block;overflow-x:auto} .index th{top:auto}
-  .mpsz-bar input{font-size:16px}
+/* 横屏由用户选择。先在物理屏幕上扣掉安全区，再旋转整个可交互区域。 */
+#table-menu{display:contents}
+#table-copy:empty{display:none}
+#table-copy{display:flex;gap:6px}
+.table-view .view-tools button,.table-view .table-tools button{background:#123433;color:#d1e9df;border-color:#527d74}
+.table-view #version{color:#b6d1c8}
+.view-tools,.table-tools{display:flex;align-items:center;gap:6px}
+.view-tools{order:-1;position:relative;z-index:40}
+h1{order:-2}
+#version{font:11px/1.3 ui-monospace,monospace;color:#bbcee6;white-space:nowrap}
+.view-tools button,.table-tools button{min-height:34px;padding:4px 10px;border:1px solid #417596;border-radius:10px;
+  background:#0c213c;color:var(--cyan);font:600 13px var(--font-body);cursor:pointer;white-space:nowrap}
+.table-tools,.app:not(.ai-mode) #coach-toggle{display:none}
+.viewport:not(.table-view):has(.sheet:not([hidden])) .view-tools{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+.viewport:not(.table-view) .sheet{padding-top:calc(42px + env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom);grid-template-rows:minmax(0,1fr)}
+.viewport:not(.table-view) .sheet-in{box-sizing:border-box;max-height:min(80dvh,100%)}
+.table-view{position:fixed;inset:0;height:100dvh;box-sizing:border-box;overflow:clip;container-type:size;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-text-size-adjust:100%;text-size-adjust:100%}
+.table-view .view{position:relative;width:100%;height:100%;container-type:size}
+@media (orientation:portrait){
+  .table-view .view{width:100cqh;height:100cqw;transform-origin:0 0;transform:translateX(100cqw) rotate(90deg)}
 }
+.table-view .app{height:100%;display:block;padding:0;position:relative;--edge:calc(2cqw + 6.5cqh)}
+.table-view .main{height:100%;display:block}
+.table-view header{display:contents}
+.table-view .view-tools,.table-view .table-tools{position:absolute;top:6px;display:flex;gap:5px}
+.table-view .view-tools{right:var(--edge);flex-direction:row-reverse}
+.table-view .table-tools{left:var(--edge);z-index:28}
+.table-view .table-tools button[aria-expanded=true]{background:var(--cyan);color:var(--bg)}
+.table-view #table-menu,.table-view .coachbar{display:none;position:absolute;top:44px;left:var(--edge);z-index:27;
+  box-sizing:border-box;width:min(360px,100% - var(--edge) * 2)!important;height:auto;max-height:calc(74% - 44px);overflow:auto;
+  overscroll-behavior:contain;padding:10px 12px;border:1px solid #417596;border-radius:12px;background:var(--panel);box-shadow:0 6px 18px #02091388}
+.table-view[data-panel=menu] #table-menu{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+/* 教练在左侧按需展开，不占用手牌区域。 */
+.table-view[data-panel=coach] .coachbar:not([hidden]){display:block;font-size:14px;
+  width:clamp(158px,28cqw,320px)!important;padding:8px}
+.table-view h1{justify-content:space-between;font-size:16px}
+.table-view .modetitle{font-size:16px}
+.table-view .modesw{font-size:13px;padding:5px 10px}
+.table-view #prompt{order:0;display:block;margin:0;white-space:normal;font-size:15px;line-height:1.45;overflow:visible}
+.table-view #prompt span+span{margin-left:6px}
+.table-view #table-menu>.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0;width:100%}
+.table-view #filters{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:0}
+.table-view .chip{padding:4px 2px;min-height:34px;font-size:13px}
+.table-view .stats{order:5;flex-wrap:wrap;gap:2px 8px;font-size:12px}
+.table-view .stats b{font-size:13px}
+.table-view .coachbar .cb-msg,.table-view .coachbar .cb-ev{display:block;white-space:normal;overflow:visible}
+.table-view .coachbar .cb-sub{display:grid;gap:4px;margin-top:4px}
+.table-view .coachbar .cb-acts{margin:0;justify-content:space-between}
+.table-view .coachbar .def-link{padding:7px 6px;font-size:14px;white-space:nowrap}
+.table-view .main>.mini{position:absolute;left:var(--edge);right:auto;top:31%;display:grid;gap:4px;padding:0;
+  border:0;background:none;box-shadow:none}
+.table-view .mini strong{display:none}
+.table-view .mini .btn{padding:6px;font-size:13px;min-height:34px}
+
+/* 横向牌桌。以手牌上沿为界，为上下牌河各留三行，左右牌河向两侧展开。 */
+.table-view .stage{width:100%!important;height:100%!important;aspect-ratio:auto;container-type:size;border:0;border-radius:0;
+  background:radial-gradient(ellipse at 50% 38%,#275653,#17403f 72%,#133433);box-shadow:inset 0 0 0 1px #ffffff12;
+  --hw:min(6.45cqw,max(31px,min(5.72cqw,10.8cqh)));--mw:min(4.7cqw,9.5cqh);--rw:min(4cqw,6.5cqh);
+  --cs:min(32cqw,73cqh);--ch:24cqh;--cy:41.5cqh;--bw:min(3cqw,3.98cqh);--dt:35.2cqh;--ds:calc(49cqw - var(--bw) * 1.5)}
+.table-view .stage::before,.table-view .pivot.riichi::before,.table-view .pivot.riichi::after,.table-view .stick{display:none}
+.table-view .tile.back{background:linear-gradient(#c99049,#ad7435);box-shadow:0 1px 0 #ffdfac}
+.table-view .tile.tg{filter:brightness(.86) saturate(.82)}
+.table-view .ohand .bks{gap:calc(var(--bw) * .04)}
+.table-view .ohand .mz{gap:calc(var(--bw) * .3)}
+.table-view .river{left:calc(var(--rw) * -3.3);top:calc(var(--ch) / 2 + 1.4cqh);gap:calc(var(--rw) * .11)}
+.table-view .river .row{gap:calc(var(--rw) * .07)}
+.table-view .river .tile.rot{outline:2px solid #e67652;outline-offset:-1px}
+.table-view .river .tile.hl{outline:2px solid var(--gold);box-shadow:0 0 8px #f2c35baa}
+.table-view .pivot:is(.p1,.p3) .river{top:calc(var(--cs) / 2 + min(5cqh,2.4cqw))}
+/* 第三排出现时四家同时缩一档，保持每行六张的读牌习惯。 */
+.table-view .top3d:has(.river .row:nth-child(3)){--rw:min(3.8cqw,4.95cqh)}
+.table-view .top3d:has(.river .row:nth-child(3)) .pivot:is(.p1,.p3){--rw:min(3.8cqw,5.85cqh)}
+/* 第 19 张起延续第三行，避免两侧长行伸向手牌与按钮。 */
+.table-view .pivot:is(.p1,.p3) .river .row:has(>:nth-child(7)){transform-origin:left bottom;transform:scale(.79)}
+.table-view .pivot:is(.p1,.p3) .river .row:has(>:nth-child(9)){transform:scale(.63)}
+
+/* 横向计分台。点数与风位统一朝向玩家，四个座位保留各自的点击事件。 */
+.table-view .console{--dora-top:45px;inset:0;transform:none;width:auto;height:auto;background:none;box-shadow:none;pointer-events:none}
+.table-view .console::after{display:none}
+.table-view .console .mid{display:contents}
+.table-view .console .rd-row{position:absolute;left:50%;top:var(--cy);transform:translate(-50%,-50%);width:var(--cs);height:var(--ch);
+  align-items:center;justify-content:center;gap:5px;pointer-events:auto;background:#0e292c;border-radius:2.8cqh;
+  box-shadow:inset 0 0 0 1px #719b91,0 3px 6px #071c1e66}
+.table-view .console .rd{font:700 max(13px,4.65cqh) var(--font-body);color:#f6d48c;text-shadow:none}
+.table-view .console .left{font-size:max(11px,3.8cqh);color:#c4ded6}
+.table-view .console .cdora,.table-view .console .ccnt{position:absolute;right:var(--edge);top:var(--dora-top);gap:4px;pointer-events:auto}
+.table-view .console .cdora small,.table-view .console .ccnt{font-size:max(12px,3.8cqh);color:#e0ede8}
+.table-view .console .cdora .tile.in{--w:max(16px,5.8cqh)}
+.table-view .console .ccnt{top:calc(var(--dora-top) + 5px + max(22px,7.8cqh));gap:8px;color:#b8d5ca}
+/* 多杠时每行最多三枚指示牌，计数随第二行下移。 */
+.table-view .console .cdora:has(.tile:nth-of-type(3)){gap:2px;max-width:calc(3 * min(3.6cqw,5.8cqh) + 5px);flex-wrap:wrap;justify-content:flex-end}
+.table-view .console .cdora:has(.tile:nth-of-type(3)) small{display:none}
+.table-view .console .cdora:has(.tile:nth-of-type(3)) .tile{--w:min(3.6cqw,5.8cqh)}
+.table-view .console .cdora:has(.tile:nth-of-type(4)) + .ccnt{top:calc(var(--dora-top) + 7px + min(10cqw,16cqh))}
+.table-view .seat{top:calc(var(--ch) * .306);transform:translate(-50%,-50%);gap:3px;line-height:1.1}
+.table-view .p2 .seat{transform:translate(-50%,-50%) rotate(180deg)}
+.table-view .pivot:is(.p1,.p3) .seat{top:calc(var(--cs) * .365);flex-direction:column;gap:2px}
+.table-view .p1 .seat{transform:translate(-50%,-50%) rotate(90deg)}
+.table-view .p3 .seat{transform:translate(-50%,-50%) rotate(-90deg)}
+.table-view .seat .wd,.table-view .seat .sc{font-size:clamp(12px,min(2.36cqw,4.55cqh),26px);line-height:1.12}
+.table-view .seat .wd{padding:0 2px;color:#b1d2ca}
+.table-view .seat.oya .wd{color:#fff4dc;background:#ad4d38;box-shadow:none}
+.table-view .seat .rtag{font-size:max(10px,3.3cqh);line-height:1.3;
+  background:#b84535;padding:1px 4px;box-shadow:none;color:#fff7eb}
+
+.table-view .myrow{left:1.4cqw;right:1.4cqw;bottom:3.4cqh;gap:2cqw;justify-content:center}
+.table-view .hand{gap:calc(var(--hw) * .035)}
+.table-view .hand .gap{width:calc(var(--hw) * .28)}
+.table-view .hand .tile{box-shadow:0 calc(var(--hw) * .075) 0 #c2ad82,0 3px 5px #071c1e66}
+.table-view .hand .tile.sel{transform:translateY(-14%);outline:2px solid var(--gold)}
+.table-view .stage:has(.p0 .river .row:nth-child(2)) .hand .ai{display:none}
+/* 操作按钮的双模型推荐率留在解析表中，避免盖住右侧牌河。 */
+.table-view .act .ai{display:none}
+/* 副露有多个选项时，给最右侧牌河与手牌各留出一条空隙。 */
+.table-view .stage:has(.actions,.combo-bar) .p1 .river:not(:has(.row:nth-child(3))){left:calc(var(--rw) * -2.65)}
+.table-view .act:disabled{opacity:.7}
+.table-view .act.sel{transform:none}
+.table-view .eff-hud{inset:45px auto auto var(--edge);pointer-events:none}
+.table-view .eff-pill .sep{display:none}
+.table-view .eff-pill{display:grid;gap:3px;line-height:1.25;padding:0;font-size:12px;background:none;border:0;color:#d2e4de}
+.table-view .eff-copy-btn{min-height:33px}
+.table-view .actions,.table-view .combo-bar{right:var(--edge);bottom:calc(4.1cqh + var(--hw) * 1.56);gap:6px}
+.table-view .act,.table-view .act.skip{width:min(10.65cqw,84px);height:clamp(36px,11cqh,50px);border-radius:10px;
+  background:#153836;border:1px solid #87b5aa;filter:none;box-shadow:0 2px 5px #061c1c55}
+.table-view .actions:has(>:nth-child(4)){gap:3px}
+.table-view .actions:has(>:nth-child(4)) .act{width:7.6cqw;max-width:68px}
+.table-view .actions:has(>:nth-child(5)) .act{width:6.1cqw}
+.table-view .act::before,.table-view .act::after,.table-view .act .fl,.table-view .act .fl2{display:none}
+.table-view .act .tx,.table-view .act.skip .tx{font:600 clamp(17px,5.5cqh,25px) var(--font-body);color:#f2f8ef;text-shadow:none;-webkit-text-stroke:0}
+.table-view .act.skip{background:#142f30a6;border-color:#638c83}
+.table-view .act.skip .tx{color:#c5dbd4}
+.table-view .act:is(.sel,.sel-ok,.sel-bad,.riichi){border-color:#f6d48c;background:#f6d48c;opacity:1}
+.table-view .act:is(.sel,.sel-ok,.sel-bad,.riichi) .tx{color:#342810}
+.table-view .act.sel-bad{background:var(--bad);border-color:var(--bad)}
+.table-view .combo-bar{box-sizing:border-box;padding:0;flex-wrap:nowrap;max-width:34cqw;overflow:auto;justify-content:flex-start;
+  border:0;background:none;box-shadow:none;gap:3px}
+.table-view .combo-btn .tile{--w:clamp(16px,min(3.3cqw,5.8cqh),24px)}
+.table-view .combo-btn{min-height:36px;padding:2px 5px;flex:none;gap:2px;background:#153836;border-color:#87b5aa}
+.table-view .tip,.table-view .pace-tip{top:auto;right:auto;bottom:calc(4.1cqh + var(--hw) * 1.56);left:var(--edge);transform:none;padding:3px 7px;font-size:13px}
+.table-view .main.docked>.card{position:absolute;inset:44px auto auto 50%;transform:translateX(-50%);animation:none;
+  width:min(98%,640px);max-height:calc(75% - 44px);padding:10px 12px;border-radius:12px;
+  grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;z-index:25}
+.table-view .card .head{top:-10px;z-index:1;margin:-10px -12px 0;padding:6px 12px;gap:5px;background:var(--panel)}
+.table-view .card .head div{flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:100%}
+.table-view .card .btn,.table-view .sheet .btn{padding:5px 10px;min-height:34px;font-size:13px}
+.table-view .card .result{min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.table-view .card .optwrap,.table-view .card .result>table{display:block;overflow-x:auto}
+.table-view .sheet{position:absolute;padding:44px 8px 6px;grid-template:minmax(0,1fr)/minmax(0,1fr);z-index:30}
+.table-view .sheet-in{box-sizing:border-box;max-height:100%;min-width:0;grid-template-columns:minmax(0,1fr);padding:10px}
+.table-view .sheet-h{position:sticky;top:-10px;z-index:1;background:var(--panel2);padding:5px 0}
+.table-view .index{display:block;overflow-x:auto}
+.table-view .index th{top:auto}
+.table-view .mpsz-bar input{font-size:16px}
+/* 紧凑窗口把版本和按钮叠放在两角，留出对家手牌。 */
+@container (aspect-ratio < 1.85) or (width < 560px){
+  .table-view .view-tools,.table-view .table-tools{flex-direction:column;align-items:flex-start;gap:3px}
+  .table-view .view-tools{align-items:flex-end}
+  .table-view .eff-hud{top:82px;max-width:11cqw}
+  .table-view .top3d:has(.river .row:nth-child(3)) .pivot:is(.p1,.p3){--rw:min(3.08cqw,5.85cqh)}
+  .table-view .pivot:is(.p1,.p3) .river{top:calc(var(--cs) / 2 + 1.6cqw)}
+  .table-view .mini .btn{font-size:12px;padding:4px}
+  .table-view .table-tools button{padding:4px 6px}
+  .table-view #coach-toggle span{display:none}
+  .table-view .console{--dora-top:60px}
+  .table-view .ai-mode #table-menu,.table-view .coachbar{top:82px;max-height:calc(74% - 82px)}
+  .table-view .ai-mode .mini{top:45%}
+  .table-view .main.docked>.card{top:60px;max-height:calc(75% - 60px)}
+  .table-view .ai-mode .main.docked>.card{top:82px;max-height:calc(75% - 82px)}
+  .table-view .sheet{padding-top:60px}
+}
+
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
 
+<div class="viewport"><div class="view">
 <div class="app">
   <header>
-    <h1><span class="modetitle" id="modetitle">雀魂错题本</span><button type="button" class="modesw" id="modesw">⇄ AI 实战</button></h1>
-    <div class="stats" id="statsbar"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
-    <p class="prompt" id="prompt"></p>
-    <div class="chips"><span class="chips" id="filters" role="group" aria-label="题目范围"></span><button class="chip" type="button" id="listbtn">题目列表</button><button class="chip next" type="button" id="nextbtn">换一题</button></div>
+    <div class="view-tools"><button id="landscape" type="button" aria-pressed="false">横屏</button><span id="version" aria-label="页面版本">dev</span></div>
+    <div class="table-tools">
+      <button type="button" id="menu-toggle" aria-expanded="false" aria-controls="table-menu">题目</button>
+      <button type="button" id="coach-toggle" aria-expanded="false" aria-controls="coachbar">教练</button>
+    </div>
+    <div id="table-menu">
+      <h1><span class="modetitle" id="modetitle">雀魂错题本</span><button type="button" class="modesw" id="modesw">⇄ AI 实战</button></h1>
+      <div class="stats" id="statsbar"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
+      <p class="prompt" id="prompt"></p>
+      <div class="chips"><span class="chips" id="filters" role="group" aria-label="题目范围"></span><button class="chip" type="button" id="listbtn">题目列表</button><button class="chip next" type="button" id="nextbtn">换一题</button></div>
+      <div id="table-copy"></div>
+    </div>
   </header>
   <main class="main">
     <section class="stage" id="stage"><div class="empty">正在读取题库…</div></section>
@@ -471,7 +580,7 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
     <p class="foot" id="sheet-foot">随机抽题，没做过的、常错的题出现得更多。列表里不显示题目类型和教训，以免提前看到答案。每次出题会随机对调万、饼、索三种花色（牌形不变），练的是牌形而不是记答案。连续答对 2 次算掌握（绿点），只对了 1 次是黄点。练习记录存在你自己的账号里（未登录时存在当前浏览器）。快捷键：→ 或 N 下一题，Esc 收起 / 展开解析。新的错题由复盘后加入题库。牌面图来自公有领域的 riichi-mahjong-tiles。</p>
   </div>
 </div>
-
+</div></div>
 <script src="tiles.js"></script>
 <script src="majiang.min.js"></script>
 <script>
@@ -1947,6 +2056,7 @@ function showAiPaceFrame(P){
   if(!st){finishAiPacing(P); return}
   const layer=buildAiPaceLayer(P.S, frame);
   layer.onclick=e=>{e.stopPropagation(); finishAiPacing(P)};
+  tableCopy.replaceChildren();
   st.replaceChildren(layer);
   const main=document.querySelector('.main');
   if(main){
@@ -2440,7 +2550,7 @@ function renderAiStage(main, st, pr){
   const curSh=Majiang.Util.xiangting(mySp);
   const oppRCount=S.oppRiichiSeats().length;
 
-  // 右上角紧凑状态胶囊 + 一键复制牌码 / 对局日志
+  // 当前局面与复制牌码、对局日志入口
   const hud=h('div','eff-hud');
   const pill=h('span','eff-pill');
   const tacLabel=ended?(W.type==='match_end'?'东风战终局':'本局结算'):oppRCount?(curSh<=0?'攻守博弈':`防${oppRCount>1?oppRCount+'家':''}立直`):'AI实战';
@@ -2451,6 +2561,7 @@ function renderAiStage(main, st, pr){
   const cpl=h('button','eff-copy-btn','复制日志'); cpl.type='button';
   cpl.onclick=e=>{e.stopPropagation(); copyMpsz(buildAiLogText(S), cpl, '已复制日志')};
   hud.append(pill, cp, cpl); st.append(hud);
+  positionCopyButtons();
 
   // 3D 牌桌与中央分数/宝牌台
   const roundStr=`${m.zhuangfeng===1?'南':'东'}${m.jushu+1}局`;
@@ -3041,9 +3152,13 @@ function renderStage(){
   hlKey=null;
   const appEl=document.querySelector('.app'), main=document.querySelector('.main'), st=document.getElementById('stage'), pr=document.getElementById('prompt'), cb=document.getElementById('coachbar');
   if(appEl) appEl.classList.toggle('ai-mode', mode==='ai');
+  menuToggle.textContent=mode==='ai'?'对局 ▾':'题目 ▾';
+  coachToggle.textContent='教练';
+  if(mode==='ai'&&aiSession?.lastFb)coachToggle.append(h('span',null,' · '+GRADE[aiSession.lastFb.grade]));
   if(cb){cb.hidden=(mode!=='ai'); if(mode!=='ai') cb.replaceChildren()}
   main.classList.remove('docked'); main.querySelectorAll(':scope > .card, :scope > .mini').forEach(e=>e.remove());
   st.classList.remove('eff-stage');
+  tableCopy.replaceChildren();
   st.replaceChildren(); pr.replaceChildren();
   fitStage();
   if(mode==='ai'){renderAiStage(main, st, pr); return}
@@ -3217,6 +3332,7 @@ function renderStage(){
 
   // prompt in header, result card over the table
   if(done) pr.append(h('span','cat',q.category));
+  menuToggle.textContent='#'+q.order+' 题目 ▾';
   pr.append(h('span','no','#'+q.order));
   pr.append(h('span',null, q.type==='riichi'?`摸到 ${tname(q.draw)}，立直吗？`:isCall?`${q.callFrom}打出 ${tname(q.callTile)}，如何选择？`:q.draw?`摸到 ${tname(q.draw)}，切哪张？`:'副露后，切哪张？'));
   document.getElementById('nextbtn').textContent=done?'下一题':'换一题';
@@ -3341,7 +3457,7 @@ function renderResult(q){
 }
 function fitStage(){
   const main=document.querySelector('.main'), st=document.getElementById('stage'), cb=document.getElementById('coachbar');
-  if(!main||!st) return;
+  if(!main||!st||main.closest('.table-view')) return;
   const w=main.clientWidth, rawH=main.clientHeight;
   if(!w||!rawH) return;
   const portrait=window.innerWidth<=window.innerHeight;
@@ -3357,6 +3473,44 @@ if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(fitStage).observe(document.querySelector('.main'));
 }
 window.addEventListener('resize', fitStage);
+
+// 切换只改视图，不重绘牌局、选牌或正在播放的回合。
+const viewport=document.querySelector('.viewport'), landscape=document.getElementById('landscape');
+const menuToggle=document.getElementById('menu-toggle'), coachToggle=document.getElementById('coach-toggle');
+function setPanel(panel=''){
+  viewport.dataset.panel=panel;
+  menuToggle.setAttribute('aria-expanded',panel==='menu');
+  coachToggle.setAttribute('aria-expanded',panel==='coach');
+}
+// 横屏把辅助操作收进对局菜单，切换时移动原按钮，保留复制回调与反馈。
+const tableCopy=document.getElementById('table-copy');
+function positionCopyButtons(){
+  const hud=document.querySelector('.eff-hud');
+  if(hud){
+    const target=viewport.classList.contains('table-view')?tableCopy:hud;
+    target.append(...viewport.querySelectorAll('.eff-copy-btn'));
+  }
+}
+function setLandscape(on){
+  setPanel();
+  viewport.classList.toggle('table-view',on);
+  positionCopyButtons();
+  landscape.setAttribute('aria-pressed',on);
+  landscape.textContent=on?'退出横屏':'横屏';
+  fitStage();
+}
+landscape.onclick=()=>{
+  const on=!viewport.classList.contains('table-view');
+  setLandscape(on);
+  try{localStorage.setItem('mj-landscape-v1',on?'1':'0')}catch{}
+};
+try{if(localStorage.getItem('mj-landscape-v1')==='1') setLandscape(true)}catch{}
+menuToggle.onclick=()=>setPanel(viewport.dataset.panel==='menu'?'':'menu');
+coachToggle.onclick=()=>setPanel(viewport.dataset.panel==='coach'?'':'coach');
+viewport.addEventListener('click',e=>{
+  if(!viewport.dataset.panel||e.target.closest('.table-tools')) return;
+  if(e.target.closest('button')||!e.target.closest('#table-menu,#coachbar')) setPanel();
+},true);
 
 function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex(); fitStage()}
 document.getElementById('clear-eff').onclick=()=>{
@@ -3382,6 +3536,7 @@ document.addEventListener('keydown',e=>{
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
   const sh=document.getElementById('sheet');
   if(e.key==='Escape'){
+    if(viewport.dataset.panel){setPanel(); return}
     if(!sh.hidden){sh.hidden=true; return}
     if(mode==='ai'&&aiPace){e.preventDefault(); finishAiPacing(aiPace); return}
     if(mode==='ai'&&aiSession&&aiSession.comboPick){aiSession.comboPick=null; renderStage(); return}

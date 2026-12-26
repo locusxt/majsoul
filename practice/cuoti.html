@@ -374,6 +374,79 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
   .eff-pairi-panel{padding:6px 8px;gap:5px}
   .mt .tile{--w:20px}
 }
+/* 手机横屏。牌桌占满左侧，右栏可独立滚动。旋转只改变布局，不重建牌桌或弹层。 */
+@media (orientation:landscape) and (max-height:540px) and (max-width:1100px) and (any-pointer:coarse){
+  .app{
+    padding:max(4px,env(safe-area-inset-top,0px)) max(6px,env(safe-area-inset-right,0px))
+      max(6px,env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-left,0px));
+    display:grid;grid-template-columns:minmax(0,1fr) clamp(166px,24vw,220px);
+    grid-template-rows:minmax(0,1fr) auto auto;gap:4px 6px;position:relative;
+    -webkit-text-size-adjust:100%;text-size-adjust:100%;
+  }
+  .main{display:contents}
+  header{grid-area:1/2;min-height:0;overflow:auto;align-content:flex-start;gap:6px;overscroll-behavior:contain}
+  header>*{width:100%;min-width:0}
+  h1{justify-content:space-between;font-size:14px;gap:2px}
+  .modetitle{font-size:15px;letter-spacing:0}
+  .modesw{font-size:12px;padding:5px 7px}
+  .app .prompt,.app.ai-mode .prompt{display:block;margin:0;white-space:normal;font-size:14px;line-height:1.45;overflow:visible}
+  .prompt .cat{font-size:11px;padding:1px 5px}
+  .prompt span+span{margin-left:5px}
+  header>.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #filters{grid-column:1/-1;display:grid;margin:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .ai-mode #filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .chip{padding:4px 2px;min-height:32px;font-size:12px}
+  .stats{order:5;display:grid;grid-template-columns:repeat(2,1fr);gap:2px 4px;font-size:11px}
+  .stats b{font-size:13px}
+  .coachbar{grid-area:2/2;width:auto!important;height:auto;max-height:42dvh;display:block;overflow:auto;padding:5px 7px;font-size:12px;line-height:1.45}
+  .coachbar .cb-msg,.coachbar .cb-ev{display:block;white-space:normal;overflow:visible}
+  .coachbar .cb-sub{display:grid;gap:4px;margin-top:4px}
+  .coachbar .cb-ev{font-size:11px;padding:2px 4px;border-radius:6px}
+  .coachbar .cb-acts{justify-content:space-between;gap:3px}
+  .coachbar .def-link{padding:6px;white-space:nowrap}
+  .main>.mini{grid-area:3/2;position:static;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
+  .mini strong{grid-column:1/-1;font-size:13px;text-align:center}
+  .mini .btn{padding:5px 2px}
+
+  /* 宽度受手牌张数约束，高度受上下两条牌河约束。覆盖 fitStage 在竖屏写入的尺寸。 */
+  .stage{grid-area:1/1/-1/2;width:100%!important;height:100%!important;aspect-ratio:auto;container-type:size;border-width:2px;
+    --hw:min(6.45cqw,12cqh);--mw:min(4.7cqw,9cqh);--rw:min(4.5cqw,4cqh);
+    --cs:calc(var(--rw) * 7.1);--cy:41cqh;--bw:min(4cqw,4.2cqh);--dt:34.9cqh;--ds:calc(49cqw - var(--bw) * 1.5)}
+  .seat .wd,.seat .sc{font-size:max(9px,calc(var(--cs) * .11))}
+  .console .left,.console .ccnt,.console .cdora small,.seat .rtag{font-size:max(8px,calc(var(--cs) * .08))}
+  .console .mid{gap:1px}
+  .myrow{left:1.4cqw;right:1.4cqw;bottom:4.5cqh;gap:1cqw;justify-content:space-around}
+  .hand{gap:calc(var(--hw) * .02)} .hand .gap{width:calc(var(--hw) * .25)}
+  .ohand .bks{gap:calc(var(--bw) * .04)}
+  .eff-hud{inset:4px calc(2cqw + var(--bw) * 1.5) auto;display:grid;grid-template-columns:1fr auto;align-items:start;gap:4px;pointer-events:none}
+  .eff-pill,.eff-copy-btn{justify-self:start;padding:3px 7px;font-size:11px}
+  .eff-copy-btn{grid-column:2;min-height:29px;pointer-events:auto}
+  .actions,.combo-bar{right:calc(2cqw + var(--bw) * 1.5);bottom:calc(6cqh + var(--hw) * 1.6);max-width:calc(96cqw - var(--bw) * 3);gap:5px}
+  .act,.act.skip{width:min(16cqw,92px);height:clamp(36px,13cqh,52px)}
+  /* 多个操作沿牌河右侧排列，低高度时整组可滚动，仍给上方复制按钮留位置。 */
+  .actions:not(.many):has(>:nth-child(3)),.combo-bar{
+    flex-direction:column;flex-wrap:nowrap;max-height:calc(94cqh - var(--hw) * 1.6 - 70px);overflow-y:auto}
+  .actions:not(.many) .act,.combo-btn{flex:none}
+  .act .tx,.act.skip .tx,.actions.many .tx{font-size:clamp(17px,7.5cqh,28px)}
+  .combo-bar{box-sizing:border-box;padding:4px;justify-content:flex-start;overflow-x:hidden}
+  .combo-btn{min-height:36px;padding:3px 7px}
+  .tip{bottom:calc(6cqh + var(--hw) * 1.6);left:calc(2cqw + var(--bw) * 1.5);transform:none;padding:3px 7px;font-size:12px}
+  .actions.many~.tip{bottom:calc(7cqh + var(--hw) * 1.6 + clamp(36px,13cqh,52px))}
+
+  .main>.card{grid-area:1/1/-1/-1;top:50%;width:min(100%,640px);max-height:100%;padding:10px 12px;
+    grid-template-columns:minmax(0,1fr);overscroll-behavior:contain;z-index:25}
+  .card .head{top:-10px;z-index:1;margin:-10px -12px 0;padding:6px 12px;gap:5px;background:var(--panel)}
+  .card .head div{flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:100%}
+  .card .btn,.sheet .btn{padding:5px 10px;min-height:34px;font-size:13px}
+  .card .result{min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+  .card .optwrap,.card .result>table{display:block;overflow-x:auto}
+  .sheet{padding:max(4px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(6px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+    grid-template:minmax(0,1fr)/minmax(0,1fr);z-index:30}
+  .sheet-in{box-sizing:border-box;max-height:100%;min-width:0;grid-template-columns:minmax(0,1fr);padding:10px}
+  .sheet-h{position:sticky;top:-10px;z-index:1;background:var(--panel2);padding:5px 0}
+  .index{display:block;overflow-x:auto} .index th{top:auto}
+  .mpsz-bar input{font-size:16px}
+}
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
 

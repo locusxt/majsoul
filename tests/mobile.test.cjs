@@ -255,7 +255,8 @@ function checkRivers(){
   const boxes=selector=>[...document.querySelectorAll(selector)].filter(el=>el.offsetWidth)
     .map(el=>({el,r:el.getBoundingClientRect()}));
   const rivers=boxes('.river .tile'),scores=boxes('.seat .sc,.seat .wd,.seat .rtag,.rd-row span');
-  const controls=boxes('.view-tools,.table-tools,.cdora,.ccnt,.actions,.combo-bar,.tip,.eff-pill,.mini');
+  // 版本文字比退出按钮矮，分别检查实际边界，避免把工具栏的透明留白当成遮挡。
+  const controls=boxes('#version,#landscape,.table-tools,.cdora,.ccnt,.actions,.combo-bar,.tip,.eff-pill,.mini');
   const handTiles=boxes('.myrow .tile,.ohand .tile');
   function separate(a,b){
     for(const {el,r} of a)for(const {el:other,r:t} of b){

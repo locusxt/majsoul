@@ -181,7 +181,7 @@ async function touchBrowser(t){
   return send;
 }
 
-test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异步加载',{timeout:60000},async t=>{
+async function mobilePage(t){
   const index=fs.readFileSync(path.join(site,'index.html'),'utf8');
   const rawPage=fs.readFileSync(path.join(__dirname,'../practice/cuoti.html'),'utf8');
   const server=http.createServer((req,res)=>{
@@ -194,6 +194,7 @@ test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异�
         window.finishLoad=ok=>resolve(ok?realFetch(url,init):new Response('',{status:503}));
       });
     </script>`+rawPage);
+    if(req.url==='/landscape')return send('text/html; charset=utf-8',index);
     if(req.url==='/app')return send('text/html; charset=utf-8',index.replace('</body>',`<script>
       const report=msg=>parent.document.querySelector('output').textContent=msg;
       (${checkPage.toString()})().then(()=>report('ok'),e=>report(e.stack));
@@ -210,6 +211,11 @@ test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异�
     assert.ok(!exceptionDetails,exceptionDetails?.exception?.description||exceptionDetails?.text);
     return result.value;
   }
+  return {send,base,evaluate};
+}
+
+test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异步加载',{timeout:60000},async t=>{
+  const {send,base,evaluate}=await mobilePage(t);
   await send('Page.navigate',{url:base+'/'});
   const waitOutput=previous=>evaluate(`new Promise(resolve=>{
     const timer=setInterval(()=>{
@@ -240,4 +246,136 @@ test('Chrome：触屏、换题筛选、教练反馈、手机竖屏手牌和异�
     })()`);
     assert.deepEqual(result,[hash==='#ai'?'mid':'def',true,true],hash+' 加载成功='+ok);
   }
+});
+
+
+test('Chrome 触屏横竖切换保留错题、对局、副露选择和结算',{timeout:60000},async t=>{
+  const {send,base,evaluate}=await mobilePage(t);
+  const portrait=[390,844], wide=[844,320,47,21], small=[568,260];
+  async function rotate([width,height,side=0,bottom=0]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height,mobile:true,deviceScaleFactor:1});
+    await send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,left:side,right:side,bottom}});
+    await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+    const sizes=await evaluate(`(()=>{
+      const box=q=>document.querySelector(q).getBoundingClientRect();
+      const stage=box('.stage'), header=box('header');
+      return [innerWidth,innerHeight,stage.width,stage.height,stage.right<=header.left,header.bottom<=stage.top];
+    })()`);
+    assert.deepEqual(sizes.slice(0,2),[width,height]);
+    if(width>height){
+      assert.ok(sizes[4]&&sizes[2]>width*.55&&sizes[3]>=height-bottom-12,'横屏没有用足高度 '+sizes);
+    }else assert.ok(sizes[5]&&sizes[3]>sizes[2],'竖屏布局未恢复 '+sizes);
+    await evaluate(`(()=>{
+      const stage=document.querySelector('.stage').getBoundingClientRect();
+      const within=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
+      const safe={left:${side},right:innerWidth-${side},top:0,bottom:innerHeight-${bottom}};
+      for(const el of document.querySelectorAll('.stage,header,.coachbar:not([hidden]),.mini,.card,.sheet:not([hidden]) .sheet-in')){
+        if(!within(el.getBoundingClientRect(),safe))throw Error(el.className+' 超出安全区');
+      }
+      for(const el of document.querySelectorAll('.myrow .tile,.actions button,.combo-bar button,.console,.river .tile,.ohand .tile')){
+        const r=el.getBoundingClientRect();
+        if(!within(r,stage)||!r.width)throw Error(el.className+' 超出牌桌 '+JSON.stringify(r));
+        if(innerWidth>innerHeight&&el.matches('.hand button')&&r.width<22)throw Error('手牌过小');
+      }
+    })()`);
+  }
+  async function tap(selector){
+    const point=await evaluate(`(async()=>{
+      const el=document.querySelector(${JSON.stringify(selector)});
+      if(!el) throw Error('缺少 '+${JSON.stringify(selector)});
+      el.scrollIntoView({block:'nearest',inline:'nearest'});
+      await new Promise(r=>requestAnimationFrame(r));
+      const b=el.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
+      if(!el.contains(document.elementFromPoint(x,y)))throw Error(el.outerHTML.slice(0,100)+' 被遮挡');
+      return {x,y};
+    })()`);
+    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+  }
+  async function finishPace(){
+    if(await evaluate('!!aiPace'))await tap('.pace-layer');
+    assert.equal(await evaluate('aiSession.presenting'),false);
+  }
+  await send('Page.navigate',{url:base+'/landscape'});
+  await evaluate(`(async()=>{
+    while(!document.querySelector('.hand button')||!window.KobalabMajiang)await new Promise(r=>setTimeout(r,30));
+    curId=hands.find(q=>q.order===72).id;perm={m:'m',p:'p',s:'s'};renderAll();
+  })()`);
+  await rotate(small);
+  // 各题的手牌、副露和河牌都要留在桌面内，检查完成后恢复原题。
+  const checked=await evaluate(`(()=>{
+    const saved=curId;
+    for(const q of hands){
+      curId=q.id;renderStage();
+      const stage=document.querySelector('.stage').getBoundingClientRect();
+      for(const el of document.querySelectorAll('.stage .tile,.actions button')){
+        const r=el.getBoundingClientRect();
+        if(r.x<stage.x||r.y<stage.y||r.right>stage.right||r.bottom>stage.bottom)throw Error(q.id+' '+el.className+' 越界');
+      }
+    }
+    curId=saved;renderStage();return hands.length;
+  })()`);
+  assert.equal(checked,JSON.parse(fs.readFileSync(path.join(site,'hands.json'),'utf8')).length);
+  await rotate(portrait);
+  const tile='.hand button[data-k="1m"]';
+  await tap(tile);
+  const selection=await evaluate('[curId,sel,JSON.stringify(perm)]');
+  assert.notEqual(selection[1],null);
+  await rotate(wide);
+  assert.deepEqual(await evaluate('[curId,sel,JSON.stringify(perm)]'),selection);
+  await tap(tile);
+  assert.ok(await evaluate('answered.ok&&rec(curId).tries===1'));
+  await evaluate(`window.openPanel=document.querySelector('.card');openPanel.scrollTop=openPanel.scrollHeight`);
+  await rotate(portrait);await rotate(small);
+  assert.ok(await evaluate(`openPanel===document.querySelector('.card')&&openPanel.scrollHeight>openPanel.clientHeight&&answered.ok&&rec(curId).tries===1`));
+  await tap('.card .head .btn');await rotate(wide);
+  await tap('.mini .btn');await tap('.card .head .btn');await tap('#listbtn');
+  await rotate(portrait);await rotate(wide);
+  assert.ok(await evaluate(`!document.querySelector('#sheet').hidden&&document.querySelectorAll('#index tr').length===hands.length`));
+  await tap('#closelist');await tap('#modesw');
+  // 固定牌山，首切 9 索后由其他玩家实际打出可鸣的牌。
+  async function startHand(seed,tiles){
+    await evaluate(`(()=>{
+      let n=${seed};const random=Math.random;
+      Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+      try{newAiSession('mid',parseMpsz('${tiles}').tiles)}finally{Math.random=random}
+      window.currentGame=aiSession;renderAll();
+    })()`);
+  }
+  for(const action of ['chi','peng','cgang']){
+    await startHand(action==='chi'?40:5,'23456m11223p777z9s');
+    await rotate(small);
+    const nine='.hand button[data-k="9s"]';
+    await tap(nine);await rotate(portrait);await rotate(wide);await tap(nine);
+    await finishPace();
+    assert.ok(await evaluate(`currentGame===aiSession&&aiSession.wait.type==='call'&&aiSession.log.length===1`));
+    const btn=`.actions button[data-key="${action}"]`;
+    await tap(btn);await tap(btn);
+    if(action==='chi'){
+      await rotate(portrait);await rotate(small);
+      assert.ok(await evaluate(`aiSession.comboPick.list.length===2`));
+      await tap('.combo-btn .tile');
+    }
+    await finishPace();
+    assert.ok(await evaluate(`aiSession.game._model.shoupai[aiSession.myL()]._fulou.length===1`),action);
+    await tap('.cb-acts button:last-child');
+    assert.equal(await evaluate('aiSession.wait.type'),'call');
+  }
+  await startHand(98311,'23456789m123p55s1z');
+  await rotate([915,412]);await tap('.actions .riichi');await rotate(wide);
+  assert.ok(await evaluate('aiSession.riichiArmed'));
+  await tap('.hand .riichi-hint');await tap('.hand .riichi-hint');await finishPace();
+  await tap('.cb-acts button:first-child');await rotate(portrait);await rotate(small);
+  assert.ok(await evaluate(`aiSession.showDetail&&!!document.querySelector('.card .result')`));
+  await tap('.card .head .btn:last-child');
+  await tap('[data-key="ron"]');await tap('[data-key="ron"]');await finishPace();
+  await rotate(portrait);await rotate(wide);
+  assert.ok(await evaluate(`currentGame===aiSession&&aiSession.wait.type==='round_end'&&document.querySelector('.card').textContent.includes('37000')`));
+  await tap('.card .head .btn:nth-last-child(2)');await rotate(small);await tap('.mini .btn');
+  assert.ok(await evaluate(`document.querySelector('.card').textContent.includes('12000')`));
+  // 同样的窗口尺寸，桌面鼠标环境应继续使用原来的纵向排列。
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await send('Emulation.setDeviceMetricsOverride',{width:844,height:320,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate(`getComputedStyle(document.querySelector('.app')).display`),'flex');
 });

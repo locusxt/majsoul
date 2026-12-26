@@ -200,7 +200,8 @@ async function mobilePage(t,serve){
       const report=msg=>parent.document.querySelector('output').textContent=msg;
       (${checkPage.toString()})().then(()=>report('ok'),e=>report(e.stack));
     </script></body>`));
-    if(['/hands.json','/tiles.js','/majiang.min.js'].includes(req.url))return send(req.url.endsWith('.js')?'application/javascript':'application/json',fs.readFileSync(path.join(site,req.url)));
+    if(req.url==='/score.css')return send('text/css',fs.readFileSync(path.join(site,'score.css')));
+    if(['/hands.json','/tiles.js','/majiang.min.js','/score.js'].includes(req.url))return send(req.url.endsWith('.js')?'application/javascript':'application/json',fs.readFileSync(path.join(site,req.url)));
     res.writeHead(404);res.end();
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -288,6 +289,33 @@ function checkRivers(){
   }
 }
 
+function touchControls(send,evaluate){
+  async function tap(selector){
+    const point=await evaluate(`(async()=>{
+      const selector=${JSON.stringify(selector)};
+      document.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
+      await new Promise(r=>requestAnimationFrame(r));
+      // 回放逐帧替换整层。滚动完成后才取当前节点，若已自然播完则无需跳过。
+      if(selector==='.pace-layer'&&!aiPace)return null;
+      const el=document.querySelector(selector);
+      if(!el) throw Error('缺少 '+selector);
+      const b=el.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
+      const hit=document.elementFromPoint(x,y);
+      if(!el.contains(hit))throw Error(selector+' 被遮挡 '+hit?.outerHTML.slice(0,100));
+      return {x,y};
+    })()`);
+    if(!point)return;
+    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+  }
+  async function finishPace(){
+    if(await evaluate('!!aiPace'))await tap('.pace-layer');
+    assert.equal(await evaluate('aiSession.presenting'),false);
+  }
+  return {tap,finishPace};
+}
+
 test('Chrome 手动横屏、旋转、触摸落点及错题与 AI 牌局状态',{timeout:60000},async t=>{
   const {send,base,evaluate}=await mobilePage(t);
   const portrait=[390,844,0,34,47], wide=[844,320,47,21], small=[568,260];
@@ -329,29 +357,7 @@ test('Chrome 手动横屏、旋转、触摸落点及错题与 AI 牌局状态',{
       }
     })()`);
   }
-  async function tap(selector){
-    const point=await evaluate(`(async()=>{
-      const selector=${JSON.stringify(selector)};
-      document.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
-      await new Promise(r=>requestAnimationFrame(r));
-      // 回放逐帧替换整层。滚动完成后才取当前节点，若已自然播完则无需跳过。
-      if(selector==='.pace-layer'&&!aiPace)return null;
-      const el=document.querySelector(selector);
-      if(!el) throw Error('缺少 '+selector);
-      const b=el.getBoundingClientRect(),x=b.x+b.width/2,y=b.y+b.height/2;
-      const hit=document.elementFromPoint(x,y);
-      if(!el.contains(hit))throw Error(selector+' 被遮挡 '+hit?.outerHTML.slice(0,100));
-      return {x,y};
-    })()`);
-    if(!point)return;
-    await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
-    await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
-  }
-  async function finishPace(){
-    if(await evaluate('!!aiPace'))await tap('.pace-layer');
-    assert.equal(await evaluate('aiSession.presenting'),false);
-  }
+  const {tap,finishPace}=touchControls(send,evaluate);
   let visit=0;
   async function load(hash=''){
     await send('Page.navigate',{url:`${base}/landscape?visit=${++visit}${hash}`});
@@ -526,14 +532,89 @@ test('Chrome 手动横屏、旋转、触摸落点及错题与 AI 牌局状态',{
   assert.equal(await evaluate(`getComputedStyle(document.querySelector('.app')).display`),'flex');
 });
 
-test('Chrome 离线页面保持自身版本，升级缓存后保留两种学习记录',{timeout:45000},async t=>{
+test('Chrome 算点：触屏答题、重练、横竖切换、实战跳过与查看结算',{timeout:60000},async t=>{
+  const {send,base,evaluate:js}=await mobilePage(t);
+  const {tap,finishPace}=touchControls(send,js);
+  async function size(width,height){
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+    await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))');
+  }
+  async function load(id){
+    await send('Page.navigate',{url:base+'/landscape?score='+id+'#score'});
+    await js(`(async()=>{
+      for(let i=0;i<100;i++){
+        if(document.querySelector('#score-submit')&&window.KobalabMajiang&&hands.length)return;
+        await new Promise(r=>setTimeout(r,30));
+      }
+      throw Error(document.body.innerText.slice(0,300));
+    })()`);
+  }
+  async function fit(){
+    await js(`(()=>{
+      const body=document.querySelector('.sc-body');
+      if(!body)throw Error(document.body.innerText.slice(0,450));
+      if(body.scrollWidth>body.clientWidth+1)throw Error('横向溢出 '+body.scrollWidth+' / '+body.clientWidth);
+      for(const el of document.querySelectorAll('.sc-nav button,#landscape,#version,.sc-tiles .tile,.sc-indicators .tile,.score-field,#score-submit')){
+        const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        if(!r.width||!el.contains(hit)||r.top<0||r.bottom>innerHeight||r.left<0||r.right>innerWidth)
+          throw Error(el.outerHTML.slice(0,80)+' 越界或被遮挡 '+JSON.stringify(r));
+      }
+      if(document.querySelector('#score-room input,.sc-board .dora,.sc-review')||document.body.innerText.includes('基本点'))throw Error('答题前显示解析或系统键盘');
+    })()`);
+  }
+  async function fill(){
+    const values=await js('activeScore().fields.map(f=>String(f.value))');
+    for(const [i,v] of values.entries()){
+      await tap('.score-field:nth-child('+(i+1)+')');
+      for(const digit of v)await tap('[data-digit="'+digit+'"]');
+    }
+    await tap('#score-submit');
+    assert.ok(await js(`document.querySelector('.sc-review').innerText.includes('回答正确')`));
+  }
+  await size(320,568);await load(1);
+  assert.equal(await js('scoreRound.level'),0);
+  await tap('.sc-levels button:nth-child(2)');await tap('[data-digit="0"]');await tap('#score-submit');
+  assert.equal(await js(`document.querySelector('#score-note').textContent`),'请填写总符数');
+  await tap('[data-digit="0"]');await tap('#score-submit');
+  assert.ok(await js(`document.querySelector('.sc-review').innerText.includes('你填 0')&&scoreBook.misses.length===1`));
+  const missed=await js('scoreRound.q.hand');await tap('#score-next');await load(2);
+  await tap('#score-retry');assert.equal(await js('scoreRound.q.hand'),missed);
+  await fill();assert.equal(await js('scoreBook.misses.length'),0);
+  await tap('#score-focus');await tap('[data-topic="child"]');
+  assert.deepEqual(await js('scoreRound.fields.map(f=>f.label)'),['另两子家各付','庄家付']);
+  await js(`scoreRound=makeScoreRound({hand:'m123456p33678s45s3',menfeng:1,zhuangfeng:0,from:null,
+    baopai:['z4'],fubaopai:[],changbang:0,lizhibang:0},2);renderScore()`);
+  await fit();await tap('[data-digit="4"]');await tap('[data-digit="00"]');await tap('#landscape');await fit();
+  assert.equal(await js('scoreRound.values[0]'),'400');
+  await size(844,390);await fit();await size(568,260);await fit();
+  await tap('.score-field:nth-child(2)');await tap('[data-digit="7"]');await tap('[data-digit="00"]');await tap('#score-submit');
+  assert.ok(await js(`scoreRound.correct&&document.querySelector('.sc-review').innerText.includes('进位到 700')`));
+  await tap('#score-next');await size(390,844);await tap('#landscape');await fit();
+  await tap('.sc-nav button:first-of-type');await tap('#score-mode');await tap('.sc-nav button:last-child');
+  assert.equal(await js(`document.querySelector('#score-toggle').getAttribute('aria-pressed')`),'false');
+  await tap('#landscape');await tap('#menu-toggle');await tap('#score-toggle');
+  assert.ok(await js(`scoreBook.afterWin`));await tap('#menu-toggle');await tap('#score-mode');
+  await load(3);assert.ok(await js('scoreBook.afterWin'));await tap('.sc-nav button:last-child');
+  for(const skip of [true,false]){
+    await js(`newAiSession('mid',parseMpsz('123456789m123p55s').tiles);renderAll()`);
+    const before=await js('[aiState.wins,scoreBook.tries]');
+    const tsumo='.actions button[data-key="tsumo"]';
+    await tap(tsumo);await tap(tsumo);await finishPace();await fit();
+    assert.ok(await js(`!!aiSession.scoreQuiz&&!/天和|役满|48000|16000/.test(document.body.innerText)`));
+    if(skip)await tap('.sc-skip');else{await fill();await tap('#score-next')}
+    assert.deepEqual(await js(`[aiState.wins,scoreBook.tries,!!aiSession.scoreQuiz,aiSession.wait.type,document.body.innerText.includes('天和')]`),
+      [before[0]+1,before[1]+(skip?0:1),false,'round_end',true]);
+  }
+});
+
+test('Chrome 离线页面保持自身版本，升级缓存后保留三种学习记录',{timeout:45000},async t=>{
   const worker=fs.readFileSync(path.join(site,'sw.js'),'utf8');
   const version=worker.match(/majsoul-(v[\w.-]+)/)[1];
   let old=true,online=true;
   const {send,base,evaluate}=await mobilePage(t,(req,res,respond)=>{
     if(!online)return req.socket.destroy();
     const file=req.url==='/'?'index.html':path.basename(req.url);
-    const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.json':'application/json',
+    const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json',
       '.png':'image/png','.webmanifest':'application/manifest+json'}[path.extname(file)];
     const full=path.join(site,file);
     if(!mime||!fs.existsSync(full)){res.writeHead(404);return res.end()}
@@ -556,14 +637,15 @@ test('Chrome 离线页面保持自身版本，升级缓存后保留两种学习�
   await send('Page.navigate',{url:base+'/'});
   await waitFor('v14');
   await evaluate(`localStorage.setItem('mj-cuoti-v1',JSON.stringify({[hands[0].id]:{tries:3,ok:2,streak:2}}));
-    localStorage.setItem('mj-ai-v1',JSON.stringify({tries:17,ok:14}));landscape.click()`);
+    localStorage.setItem('mj-ai-v1',JSON.stringify({tries:17,ok:14}));landscape.click();
+    scoreBook.level=1;scoreBook.tries=8;scoreBook.ok=6;saveScore()`);
   async function reloadOffline(expected){
     online=false;
     await evaluate('window.beforeReload=true');
     await send('Page.reload');
     await waitFor(expected);
     assert.deepEqual(await evaluate(`(async()=>[!!window.beforeReload,rec(hands[0].id).streak,aiState.tries,
-      landscape.getAttribute('aria-pressed'),(await (await caches.open('majsoul-${expected}')).keys()).length])()`),[false,2,17,'true',8]);
+      landscape.getAttribute('aria-pressed'),(await (await caches.open('majsoul-${expected}')).keys()).length])()`),[false,2,17,'true',10]);
   }
   old=false;
   await reloadOffline('v14');
@@ -571,5 +653,7 @@ test('Chrome 离线页面保持自身版本，升级缓存后保留两种学习�
   await evaluate('navigator.serviceWorker.ready.then(r=>r.update());true');
   await waitFor(version);
   await reloadOffline(version);
+  assert.deepEqual(await evaluate(`setMode('score');[scoreBook.tries,scoreBook.ok,scoreRound.level,
+    document.querySelectorAll('.score-field').length,getComputedStyle(document.querySelector('.sc-pad')).display]`),[8,6,1,2,'grid']);
   assert.ok(await evaluate(`setMode('ai');!!aiSession&&!!window.TILE_SVG&&!!document.querySelector('.hand .tile')`));
 });

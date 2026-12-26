@@ -549,6 +549,7 @@ h1{order:-2}
 
 @media (prefers-reduced-motion:reduce){button.tile{transition:none}.tile.dora::after{animation:none;background-position:50% 0}}
 </style>
+<link rel="stylesheet" href="score.css">
 
 <div class="viewport"><div class="view">
 <div class="app">
@@ -559,13 +560,15 @@ h1{order:-2}
       <button type="button" id="coach-toggle" aria-expanded="false" aria-controls="coachbar">教练</button>
     </div>
     <div id="table-menu">
-      <h1><span class="modetitle" id="modetitle">雀魂错题本</span><button type="button" class="modesw" id="modesw">⇄ AI 实战</button></h1>
+      <h1><span class="modetitle" id="modetitle">雀魂错题本</span><button type="button" class="modesw" id="modesw">⇄ AI 实战</button><button type="button" class="modesw" id="score-mode">算点训练</button></h1>
       <div class="stats" id="statsbar"><span><b id="s-total">–</b>题</span><span><b id="s-ok">–</b>已掌握</span><span><b id="s-todo">–</b>待练</span><span><b id="s-rate">–</b>累计正确率</span></div>
       <p class="prompt" id="prompt"></p>
       <div class="chips"><span class="chips" id="filters" role="group" aria-label="题目范围"></span><button class="chip" type="button" id="listbtn">题目列表</button><button class="chip next" type="button" id="nextbtn">换一题</button></div>
+      <button type="button" id="score-toggle" aria-pressed="false" hidden>和牌后先算点 · 关</button>
       <div id="table-copy"></div>
     </div>
   </header>
+  <section id="score-room" hidden aria-label="算点训练"></section>
   <main class="main">
     <section class="stage" id="stage"><div class="empty">正在读取题库…</div></section>
     <div class="coachbar" id="coachbar" hidden></div>
@@ -583,6 +586,7 @@ h1{order:-2}
 </div></div>
 <script src="tiles.js"></script>
 <script src="majiang.min.js"></script>
+<script src="score.js"></script>
 <script>
 const FILE={E:'Ton',S:'Nan',W:'Shaa',N:'Pei',P:'Haku',F:'Hatsu',C:'Chun'}, SUITF={m:'Man',p:'Pin',s:'Sou'};
 const NAME_SUIT={m:'万',p:'饼',s:'索'}, NAME_HON={E:'东',S:'南',W:'西',N:'北',P:'白',F:'发',C:'中'};
@@ -663,7 +667,7 @@ function drawNext(){
 }
 
 const INIT_HASH=location.hash;
-let mode=(INIT_HASH==='#ai'||INIT_HASH==='#eff'||INIT_HASH==='#def')?'ai':'cuoti';
+let mode=INIT_HASH==='#score'?'score':(INIT_HASH==='#ai'||INIT_HASH==='#eff'||INIT_HASH==='#def')?'ai':'cuoti';
 let aiPreset=(INIT_HASH==='#def')?'def':'mid';
 const AI_PRESETS=[['mid','随机中盘'],['def','安牌残局'],['east','东风战']];
 let aiSession=null;
@@ -1682,6 +1686,7 @@ function createAiGameEngine(S, rule, seed){
         shanPai:[...shan._pai]
       };
     }
+    S.scoreQuiz=null;
     S.preScores=[...m.defen];
     S.stepReplies=[];
     S.postRiichi=[[],[],[],[]];
@@ -1766,7 +1771,11 @@ function pumpAiGame(S){
         if(st==='hule'){
           const kLog=g._paipu.log[g._paipu.log.length-1]||[];
           const hules=kLog.filter(e=>e.hule).map(e=>e.hule);
-          if(hules.some(h=>h.l===myL)) aiState.wins++;
+          const ownWin=hules.find(h=>h.l===myL);
+          if(ownWin){
+            aiState.wins++;
+            if(scoreBook.afterWin) S.scoreQuiz=aiScoreQuiz(S,ownWin);
+          }
           if(hules.some(h=>h.baojia===myL)) aiState.dealIns++;
         }
         saveAi();
@@ -2336,6 +2345,7 @@ function restoreAiPath(S,seed,replies){
 function rewindAiToCheckpoint(cpIdx, targetFb=null){
   const S=aiSession;
   if(!S||!S.roundSeed||cpIdx==null) return;
+  S.scoreQuiz=null;
   stopAiPacing();
   const seed=S.roundSeed;
   // 连续悔棋不能缩短复习区间；原来停留的待选手尚未提交，仍算首次。
@@ -2470,7 +2480,7 @@ function playAiCallAction(kind, meldArg){
 
 function advanceAiRound(){
   const S=aiSession;
-  if(!S||S.presenting||!S.wait||S.wait.type!=='round_end') return;
+  if(!S||S.presenting||S.scoreQuiz||!S.wait||S.wait.type!=='round_end') return;
   if(S.preset==='east'){
     commitAiStep(S, {});
     pumpAiGame(S);
@@ -3059,13 +3069,17 @@ function renderAiStage(main, st, pr){
 function setMode(m){
   stopAiPacing();
   mode=m; sel=null; hlKey=null; cardOpen=(m!=='ai');
-  try{history.replaceState(null,'',m==='ai'?(aiPreset==='def'?'#def':'#ai'):'#')}catch(e){}
+  try{history.replaceState(null,'',m==='score'?'#score':m==='ai'?(aiPreset==='def'?'#def':'#ai'):'#')}catch(e){}
   if(m==='ai'&&!aiSession) newAiSession(aiPreset);
   if(m==='cuoti'&&!curId) drawNext();
   renderAll();
 }
 
 function renderModeHeader(){
+  const toggle=document.getElementById('score-toggle');
+  toggle.hidden=mode!=='ai';
+  toggle.setAttribute('aria-pressed',scoreBook.afterWin);
+  toggle.textContent='和牌后先算点 · '+(scoreBook.afterWin?'开':'关');
   const sw=document.getElementById('modesw');
   if(mode==='ai'){
     document.getElementById('modetitle').textContent='AI 实战';
@@ -3470,6 +3484,7 @@ document.getElementById('stage').addEventListener('click',()=>{
 });
 const fmtP=p=>p==null?'—':p>=1?'100%':p>=.995?'>99%':p<.005?(p>0?'<1%':'0%'):Math.round(p*100)+'%';
 function next(){
+  if(activeScore()) return aiPace?finishAiPacing():scoreNext();
   if(mode==='ai'){
     if(aiPace) stopAiPacing();
     if(aiSession&&aiSession.preset==='east'&&aiSession.wait&&aiSession.wait.type==='round_end') advanceAiRound();
@@ -3546,7 +3561,7 @@ function renderResult(q){
 }
 function fitStage(){
   const main=document.querySelector('.main'), st=document.getElementById('stage'), cb=document.getElementById('coachbar');
-  if(!main||!st||main.closest('.table-view')) return;
+  if(!main||!st||main.closest('.table-view,.scoring')) return;
   const w=main.clientWidth, rawH=main.clientHeight;
   if(!w||!rawH) return;
   const portrait=window.innerWidth<=window.innerHeight;
@@ -3601,7 +3616,23 @@ viewport.addEventListener('click',e=>{
   if(e.target.closest('button')||!e.target.closest('#table-menu,#coachbar')) setPanel();
 },true);
 
-function renderAll(){renderStats(); renderFilters(); renderStage(); renderIndex(); fitStage()}
+function renderAll(){
+  const room=document.getElementById('score-room'), scoring=mode==='score'||(mode==='ai'&&!!aiSession?.scoreQuiz);
+  document.querySelector('.app').classList.toggle('scoring',scoring);
+  room.hidden=!scoring;
+  if(scoring){
+    setPanel();
+    document.getElementById('sheet').hidden=true;
+    if(mode==='score'&&!scoreRound) scoreRound=newScoreRound('all',true);
+    renderScore(); return;
+  }
+  room.replaceChildren();
+  renderStats(); renderFilters(); renderStage(); renderIndex(); fitStage();
+}
+document.getElementById('score-mode').onclick=()=>setMode('score');
+document.getElementById('score-toggle').onclick=()=>{
+  scoreBook.afterWin=!scoreBook.afterWin; saveScore(); renderModeHeader();
+};
 document.getElementById('clear-eff').onclick=()=>{
   aiState.mistakes=[]; saveAi(); renderAll();
 };
@@ -3624,6 +3655,7 @@ document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;
   const sh=document.getElementById('sheet');
+  if(activeScore()&&!aiPace){scoreKeydown(e);return}
   if(e.key==='Escape'){
     if(viewport.dataset.panel){setPanel(); return}
     if(!sh.hidden){sh.hidden=true; return}

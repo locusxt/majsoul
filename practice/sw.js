@@ -1,5 +1,5 @@
 const CACHE = 'majsoul-dev';
-const CORE = ['./', './index.html', './hands.json', './tiles.js', './majiang.min.js', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CORE = ['./', './index.html', './hands.json', './tiles.js', './majiang.min.js', './score.js', './score.css', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

@@ -19,7 +19,7 @@ head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
 sw_reg="<script>if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!r){r=true;location.reload()}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(x=>x.update()).catch(()=>{});}</script>"
 html=head+page+sw_reg+'</body></html>'
-for fn in ('hands.json','tiles.js','majiang.min.js','manifest.webmanifest','icon-180.png','icon-512.png'):
+for fn in ('hands.json','tiles.js','majiang.min.js','score.js','score.css','manifest.webmanifest','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
 

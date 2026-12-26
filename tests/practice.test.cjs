@@ -12,11 +12,12 @@ const bindings = source.indexOf("if(typeof ResizeObserver");
 assert.ok(bindings > 0);
 new vm.Script(source); // also check the DOM startup code for syntax errors
 
-function app(){
+function app(store=new Map()){
   const context = vm.createContext({window:{},location:{hash:''},matchMedia:()=>({matches:false}),
     document:{getElementById:()=>({addEventListener(){}})},console,
-    localStorage:{getItem:()=>null,setItem(){}},clearTimeout,assert,questions:hands});
+    localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},clearTimeout,assert,questions:hands});
   vm.runInContext(engine,context);
+  vm.runInContext(read('score.js'),context);
   vm.runInContext(source.slice(0,bindings),context);
   vm.runInContext(`renderAll=()=>{}; renderStage=()=>{};
     let seed=98311; Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -453,6 +454,7 @@ test('暗杠与九种九牌保留操作提示和检查点，不把策略选择�
 
 
 test('先碰再加杠，原本无役的手牌可抢杠和',()=>app()(firstTurn+`
+  scoreBook.afterWin=true;
   const S=opening('m23p456s123789z55','z1',['m1','m1'],['z2','m1','z3','z4','z6','m1']);
   const g=S.game;
   function step(l,reply){
@@ -471,6 +473,7 @@ test('先碰再加杠，原本无役的手牌可抢杠和',()=>app()(firstTurn+`
   assert.equal(S.wait.isAnkan,false);assert.ok(S.wait.canRon&&S.wait.isChankan);
   playAiCallAction('ron');assert.equal(S.wait.kind,'hule');
   assert.ok(g._paipu.log.at(-1).at(-1).hule.hupai.some(y=>y.name==='槍槓'));
+  assert.ok(S.scoreQuiz.q.qianggang);assert.equal(scoreHand(S.scoreQuiz.q).result.defen,S.scoreQuiz.fields[0].value);
 `));
 
 
@@ -495,4 +498,194 @@ test('东风战从非庄家打到终局，跨局换庄时分数按玩家结转',
   }
   assert.equal(S.wait.type,'match_end');assert.equal(aiState.eastMatches,1);
   assert.equal(S.game._paipu.defen.reduce((x,y)=>x+y),100000);
+`));
+
+// 固定牌例的番、符和付款独立列出，不通过被测函数计算期望值。
+const scoreFixture=`
+  const pin='m123456p33678s45s3',red='m234067p22678s34s5',kan='m234p34s66p5,m888+,z1111';
+  const question=(hand,extra={})=>({hand,menfeng:1,zhuangfeng:0,from:2,baopai:['z3'],fubaopai:[],changbang:0,lizhibang:0,...extra});
+  const reach={lizhi:1,fubaopai:['z2']};
+  function known(hand,extra,han,fu,pay,why){
+    const q=question(hand,extra),round=makeScoreRound(q,2),scored=round.scored,r=scored.result;
+    assert.deepEqual([r.fanshu,r.fu,...round.fields.map(f=>f.value)],[han,fu,...pay],JSON.stringify(q));
+    assert.equal(bestScoreForm(q,scored).fu,fu);
+    const text=scoreExplanation(q,scored).flat().join(' ');
+    assert.ok(text.includes(why),why+' / '+text);
+    return r;
+  }
+`;
+
+test('算点：庄闲荣和、自摸、分别进位、本场与供托',()=>app()(scoreFixture+`
+  known(pin,{},1,30,[1000],'门清荣和');
+  known(pin,{menfeng:0},1,30,[1500],'放铳者付');
+  known(pin,{from:null},2,20,[400,700],'平和自摸不加符');
+  known(pin,{from:null,menfeng:0},2,20,[700],'每家付');
+  const ts=known(pin,{from:null,changbang:2,lizhibang:3},2,20,[600,900],'另领供托 3000');
+  assert.deepEqual(ts.fenpei,[-900,5100,-600,-600]);
+  const ron=known(pin,{changbang:2,lizhibang:1},1,30,[1600],'加本场 600');
+  assert.deepEqual(ron.fenpei,[0,2600,-1600,0]);
+`));
+
+test('算点：不切上满贯、杠宝、赤牌、里宝、一发、最高点拆法与各档封顶',()=>app()(scoreFixture+`
+  known(red,reach,4,30,[7700],'赤宝牌 1 番');
+  known(red,{...reach,menfeng:0},4,30,[11600],'不切上');
+  known(kan,{baopai:['s5','z3']},3,60,[7700],'东暗杠 +32');
+  known(kan,{baopai:['s5','z3'],menfeng:0,zhuangfeng:1},3,60,[11600],'8万明刻 +2');
+  known(kan,{baopai:['s5','m1']},4,60,[8000],'满贯');
+  known(red,{...reach,yifa:true},5,30,[8000],'一发');
+  known(red,{lizhi:1,baopai:['p5'],fubaopai:['s4']},6,30,[12000],'里宝牌 1 番');
+  const many='m1122334455667m7';
+  known(many,{},10,30,[16000],'两杯口');
+  known(many,reach,11,30,[24000],'三倍满');
+  known(many,{lizhi:1,fubaopai:['m1']},13,30,[32000],'累计役满');
+  assert.ok(scoreHand(question(many)).forms.some(f=>f.length===7));
+  assert.equal(scoreHand(question('m123p34566s34s5,m678-',{baopai:['p5']})),null,'仅有宝牌无役');
+`));
+
+test('算点：七对、边嵌单骑、双风、明暗刻杠、包牌与双倍役满',()=>app()(scoreFixture+`
+  known('m1133p5577s2299z4z4',{baopai:['z4']},2,25,[1600],'七对子固定 25');
+  known('m345p23466s34s5,m678-',{},1,30,[1000],'副露荣和最低');
+  known('m123456789p77s13s2',{},2,40,[2600],'嵌张 +2');
+  known('m456p22345678s12s3',reach,1,40,[1300],'边张 +2');
+  known('m123p345s678z1z1,z555+',{menfeng:0},1,30,[1500],'场风雀头 +2，自风雀头 +2，单骑 +2');
+  known('m222p456s12355z55z5',{},1,40,[1300],'白荣和成刻按明刻 +4');
+  known('m222p456s12355z55z5',{from:null},2,40,[700,1300],'白暗刻 +8');
+  known('m333p66s34s5,z7777-,p234-',{baopai:['z3','m7']},1,40,[1300],'中明杠 +16');
+  known('m123p678s22z66z6,s4444',{baopai:['z3','p2']},1,50,[1600],'4索暗杠 +16');
+  const double=makeScoreRound(question('m111333p444s888z2z2'),2);
+  assert.equal(double.scored.result.damanguan,2);assert.equal(double.fields[0].value,64000);
+  const pao=makeScoreRound(question('m11p34p5,z555+,z666=,z777-',{changbang:2}),2);
+  assert.deepEqual(pao.fields.map(f=>[f.label,f.value]),[['东家付',16000],['西家付',16600]]);
+  assert.ok(scoreExplanation(pao.q,pao.scored).flat().join('').includes('各付一半'));
+`));
+
+test('算点：固定种子 3000 题逐张核对库存、状态、宝牌和四家账目',()=>app()(`
+  const {Majiang:M}=window.KobalabMajiang,seen=new Set(),counts=[0,0,0,0];
+  for(let i=0;i<3000;i++){
+    const first=i<100,q=generateScore('all',first),scored=scoreHand(q),r=scored.result;
+    const sp=M.Shoupai.fromString(q.hand),kans=sp._fulou.filter(m=>m.match(/[0-9]/g).length===4).length;
+    const tiles=[];
+    for(const [,s,ds] of q.hand.matchAll(/([mpsz])([0-9+=-]+)/g))for(const n of ds.match(/[0-9]/g))tiles.push(s+n);
+    assert.equal(tiles.length,14+kans);assert.equal(sp._zimo.length,2);
+    assert.equal(q.baopai.length,1+kans);assert.equal(q.fubaopai.length,q.lizhi?1+kans:0);
+    assert.ok(!q.lizhi||sp.menqian);assert.ok(!q.yifa||q.lizhi&&!kans);
+    assert.ok(!q.lingshang||q.from==null&&/^[mpsz][0-9]{4}$/.test(sp._fulou.at(-1)));
+    assert.notEqual(q.from,q.menfeng);assert.equal(q.changbang+q.lizhibang,0);
+    const used={};
+    for(const p of [...tiles,...q.baopai,...q.fubaopai]){
+      const max=p[0]==='z'?4:p[1]==='0'?1:p[1]==='5'?3:4;
+      used[p]=(used[p]||0)+1;assert.ok(used[p]<=max,p+' / '+q.hand);
+    }
+    function bonus(inds){
+      return inds.reduce((sum,p)=>{
+        const n=Number(p[1])||5,next=p[0]+(n===(p[0]==='z'?7:9)?(p[0]==='z'?5:1):p==='z4'?1:n+1);
+        return sum+tiles.filter(t=>t.replace('0','5')===next).length;
+      },0);
+    }
+    const extra=bonus(q.baopai)+bonus(q.fubaopai)+tiles.filter(t=>t.endsWith('0')).length;
+    const normal=r.hupai.filter(y=>!y.name.endsWith('ドラ')).reduce((n,y)=>n+y.fanshu,0);
+    assert.ok(normal>0);assert.equal(r.fanshu,normal+extra);
+    assert.equal(bestScoreForm(q,scored)?.fu,r.fu,q.hand);
+    if(first)assert.ok(r.fanshu<=4&&r.fu<=40&&!q.yifa&&!kans);
+    const n=r.fanshu,b=n>=13?8000:n>=11?6000:n>=8?4000:n>=6?3000:Math.min(2000,r.fu*(4<<n));
+    const ledger=[0,0,0,0];
+    for(let l=0;l<4;l++){
+      if(l===q.menfeng||q.from!=null&&l!==q.from)continue;
+      const multiplier=q.from!=null?(q.menfeng?4:6):l&&q.menfeng?1:2;
+      ledger[l]=-100*Math.floor((b*multiplier+99)/100);ledger[q.menfeng]-=ledger[l];
+    }
+    assert.deepEqual(r.fenpei,ledger);assert.equal(r.defen,ledger[q.menfeng]);
+    counts[(q.from==null?2:0)+(q.menfeng===0?1:0)]++;seen.add(q.hand);
+  }
+  assert.ok(counts.every(n=>n>300));assert.ok(seen.size>150);
+  console.log('算点抽样，子荣/庄荣/子摸/庄摸',counts,'不同手牌码',seen.size);
+`));
+
+test('算点：分栏判错、本机恢复、轮换重练与薄弱专项不改旧进度',()=>{
+  const store=new Map([['mj-ai-v1','{"tries":17}'],['mj-cuoti-v1','{}']]);
+  app(store)(scoreFixture+`
+    assert.equal(scoreBook.afterWin,false);assert.equal(makeScoreRound(question(pin),0).fields.length,1);
+    const round=makeScoreRound(question(pin),1);round.values[0]='1';
+    assert.equal(checkScore(round),false);assert.equal(round.idx,1);assert.equal(scoreBook.tries,0);
+    round.values[1]='20';assert.ok(checkScore(round));assert.equal(checkScore(round),false);
+    assert.equal(scoreBook.weak.han.errors,0);assert.equal(scoreBook.weak.fu.errors,1);
+    for(const hand of [red,kan]){const bad=makeScoreRound(question(hand),2);bad.values=['0'];checkScore(bad)}
+  `);
+  app(store)(`
+    assert.equal(scoreBook.misses.length,3);const ids=new Set();
+    for(let i=0;i<3;i++){scoreRound=newScoreRound('review');ids.add(scoreRound.id)}
+    assert.equal(ids.size,3);scoreRound=newScoreRound('review');assert.equal(scoreRound.level,1);
+    scoreRound.values=['1','30'];checkScore(scoreRound);assert.equal(scoreBook.misses.length,2);
+    for(const topic of ['child','dealer','ron']){
+      const round=newScoreRound(topic);assert.equal(round.level,2);assert.equal(scoreKind(round.q),topic);
+    }
+    assert.equal(newScoreRound('fu').level,1);assert.equal(newScoreRound('han').level,0);
+  `);
+  assert.equal(store.get('mj-ai-v1'),'{"tries":17}');assert.equal(store.get('mj-cuoti-v1'),'{}');
+  assert.equal(JSON.parse(store.get('mj-score-v1')).ok,1);
+});
+
+test('实战算点：关闭、跳过和作答后连庄分数与实战次数一致，悔棋不重复计入',()=>{
+  function play(action){return app()(`
+    mode='ai';scoreBook.afterWin=${action!=='off'};
+    const wall=start('123456789m123p55s').roundSeed;
+    const S=aiSession=makeSessionBase('east');S.humanActive=true;
+    createAiGameEngine(S,window.KobalabMajiang.Majiang.rule({'場数':1}),{...wall,preset:'east',maxJushu:3});
+    pumpAiGame(S);const cp=S.stepReplies.length;playAiZimoAction('tsumo');
+    assert.equal(!!S.scoreQuiz,scoreBook.afterWin);
+    const snapshot=()=>JSON.stringify([S.game._model.defen,S.game._fenpei,S.game._paipu.log,S.stepReplies,aiState]);
+    const before=snapshot();
+    if(S.scoreQuiz){
+      assert.equal(S.scoreQuiz.q.tianhu,1);assert.equal(S.scoreQuiz.fields[0].value,16000);
+      advanceAiRound();assert.equal(S.wait.type,'round_end');
+      if('${action}'==='answer'){S.scoreQuiz.values=['16000'];checkScore(S.scoreQuiz);assert.ok(S.scoreQuiz.correct)}
+      scoreNext();scoreNext();assert.equal(snapshot(),before);
+    }
+    assert.equal(scoreBook.tries,${Number(action==='answer')});
+    if('${action}'==='undo'){
+      rewindAiToCheckpoint(cp);playAiZimoAction('tsumo');assert.ok(!S.scoreQuiz);assert.equal(aiState.wins,1);
+    }
+    advanceAiRound();const g=S.game;assert.equal(g._model.jushu,0);assert.equal(g._model.changbang,1);
+    assert.deepEqual(g._model.defen,[73000,9000,9000,9000]);assert.equal(aiState.rounds,1);
+    JSON.stringify([g._model.defen,g._model.jushu,g._model.changbang,S.wait.type,aiState.wins]);
+  `)}
+  const expected=play('off');for(const action of ['skip','answer','undo'])assert.equal(play(action),expected);
+});
+
+test('实战算点：真实双立直荣和的供托与里宝可从错题恢复',()=>app()(`
+  mode='ai';scoreBook.afterWin=true;
+  const S=start('23456789m123p55s1z');S.riichiArmed=true;playAiDiscard('E','d');playAiCallAction('ron');
+  const round=S.scoreQuiz,hu=S.game._paipu.log.at(-1).at(-1).hule;
+  assert.equal(round.q.lizhi,2);assert.equal(round.q.lizhibang,1);assert.equal(round.q.from,3);
+  assert.deepEqual(round.q.fubaopai,hu.fubaopai);assert.equal(hu.fenpei[0],13000);
+  assert.equal(round.fields[0].value,12000);round.values=['13000'];checkScore(round);scoreNext();
+  const saved=newScoreRound('review');assert.deepEqual(saved.scored.result.fenpei,hu.fenpei);
+  assert.equal(saved.fields[0].value,12000);assert.deepEqual(saved.scored.result.hupai,hu.hupai);
+`));
+
+
+test('实战算点：双荣只按本人那笔收付出题，旁观他家和牌不出题',()=>app()(`
+  const {Majiang:M}=window.KobalabMajiang;scoreBook.afterWin=true;
+  for(const seat of [1,2,3]){
+    const S=aiSession=makeSessionBase('east'),rule=M.rule({'場数':1}),wall=new M.Shan(rule);
+    S.initQijia=4-seat;S.humanActive=true;createAiGameEngine(S,rule,null);
+    const g=S.game,m=g._model,pool=wall._pai.slice();
+    const waiting=['m123456p34s67899','m456789p34s22345'].flatMap(hand=>parseKobaShoupai(hand).hand.map(toKoba));
+    for(const p of waiting.concat('p5')){const i=pool.indexOf(p);assert.ok(i>=0);pool.splice(i,1)}
+    const deal=[...pool.splice(0,13),...waiting,...pool.splice(0,13),'p5'];
+    wall._pai=pool.concat(deal.reverse());wall._baopai=[pool[4]];wall._fubaopai=[pool[9]];
+    m.changbang=2;m.lizhibang=1;m.defen[0]-=1000;
+    g.qipai(wall);commitAiStep(S);assert.equal(S.myL(),seat);
+    g._reply=[{},{},{},{}];g._reply[m.player_id[0]]={dapai:'p5_'};commitAiStep(S);
+    g._reply=[{},{},{},{}];for(const l of [1,2])g._reply[m.player_id[l]]={hule:'-'};
+    commitAiStep(S);pumpAiGame(S);
+    const wins=g._paipu.log.at(-1).filter(e=>e.hule).map(e=>e.hule);
+    assert.deepEqual(wins.map(h=>h.l),[1,2]);
+    if(seat===3){assert.equal(S.scoreQuiz,null);continue}
+    const {q,fields}=S.scoreQuiz;
+    assert.deepEqual([q.changbang,q.lizhibang],seat===1?[2,1]:[0,0]);
+    assert.equal(fields[0].value,wins[seat-1].defen+(seat===1?600:0));
+    assert.deepEqual(scoreHand(q).result.fenpei,wins[seat-1].fenpei);
+  }
+  assert.equal(aiState.wins,2);assert.equal(aiState.rounds,3);
 `));

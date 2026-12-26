@@ -1,6 +1,7 @@
 """把错题本打包成静态网站（GitHub Pages 用）：site/index.html + hands.json + tiles.js + tiles/。
 用法: python tools/build_site.py [输出目录，默认 site]"""
-import os,shutil,sys
+import hashlib,os,shutil,sys
+from pathlib import Path
 root=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'); src=os.path.join(root,'practice')
 out=sys.argv[1] if len(sys.argv)>1 else os.path.join(root,'site')
 shutil.rmtree(out,ignore_errors=True); os.makedirs(out)
@@ -17,9 +18,26 @@ head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<link rel="icon" type="image/png" href="icon-180.png">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
 sw_reg="<script>if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!r){r=true;location.reload()}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(x=>x.update()).catch(()=>{});}</script>"
-open(os.path.join(out,'index.html'),'w',encoding='utf-8').write(head+page+sw_reg+'</body></html>')
-for fn in ('hands.json','tiles.js','majiang.min.js','manifest.webmanifest','sw.js','icon-180.png','icon-512.png'):
+html=head+page+sw_reg+'</body></html>'
+for fn in ('hands.json','tiles.js','majiang.min.js','manifest.webmanifest','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
-open(os.path.join(out,'.nojekyll'),'w').close()
-print('site →',os.path.abspath(out))
+
+# 页面与离线缓存共用构建号。相同内容可本地复现，Pages 重发同一内容也有独立编号。
+worker=Path(src,'sw.js').read_text(encoding='utf-8')
+digest=hashlib.sha256((html+worker).encode())
+for asset in sorted(Path(out).rglob('*')):
+    if asset.is_file():
+        digest.update(asset.relative_to(out).as_posix().encode())
+        digest.update(hashlib.sha256(asset.read_bytes()).digest())
+version='v15-'+digest.hexdigest()[:8]
+if os.getenv('GITHUB_RUN_NUMBER'):
+    version+='.'+os.environ['GITHUB_RUN_NUMBER']
+    if os.getenv('GITHUB_RUN_ATTEMPT','1')!='1':
+        version+='.'+os.environ['GITHUB_RUN_ATTEMPT']
+if html.count('>dev</span>')!=1 or worker.count('majsoul-dev')!=1:
+    raise ValueError('构建版本占位符缺失或重复')
+Path(out,'index.html').write_text(html.replace('>dev</span>',f'>{version}</span>'),encoding='utf-8')
+Path(out,'sw.js').write_text(worker.replace('majsoul-dev','majsoul-'+version),encoding='utf-8')
+Path(out,'.nojekyll').touch()
+print('site',version,'→',os.path.abspath(out))

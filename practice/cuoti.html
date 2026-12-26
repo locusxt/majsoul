@@ -1302,6 +1302,8 @@ function checkOpenHandHasYakuRoute(S, spOpen){
     for(const su of ['m','p','s','z']) for(let n=1;n<spOpen._bingpai[su].length;n++) if(spOpen._bingpai[su][n]>=2) sets++;
     if(sets>=4) return true;
   }
+  // 开局代打时的快速估值只看牌形和进张，不能用来证明有役。
+  if(!S.humanActive) return false;
   // 5) 全带幺 / 一气通贯 / 三色同顺高完成度（交给 AI 估值兜底：若 eval_shoupai >= 320 说明存在合法役路线）
   const ev=S.coach.eval_shoupai(spOpen, S.coach._suanpai.get_paishu())||0;
   return ev>=320;
@@ -2127,6 +2129,117 @@ function makeSessionBase(preset){
   };
 }
 
+function randomPracticeGame(preset){
+  const {Majiang}=window.KobalabMajiang;
+  const S=makeSessionBase(preset), rule=Majiang.rule({'場数':2});
+  S.initQijia=Math.floor(Math.random()*4);
+  createAiGameEngine(S, rule, null);
+  const m=S.game._model;
+  m.zhuangfeng=Math.random()<0.65?0:1;
+  m.jushu=Math.floor(Math.random()*4);
+  m.changbang=Math.random()<0.25?1:0;
+  if(Math.random()<0.55){
+    const deltas=[4000,1000,-2000,-3000];
+    // 安牌残局保留原有的随机序列。中盘用固定次数洗牌，避免各浏览器排序调用次数不同。
+    if(preset==='def') deltas.sort(()=>Math.random()-0.5);
+    else for(let i=deltas.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [deltas[i],deltas[j]]=[deltas[j],deltas[i]];
+    }
+    m.defen=deltas.map(d=>25000+d);
+  }
+  S.game.qipai();
+  return S;
+}
+
+// 只在代打阶段使用快速估值。att 每种牌只有一行，赤黑五、摸切与手切不会凑出多解。
+function evaluateMidStart(S){
+  const threats=liveThreats(S), sp=S.game._model.shoupai[S.myL()];
+  const att=analyzeLiveAttack(S,threats).rows, best=att[0];
+  if(att.length<2||best.s<0||best.s>2) return null;
+  const riichi=threats.some(t=>t.isRiichi);
+  // 副露后要有役种路线。听牌时直接看可荣和的余张，门清也可以靠立直取得役。
+  function viable(r){
+    if(r.furiten0||r.u<4) return false;
+    if(r.s===0) return r.ronTiles>0||(sp.menqian&&
+      (S.game.allow_lizhi()||[]).some(p=>base(fromKoba(p.slice(0,2)))===r.cut));
+    if(sp.menqian) return true;
+    const code=resolveDapaiCode(r.rawTile,0,S.game.get_dapai());
+    return code&&checkOpenHandHasYakuRoute(S,sp.clone().dapai(code));
+  }
+  if(!viable(best)) return null;
+  const fallback={mode:'fallback',threat:threats.length>0};
+  if(!threats.length){
+    if(best.s===0||best.u<8) return fallback;
+    // 快速估值对中张有额外权重。用实际最大进张做门槛，排除同进张白丢宝牌的选项。
+    const same=att.filter(r=>r.s===best.s), maxU=Math.max(...same.map(r=>r.u));
+    const near=same.filter(r=>r.u>=maxU*0.95&&!(r.isDora&&same.some(x=>!x.isDora&&x.u>=r.u))&&viable(r));
+    if(near.length<2) return fallback;
+    const first=near[0], value=near.find(r=>r.isDora!==first.isDora||r.isYaku!==first.isYaku);
+    return {mode:'strict',sub:value?'value':'efficiency',cut:first.cut,altCut:(value||near[1]).cut};
+  }
+  // 对手立直时只选能保持听牌的押引，避免用快速估值把纯弃和判成对攻。
+  if(riichi&&best.s!==0) return fallback;
+  const def=analyzeLiveDefense(S,threats).rows;
+  attachNetRoundEv(S,att,def,threats);
+  // 同等安全时，选对手牌损失最小的一打作比较。
+  const safe=def.filter(r=>r.danger===def[0].danger).sort((a,b)=>b.netEv-a.netEv)[0];
+  const safeAtt=att.find(r=>r.cut===safe?.cut);
+  if(!safeAtt) return fallback;
+  for(const push of att){
+    if(push.s!==best.s||push.furiten0||!judgeEffCut(att,push).ok) continue;
+    if((push.s>0&&push.u<6)||!viable(push)) continue;
+    if(push.s===safeAtt.s&&push.u-safeAtt.u<4) continue;
+    const risk=def.find(r=>r.cut===push.cut);
+    if(!risk||risk.danger-safe.danger<2||risk.pDeal-safe.pDeal<0.015||risk.pDeal>0.2) continue;
+    // 快速估值给听牌较高的固定底分，听牌对攻时给双方的净收支差留更大余量。
+    if(Math.abs(risk.netEv-safe.netEv)<=(push.s===0?2200:650)){
+      return {mode:'strict',sub:riichi?'riichi':'open',cut:safe.cut,altCut:push.cut};
+    }
+  }
+  return fallback;
+}
+
+function newRandomMidSession(){
+  const {Majiang}=window.KobalabMajiang;
+  // 用固定工作量限制最坏情况，避免根据设备速度改变同一随机序列的结果。
+  let fallback=null, attempts=0, evals=0, steps=0;
+  while(attempts<5&&evals<14&&steps<400){
+    attempts++;
+    const S=randomPracticeGame('mid'), g=S.game, m=g._model;
+    const target=44+Math.floor(Math.random()*8);
+    while(m.shan.paishu>=24&&!['hule','pingju','jieju'].includes(g._status)&&evals<14&&steps<400){
+      const sp=m.shoupai[S.myL()];
+      if(g._status==='zimo'&&m.lunban===S.myL()&&m.shan.paishu<=target&&!sp.lizhi&&!g.allow_hule()&&
+         Majiang.Util.xiangting(sp)<=2){
+        evals++;
+        const choice=evaluateMidStart(S);
+        if(choice?.mode==='strict'){
+          S.startMeta={...choice,attempts,evals,steps};
+          return S;
+        }
+        // 只保存已经走过的路径。后续代打只追加响应，不修改之前的记录。
+        if(choice&&(!fallback||(fallback.threat&&!choice.threat))){
+          fallback={threat:choice.threat,seed:{...S.roundSeed,humanFrom:S.stepReplies.length},replies:S.stepReplies.slice()};
+        }
+      }
+      commitAiStep(S); steps++;
+    }
+  }
+  const S=makeSessionBase('mid');
+  if(fallback) restoreAiPath(S,fallback.seed,fallback.replies);
+  else {
+    // 全部模拟都提前结束或没有合适的普通中盘时，从东一局庄家起手。
+    createAiGameEngine(S,Majiang.rule({'場数':2}),null);
+    for(let i=0;i<3;i++){
+      S.game.qipai(); commitAiStep(S);
+      if(!S.game.allow_hule()) break;
+    }
+  }
+  S.startMeta={mode:fallback?'fallback':'emergency',attempts,evals,steps};
+  return S;
+}
+
 function newAiSession(preset=aiPreset, customTiles14=null){
   stopAiPacing();
   if(!window.KobalabMajiang) return;
@@ -2171,53 +2284,29 @@ function newAiSession(preset=aiPreset, customTiles14=null){
     return;
   }
 
-  // 预设 1（默认）：随机中盘（第 4~9 巡切入）；预设 2：安牌残局（对手立直 + 自家 >=2 向听切入）
-  const maxAttempts=preset==='def'?48:32;
-  for(let attempt=0;attempt<maxAttempts;attempt++){
-    const S=makeSessionBase(preset);
-    const rule=Majiang.rule({'場数':2});
-    S.initQijia=Math.floor(Math.random()*4);
-    createAiGameEngine(S, rule, null);
-    const m=S.game._model;
-    m.zhuangfeng=Math.random()<0.65?0:1;
-    m.jushu=Math.floor(Math.random()*4);
-    m.changbang=Math.random()<0.25?1:0;
-    if(Math.random()<0.55){
-      const deltas=[4000,1000,-2000,-3000].sort(()=>Math.random()-0.5);
-      m.defen=deltas.map(d=>25000+d);
-    }
-    S.game.qipai();
-    const targetPaishu=preset==='mid'?(34+Math.floor(Math.random()*18)):0;
-    let steps=0, matched=false;
+  // 随机中盘和安牌残局都从引擎已到达的真实摸牌点交给玩家。
+  const takeOver=S=>{
+    S.roundSeed.humanFrom=S.stepReplies.length;
+    S.humanActive=true;
+    pumpAiGame(S);
+    aiSession=S; cardOpen=false; sel=null;
+  };
+  if(preset==='mid') return takeOver(newRandomMidSession());
+
+  // 安牌残局（对手立直 + 自家 >=2 向听切入）
+  for(let attempt=0;attempt<48;attempt++){
+    const S=randomPracticeGame('def'), m=S.game._model;
+    let steps=0;
     while(steps++<220&&!['hule','pingju','jieju'].includes(S.game._status)){
       const myL=S.myL(), paishu=m.shan.paishu;
       if(S.game._status==='zimo'&&m.lunban===myL){
         const mySp=m.shoupai[myL], sh=Majiang.Util.xiangting(mySp);
-        if(preset==='mid'){
-          const minSh=attempt<22?1:0;
-          if(paishu<=targetPaishu&&paishu>=24&&!mySp.lizhi&&sh>=minSh){
-            matched=true; break;
-          }
-        } else {
-          const hasOppR=S.oppRiichiSeats().length>0;
-          const minSh=attempt<34?2:1;
-          if(hasOppR&&paishu>=18&&paishu<=40&&!mySp.lizhi&&sh>=minSh){
-            if(attempt<26){
-              const {rows}=analyzeLiveDefense(S);
-              if(rows.filter(r=>r.isZero).length>=4){commitAiStep(S); continue}
-            }
-            matched=true; break;
-          }
+        const minSh=attempt<34?2:1;
+        if(S.oppRiichiSeats().length&&paishu>=18&&paishu<=40&&!mySp.lizhi&&sh>=minSh){
+          if(attempt>=26||analyzeLiveDefense(S).rows.filter(r=>r.isZero).length<4) return takeOver(S);
         }
       }
       commitAiStep(S);
-    }
-    if(matched){
-      S.roundSeed.humanFrom=S.stepReplies.length;
-      S.humanActive=true;
-      pumpAiGame(S);
-      aiSession=S; cardOpen=false; sel=null;
-      return;
     }
   }
   // 极端兜底：直接从东1局第1巡进入

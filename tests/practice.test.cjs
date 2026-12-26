@@ -81,27 +81,130 @@ test('副露威胁与立直并存时逐家判安全，临界攻守不记明显�
 
 test('双副露终盘：进攻 EV 首选并不等于综合最优',()=>app()(`
   // 固定牌山序列复现：两家各两副露，余 11 张，切 8 万亏损大于切 1 索。
-  for(let i=0;i<2;i++){
-    newAiSession('mid');
-    const S=aiSession;
-    for(let j=0;j<24;j++){
-      const w=S.wait;
-      if(w.type.endsWith('end')||w.canRon||w.canTsumo) break;
-      if(w.type==='call'){commitAiStep(S,{});pumpAiGame(S);continue}
-      const top=analyzeLiveAttack(S).rows[0];
-      const dc=w.legalDapai.find(p=>base(fromKoba(p.slice(0,2)))===top.cut);
-      if(i===1&&j===15){
-        const fb=evaluateAiDiscard(S,fromKoba(dc.slice(0,2)),dc,false,S.stepReplies.length);
-        assert.equal(fb.cut,'8m'); assert.equal(fb.threats.length,2);
-        assert.equal(fb.bestNetCut,'1s'); assert.ok(fb.bestNetEv-fb.netEv>320);
-        assert.equal(fb.grade,'review'); assert.ok(fb.ok);
-        playAiDiscard(fb.cut,0);assert.equal(aiState.mistakes.length,0);
-        break;
-      }
-      commitAiStep(S,{dapai:dc});pumpAiGame(S);
+  // 直接走到同一牌山的第 43 步，避免依赖随机中盘筛选过程消耗的随机数。
+  seed=2121762853;
+  const S=aiSession=randomPracticeGame('mid');
+  for(let i=0;i<43;i++) commitAiStep(S);
+  S.roundSeed.humanFrom=S.stepReplies.length;
+  S.humanActive=true; pumpAiGame(S);
+  for(let j=0;j<=15;j++){
+    const w=S.wait;
+    if(w.type==='call'){commitAiStep(S,{});pumpAiGame(S);continue}
+    const top=analyzeLiveAttack(S).rows[0];
+    const dc=w.legalDapai.find(p=>base(fromKoba(p.slice(0,2)))===top.cut);
+    if(j===15){
+      const fb=evaluateAiDiscard(S,fromKoba(dc.slice(0,2)),dc,false,S.stepReplies.length);
+      assert.equal(S.game._model.shan.paishu,11);
+      assert.equal(fb.cut,'8m'); assert.equal(fb.threats.length,2);
+      assert.equal(fb.bestNetCut,'1s'); assert.ok(fb.bestNetEv-fb.netEv>320);
+      assert.equal(fb.grade,'review'); assert.ok(fb.ok);
+      playAiDiscard(fb.cut,0);assert.equal(aiState.mistakes.length,0);
+      break;
     }
+    commitAiStep(S,{dapai:dc});pumpAiGame(S);
   }
   assert.equal(aiState.tries,1);
+`));
+
+test('随机中盘取点有界，保留真实牌河和至少两个合法选择，代打不计成绩',()=>app()(`
+  const counts={},seenHands=new Set(),before=JSON.stringify(aiState);
+  for(let i=1;i<=36;i++){
+    seed=(i*2654435761)>>>0;
+    newAiSession('mid');
+    const S=aiSession,m=S.game._model,sp=m.shoupai[S.myL()],w=S.wait,meta=S.startMeta;
+    assert.equal(w.type,'zimo'); assert.ok(!w.canTsumo&&!sp.lizhi);
+    assert.ok(m.shan.paishu>=24&&m.shan.paishu<=51&&m.he.every(h=>h._pai.length));
+    assert.ok(window.KobalabMajiang.Majiang.Util.xiangting(sp)<=2);
+    const cuts=new Set(w.legalDapai.map(p=>base(fromKoba(p.slice(0,2)))));
+    assert.ok(cuts.size>=2);
+    assert.ok(meta.attempts<=5&&meta.evals<=14&&meta.steps<=400);
+    assert.equal(S.roundSeed.humanFrom,S.stepReplies.length);
+    seenHands.add(sp.toString());
+    const kind=meta.sub||meta.mode;
+    counts[kind]=(counts[kind]||0)+1;
+    if(meta.mode==='fallback') continue;
+    assert.equal(meta.mode,'strict');
+    assert.ok(cuts.has(meta.cut)&&cuts.has(meta.altCut)&&meta.cut!==meta.altCut);
+    assert.equal(liveThreats(S).length>0,kind==='open'||kind==='riichi');
+    assert.equal(S.oppRiichiSeats().length>0,kind==='riichi');
+  }
+  assert.equal(JSON.stringify(aiState),before);
+  assert.ok(seenHands.size>=34);
+  for(const k of ['value','efficiency','open','riichi','fallback']) assert.ok(counts[k],k);
+  assert.ok(counts.fallback<=9,JSON.stringify(counts));
+`));
+
+test('固定中盘用完整教练验证牌效、役牌和押引，首切后悔棋、失误重打保持原局',()=>app()(`
+  const snapshot=S=>JSON.stringify([S.roundSeed,S.stepReplies,S.wait,S.game._model.he.map(h=>h._pai),
+    S.game._model.shoupai[S.myL()].toString()]);
+  for(const [n,kind] of [[2654435761,'efficiency'],[1697034193,'value'],[3428989595,'open'],[1309757276,'riichi'],[1013904226,'fallback']]){
+    seed=n; newAiSession('mid');
+    const before=snapshot(aiSession);
+    seed=n; newAiSession('mid');
+    const S=aiSession,meta=S.startMeta,cp=S.stepReplies.length;
+    assert.equal(snapshot(S),before); assert.equal(meta.sub||meta.mode,kind);
+    if(meta.mode==='strict'){
+      const [a,b]=[meta.cut,meta.altCut].map(cut=>{
+        const dc=S.wait.legalDapai.find(p=>base(fromKoba(p.slice(0,2)))===cut);
+        const fb=evaluateAiDiscard(S,fromKoba(dc.slice(0,2)),dc,false,cp);
+        assert.ok(fb.ok,fb.headline); return fb;
+      });
+      if(kind==='open'||kind==='riichi'){
+        assert.equal(b.tactic,'balance');assert.ok(b.pDeal>a.pDeal&&b.attRow.s<a.attRow.s);
+        if(kind==='riichi') assert.ok(b.attRow.s===0&&b.attRow.ronTiles>0);
+      }else{
+        assert.equal(a.attRow.s,b.attRow.s);assert.equal(a.attRow.u,b.attRow.u);
+        if(kind==='value') assert.notEqual(a.attRow.isYaku,b.attRow.isYaku);
+      }
+    }
+    const item=JSON.parse(JSON.stringify({preset:'mid',seed:S.roundSeed,replies:S.stepReplies}));
+    const dc=S.wait.legalDapai[0];
+    playAiDiscard(fromKoba(dc.slice(0,2)),dc.endsWith('_')?'d':0);
+    assert.ok(S.stepReplies.length>cp&&S.lastFb&&S.log.length===1);
+    rewindAiToCheckpoint(cp); assert.equal(snapshot(S),before);
+    replayAiMistakeItem(item); assert.ok(aiSession.reviewOnly);assert.equal(snapshot(aiSession),before);
+  }
+`));
+
+test('中盘筛选无需读取对手暗手、未摸牌或里宝，副露无役的空听不能作为押牌',()=>app()(`
+  for(const n of [2654435761,3428989595,1309757276]){
+    seed=n;newAiSession('mid');
+    const S=aiSession,m=S.game._model;
+    S.humanActive=false;
+    const forbidden=()=>assert.fail('筛选读了非公开信息');
+    for(const [l,sp] of m.shoupai.entries()) if(l!==S.myL()){
+      Object.defineProperty(sp,'_bingpai',{get:forbidden});
+      Object.defineProperty(sp,'_zimo',{get:forbidden});
+    }
+    Object.defineProperty(m.shan,'_fubaopai',{get:forbidden});
+    m.shan._pai=new Proxy(m.shan._pai,{get:(p,k)=>k==='length'?p.length:forbidden()});
+    const result=evaluateMidStart(S);
+    assert.equal(result.sub,S.startMeta.sub);assert.equal(result.altCut,S.startMeta.altCut);
+  }
+  const S=start('123456m456p135s22z');
+  S.humanActive=false;
+  const sp=S.game._model.shoupai[0];
+  // 把 123 万改成吃进的明顺。无役时即使有形听进张，也没有立直补役的机会。
+  for(const i of [1,2,3]) sp._bingpai.m[i]--;
+  sp._fulou.push('m1-23');
+  assert.equal(analyzeLiveAttack(S).rows[0].s,0);
+  assert.equal(evaluateMidStart(S),null);
+`));
+
+test('强制耗尽候选仍可打，安牌残局、东风战、自定义手牌不走中盘筛选',()=>app()(`
+  let calls=0;
+  evaluateMidStart=()=>{calls++;return null};
+  seed=43;newAiSession('mid');
+  const S=aiSession,cp=S.stepReplies.length,dc=S.wait.legalDapai[0];
+  assert.ok(calls>0&&calls<=14);assert.equal(S.startMeta.mode,'emergency');
+  assert.ok(!S.wait.canTsumo&&S.wait.legalDapai.length>=2);
+  playAiDiscard(fromKoba(dc.slice(0,2)),dc.endsWith('_')?'d':0);
+  assert.ok(S.stepReplies.length>cp&&S.lastFb);rewindAiToCheckpoint(cp);
+  assert.equal(S.stepReplies.length,cp);
+  evaluateMidStart=()=>assert.fail('其他入口触发了随机中盘筛选');
+  seed=4;newAiSession('def');assert.ok(aiSession.oppRiichiSeats().length);
+  newAiSession('east');assert.ok(aiSession.matchEligible);
+  assert.ok(start('123456789m123p55s').wait.canTsumo);
 `));
 
 test('七对子、振听、默听役种与自家被鸣舍牌的可见信息',()=>app()(`

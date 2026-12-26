@@ -438,6 +438,27 @@ test('Chrome 手动横屏、旋转、触摸落点及错题与 AI 牌局状态',{
   await tap('#closelist');await tap('#menu-toggle');await tap('#modesw');
   await rotate(portrait);await load('#ai');await rotate(portrait);
   assert.ok(await evaluate(`mode==='ai'&&menuToggle.textContent.includes('对局')&&rec(hands.find(q=>q.order===72).id).tries===1`));
+  // 通过横屏菜单原有入口重开，切换布局不能重新抽牌。用真实触摸完成第一打。
+  assert.ok(await evaluate(`aiSession.preset==='mid'&&!!aiSession.startMeta`));
+  for(const [button,seed,kind] of [['#filters button:first-child',3428989595,'open'],['#nextbtn',1309757276,'riichi']]){
+    await tap('#menu-toggle');
+    await evaluate(`(()=>{
+      window.previousRound=aiSession;
+      window.originalRandom=Math.random;
+      let n=${seed};Math.random=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+    })()`);
+    try{await tap(button)}finally{await evaluate('Math.random=window.originalRandom;true')}
+    assert.deepEqual(await evaluate(`[
+      aiSession!==previousRound,aiSession.preset,aiSession.startMeta.sub,aiSession.wait.type,
+      aiSession.wait.canTsumo,document.getElementById('nextbtn').textContent
+    ]`),[true,'mid',kind,'zimo',false,'新开一局']);
+    await evaluate('checkRivers()');
+  }
+  const discard='.hand button[data-k="7m"]';
+  await evaluate('window.midRound=aiSession;true');
+  await tap(discard);await rotate(small);await tap(discard);await finishPace();
+  assert.ok(await evaluate(`aiSession===midRound&&aiSession.log.length===1&&aiSession.lastFb.tactic==='balance'`));
+  await rotate(portrait);
   // 由引擎实际发牌，覆盖立直后的多行牌河和侧边副露。
   for(const seed of [4,10,15]){
     await evaluate(`(()=>{

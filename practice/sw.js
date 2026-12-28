@@ -21,6 +21,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  // 模型权重由 opfs_cache.js 流式读取并写入 OPFS，绕过 Service Worker 避免双倍内存/缓存
+  if (url.pathname.endsWith('.safetensors') || url.pathname.endsWith('.mikiri')) return;
   // 牌面 SVG 几乎不变：缓存优先；页面与题库：联网优先、断网兜底
   if (url.pathname.includes('/tiles/')) {
     e.respondWith(

@@ -29,6 +29,12 @@ jobs:
       - run: python tools/build_site.py site
       - name: Test coaching, replay and mobile layout
         run: node --test tests/*.test.cjs
+      - uses: actions/cache@v4
+        with:
+          path: .cache/miai
+          key: miai-weights-v2613
+      - name: Fetch Miai 4P weights into site/miai
+        run: python tools/fetch_miai_weights.py site/miai/riichi-4p-2613.safetensors
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -3,3 +3,5 @@ __pycache__/
 practice/preview.html
 practice/phone.html
 .work/
+.cache/
+*.safetensors

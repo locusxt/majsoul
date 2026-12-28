@@ -22,6 +22,9 @@ html=head+page+sw_reg+'</body></html>'
 for fn in ('hands.json','tiles.js','majiang.min.js','score.js','score.css','manifest.webmanifest','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
+miai_src=os.path.join(src,'miai'); miai_out=os.path.join(out,'miai')
+if os.path.isdir(miai_src):
+    shutil.copytree(miai_src,miai_out)
 
 # 页面与离线缓存共用构建号。相同内容可本地复现，Pages 重发同一内容也有独立编号。
 worker=Path(src,'sw.js').read_text(encoding='utf-8')
@@ -39,5 +42,11 @@ if html.count('>dev</span>')!=1 or worker.count('majsoul-dev')!=1:
     raise ValueError('构建版本占位符缺失或重复')
 Path(out,'index.html').write_text(html.replace('>dev</span>',f'>{version}</span>'),encoding='utf-8')
 Path(out,'sw.js').write_text(worker.replace('majsoul-dev','majsoul-'+version),encoding='utf-8')
+cached_w=os.path.join(root,'.cache','miai','riichi-4p-2613.safetensors')
+if os.path.isdir(miai_out) and os.path.isfile(cached_w):
+    shutil.copy2(cached_w,os.path.join(miai_out,'riichi-4p-2613.safetensors'))
+    print('included cached Miai weights →',os.path.join(miai_out,'riichi-4p-2613.safetensors'))
+elif os.path.isdir(miai_out):
+    print('note: Miai weights not cached yet; run: python3 tools/fetch_miai_weights.py')
 Path(out,'.nojekyll').touch()
 print('site',version,'→',os.path.abspath(out))

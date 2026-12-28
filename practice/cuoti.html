@@ -311,6 +311,13 @@ tr.ans td:first-child{font-weight:700;color:var(--ok)} tr.pick td:first-child{co
 .eff-copy-btn{font:inherit;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;
   background:rgba(10,24,48,.88);border:1px solid rgba(127,224,245,.45);color:var(--cyan);white-space:nowrap}
 .eff-copy-btn:active,.eff-copy-btn.copied{background:var(--ok);border-color:var(--ok);color:#042414}
+.chip.miai-chip{border-color:var(--line);color:var(--muted)}
+.chip.miai-chip.ready{border-color:rgba(85,214,143,.55);color:var(--ok);background:rgba(12,42,30,.85)}
+.chip.miai-chip.loading{border-color:rgba(242,195,91,.5);color:var(--gold);background:rgba(48,38,14,.85)}
+.chip.miai-chip.err{border-color:rgba(255,140,114,.55);color:var(--bad);background:rgba(56,22,18,.85)}
+.app.ai-busy .hand button.tile,.app.ai-busy .actions .act{pointer-events:none;opacity:.75}
+.miai-credit{color:var(--cyan);text-decoration:none;border-bottom:1px dotted rgba(127,224,245,.45)}
+.miai-credit:hover{color:var(--gold);border-bottom-color:var(--gold)}
 .eff-board{position:absolute;left:2cqw;right:2cqw;top:8.2cqw;bottom:calc(var(--hw) * 1.55 + 3.6cqw);display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;z-index:2;align-content:start}
 .eff-stage{--rw:4cqw}
 .eff-river{display:flex;flex-wrap:wrap;gap:calc(var(--rw) * .28) calc(var(--rw) * .16);padding:6px 10px;border-radius:10px;background:rgba(4,12,26,.45);border:1px solid rgba(127,224,245,.16);min-height:calc(var(--rw) * 1.45);align-items:center}
@@ -1397,6 +1404,445 @@ function attachNetRoundEv(S, attRows, defRows, threats){
   return {passiveBase, bestNetEv:bestNetEv>-1e8?bestNetEv:null, bestNetCut};
 }
 
+// ---------- Miai (nanomena/mikiri v2613) 纯浏览器 WebGPU/WASM 运行时与 MJAI 桥接 ----------
+const MIAI_MODEL_SHA256='18fcb4e40aab77cb4d652614c27719f87ad446c97b5a6a218fa3cb1c30ef6a69';
+let miaiBot='B';
+try{const savedBot=localStorage.getItem('mj-miai-bot-v1'); if(savedBot==='A'||savedBot==='B') miaiBot=savedBot}catch(e){}
+let aiAsyncEpoch=0;
+
+const fmtPt=v=>v==null?'—':((v>0?'+':'')+v.toFixed(2)+'pt');
+const fmtPtLoss=v=>v==null?'—':(v<0.005?'0.00pt':v.toFixed(2)+'pt');
+function tile37FromStr(t){
+  if(!t) return -1;
+  if(t==='5mr') return 34;
+  if(t==='5pr') return 35;
+  if(t==='5sr') return 36;
+  const i=EFF_IDX[base(t)];
+  return i==null?-1:i;
+}
+function privatizeMjaiEvent(ev, viewerPid){
+  if(!ev) return ev;
+  if(ev.type==='start_kyoku'){
+    return {...ev, tehais:ev.tehais.map((hs,pid)=>pid===viewerPid?hs:hs.map(()=>'?'))};
+  }
+  if(ev.type==='tsumo'&&ev.actor!==viewerPid){
+    return {type:'tsumo', actor:ev.actor, pai:'?'};
+  }
+  return ev;
+}
+function kobaMeldToMjai(mc, actorPid, m){
+  const su=mc[0], actorWind=m.player_id.indexOf(actorPid);
+  if(/^[mpsz]\d{4}$/.test(mc)){
+    return {type:'ankan', actor:actorPid, consumed:[...mc.slice(1)].map(d=>fromKoba(su+d))};
+  }
+  if(/^[mpsz]\d{3}[\+\=\-]\d$/.test(mc)){
+    return {type:'kakan', actor:actorPid, pai:fromKoba(su+mc.slice(-1))};
+  }
+  const mm=mc.match(/^([mpsz])(\d*)(\d)([\+\=\-])(\d*)$/);
+  if(!mm) return null;
+  const pai=fromKoba(su+mm[3]);
+  const consumed=[...(mm[2]+mm[5])].map(d=>fromKoba(su+d));
+  const rel={'+':1,'=':2,'-':3}[mm[4]];
+  const targetPid=m.player_id[(actorWind+rel)%4];
+  const type=consumed.length===3?'daiminkan':(base(consumed[0])!==base(pai)?'chi':'pon');
+  return {type, actor:actorPid, target:targetPid, pai, consumed};
+}
+function matchKobaMeld(mjaiEv, list, actorPid, m){
+  if(!mjaiEv||!list||!list.length) return null;
+  if(mjaiEv.type==='kakan'){
+    const want=mjaiEv.pai;
+    return list.find(mc=>/[\+\=\-]\d$/.test(mc)&&fromKoba(mc[0]+mc.slice(-1))===want)
+      || list.find(mc=>/[\+\=\-]\d$/.test(mc)&&base(fromKoba(mc[0]+mc.slice(-1)))===base(want)) || null;
+  }
+  const wantSorted=(mjaiEv.consumed||[]).slice().sort().join(',');
+  for(const mc of list){
+    const cv=kobaMeldToMjai(mc, actorPid, m);
+    if(!cv||cv.type!==mjaiEv.type) continue;
+    if((cv.consumed||[]).slice().sort().join(',')===wantSorted) return mc;
+  }
+  const wantBase=(mjaiEv.consumed||[]).map(base).sort().join(',');
+  for(const mc of list){
+    const cv=kobaMeldToMjai(mc, actorPid, m);
+    if(!cv||cv.type!==mjaiEv.type) continue;
+    if((cv.consumed||[]).map(base).sort().join(',')===wantBase) return mc;
+  }
+  return null;
+}
+function mjaiActionToKobaReply(res, g, l){
+  if(!res||!res.acted) return {};
+  const m=g._model, actorPid=m.player_id[l];
+  const st=g._status, isZimo=(st==='zimo'||st==='gangzimo');
+  const mapEv=ev=>{
+    if(!ev||ev.type==='none') return {};
+    if(ev.type==='hora') return (isZimo?g.allow_hule():g.allow_hule(l))?{hule:'-'}:{};
+    if(ev.type==='ryukyoku'&&ev.reason==='kyuushu') return (isZimo&&g.allow_pingju())?{daopai:'-'}:{};
+    if(ev.type==='dahai'||ev.type==='reach_dahai'){
+      const legal=g.get_dapai()||[];
+      if(!legal.length) return {};
+      const kb=toKoba(ev.pai), wantTg=!!ev.tsumogiri;
+      let code=(wantTg&&legal.includes(kb+'_'))?(kb+'_')
+        :(!wantTg&&legal.includes(kb))?kb
+        :legal.includes(kb+'_')?(kb+'_')
+        :legal.includes(kb)?kb
+        :legal.find(x=>kobaNorm(x.slice(0,2))===kobaNorm(kb))
+        ||legal[legal.length-1];
+      if(ev.type==='reach_dahai'){
+        const lz=g.allow_lizhi(), bare=code.replace(/_$/,'');
+        if(Array.isArray(lz)&&(lz.includes(code)||lz.includes(bare))) return {dapai:code+'*'};
+      }
+      return {dapai:code};
+    }
+    if(ev.type==='chi'){const mc=matchKobaMeld(ev, g.get_chi_mianzi(l)||[], actorPid, m); return mc?{fulou:mc}:{}}
+    if(ev.type==='pon'){const mc=matchKobaMeld(ev, g.get_peng_mianzi(l)||[], actorPid, m); return mc?{fulou:mc}:{}}
+    if(ev.type==='daiminkan'){const mc=matchKobaMeld(ev, g.get_gang_mianzi(l)||[], actorPid, m); return mc?{fulou:mc}:{}}
+    if(ev.type==='ankan'||ev.type==='kakan'){const mc=matchKobaMeld(ev, g.get_gang_mianzi()||[], actorPid, m); return mc?{gang:mc}:{}}
+    return {};
+  };
+  let ev=res.reply;
+  if(ev?.type==='reach'&&res.top_k?.[0]?.mjai) ev=res.top_k[0].mjai;
+  let rep=mapEv(ev);
+  if(!Object.keys(rep).length&&(isZimo||(st==='fulou'&&!g._gang))){
+    const legal=g.get_dapai()||[];
+    for(const c of (res.top_k||[])){
+      if(c.mjai?.type==='dahai'||c.mjai?.type==='reach_dahai'){
+        rep=mapEv(c.mjai);
+        if(rep.dapai) break;
+      }
+    }
+    if(!rep.dapai&&legal.length) rep={dapai:legal[legal.length-1]};
+  }
+  return rep;
+}
+function decodeMiaiStep(res, ptPerUnit, valueSupport){
+  if(!res||!res.acted||!res.top_k||!res.top_k.length) return null;
+  const top=res.top_k.slice();
+  let vBase=null, entropy=0, temp=null;
+  const hasVal=Array.isArray(res.value_probs)&&res.value_probs.length>1&&typeof res.temperature==='number'&&Number.isFinite(res.temperature);
+  if(hasVal){
+    const bins=res.value_probs.length;
+    const vMin=(valueSupport&&valueSupport.length>=2)?valueSupport[0]:-6.0;
+    const vMax=(valueSupport&&valueSupport.length>=2)?valueSupport[1]:9.0;
+    const step=bins>1?(vMax-vMin)/(bins-1):0;
+    let v=0;
+    for(let i=0;i<bins;i++) v+=res.value_probs[i]*(vMin+i*step);
+    vBase=v; temp=res.temperature;
+    let maxLogit=-Infinity;
+    for(const c of top) if(c.logit>maxLogit) maxLogit=c.logit;
+    let sumExp=0;
+    for(const c of top) sumExp+=Math.exp(c.logit-maxLogit);
+    const lse=maxLogit+Math.log(Math.max(sumExp,1e-30));
+    let hSum=0;
+    for(const c of top){const lp=c.logit-lse, p=Math.exp(lp); c._logp=lp; hSum-=p*lp}
+    entropy=hSum;
+  }
+  const scale=ptPerUnit||15.833333333333334;
+  for(const c of top) c._pt=hasVal?(vBase+temp*(c._logp+entropy))*scale:null;
+  let pDealByTile37=null, perOppByTile37=null;
+  if(res.tile_danger&&Array.isArray(res.tile_danger.probs)){
+    const td=res.tile_danger, P=td.physical_tiles||37, O=td.opponents||3, C=td.classes||7, pr=td.probs;
+    if(pr.length>=P*O*C){
+      pDealByTile37=new Float32Array(P); perOppByTile37=new Array(P);
+      for(let t=0;t<P;t++){
+        let surv=1; const opps=[];
+        for(let o=0;o<O;o++){const pRon=Math.max(0, Math.min(1, 1-pr[(t*O+o)*C])); opps.push(pRon); surv*=(1-pRon)}
+        pDealByTile37[t]=Math.max(0, Math.min(1, 1-surv));
+        perOppByTile37[t]=opps;
+      }
+    }
+  }
+  return {raw:res, top, valuePt:vBase!=null?vBase*scale:null, pDealByTile37, perOppByTile37, bot:miaiBot};
+}
+function summarizeMiaiCandidates(miaiEval){
+  const byKey=new Map(), byCutBase=new Map();
+  let bestAct=null;
+  const add=(key, prob, pt, ev, isReach)=>{
+    const cur=byKey.get(key)||{key, prob:0, pt:null, ev, isReach:!!isReach};
+    cur.prob+=prob;
+    if(pt!=null&&(cur.pt==null||pt>cur.pt)) cur.pt=pt;
+    byKey.set(key, cur);
+  };
+  for(const c of miaiEval.top){
+    const ev=c.mjai; if(!ev) continue;
+    let key='';
+    if(ev.type==='dahai') key='d:'+ev.pai;
+    else if(ev.type==='reach_dahai') key='r:'+ev.pai;
+    else if(ev.type==='none') key='none';
+    else if(ev.type==='hora') key='hora';
+    else if(ev.type==='ryukyoku') key='kyushu';
+    else if(ev.type==='chi'||ev.type==='pon'||ev.type==='daiminkan') key=ev.type+':'+(ev.consumed||[]).slice().sort().join(',');
+    else if(ev.type==='ankan') key='ankan:'+base((ev.consumed||[])[0]||'');
+    else if(ev.type==='kakan') key='kakan:'+base(ev.pai||'');
+    else key=ev.type;
+    add(key, c.prob, c._pt, ev, ev.type==='reach_dahai');
+    if(ev.type==='dahai'||ev.type==='reach_dahai'){
+      const b=base(ev.pai);
+      const bc=byCutBase.get(b)||{cut:b, prob:0, pt:null, reachProb:0, damaProb:0, bestIsReach:false, bestTile:ev.pai};
+      bc.prob+=c.prob;
+      if(ev.type==='reach_dahai') bc.reachProb+=c.prob; else bc.damaProb+=c.prob;
+      if(c._pt!=null&&(bc.pt==null||c._pt>bc.pt)){bc.pt=c._pt; bc.bestIsReach=(ev.type==='reach_dahai'); bc.bestTile=ev.pai}
+      else if(bc.pt==null&&c.prob>=Math.max(bc.reachProb,bc.damaProb)){bc.bestIsReach=(ev.type==='reach_dahai'); bc.bestTile=ev.pai}
+      byCutBase.set(b, bc);
+    }
+  }
+  for(const item of byKey.values()){
+    if(!bestAct||item.prob>bestAct.prob||(item.prob===bestAct.prob&&(item.pt??-1e9)>(bestAct.pt??-1e9))) bestAct=item;
+  }
+  return {byKey, byCutBase, bestAct};
+}
+function fmtMiaiActionTxt(ev){
+  if(!ev) return '跳过';
+  if(ev.type==='none') return '跳过';
+  if(ev.type==='hora') return '和牌';
+  if(ev.type==='ryukyoku') return '九种流局';
+  if(ev.type==='reach_dahai') return `切${tname(ev.pai)}立直`;
+  if(ev.type==='dahai') return `切${tname(ev.pai)}`;
+  if(ev.type==='pon') return `碰${tname(ev.pai)}`;
+  if(ev.type==='daiminkan') return `杠${tname(ev.pai)}`;
+  if(ev.type==='ankan') return `暗杠${tname(base((ev.consumed||[])[0]||''))}`;
+  if(ev.type==='kakan') return `加杠${tname(ev.pai)}`;
+  if(ev.type==='chi') return `吃${tname(ev.pai)}(${(ev.consumed||[]).map(tname).join('')})`;
+  return ev.type;
+}
+function updateMiaiChip(){
+  const mp=document.getElementById('miai-chip');
+  if(!mp) return;
+  if(miaiRuntime.status==='ready'){
+    const sLbl=miaiBot==='A'?'争一':'避四';
+    const bLbl=miaiRuntime.backend==='webgpu'?'WebGPU':'WASM';
+    mp.className='chip miai-chip ready';
+    mp.textContent=`🧠 Miai·${sLbl}`;
+    mp.title=`Miai v2613 已启用（${bLbl} · OPFS 缓存）。点击切换顺位风格（避四 B / 争一 A）`;
+    mp.onclick=e=>{e.stopPropagation(); miaiRuntime.toggleBot()};
+  } else if(miaiRuntime.status==='loading'){
+    mp.className='chip miai-chip loading';
+    mp.textContent=`🧠 Miai ${miaiRuntime.progress}%`;
+    mp.title='后台正在下载并缓存 Miai 49MB 模型至浏览器 OPFS，期间由内置引擎无缝兜底';
+    mp.onclick=e=>e.stopPropagation();
+  } else if(miaiRuntime.status==='error'){
+    mp.className='chip miai-chip err';
+    mp.textContent='🧠 内置引擎 ↻';
+    mp.title=`Miai 加载失败：${miaiRuntime.error||'未知错误'}（点击重试）`;
+    mp.onclick=e=>{e.stopPropagation(); miaiRuntime.status='idle'; miaiRuntime.ensureLoaded()};
+  } else {
+    mp.className='chip miai-chip';
+    mp.textContent='🧠 启动 Miai';
+    mp.title='在浏览器本地加载 Miai v2613（首次 49MB 写入 OPFS 缓存）';
+    mp.onclick=e=>{e.stopPropagation(); miaiRuntime.ensureLoaded()};
+  }
+}
+function clearHumanMiai(S){S.humanMiaiPromise=null; S.humanMiaiStep=null; S.humanMiaiLogLen=-1}
+function scoreMiaiPick(pick, best, extra){
+  const bestProb=best?best.prob:0, pickProb=pick.prob;
+  const ptLoss=(best&&best.pt!=null&&pick.pt!=null)?Math.max(0, best.pt-pick.pt):null;
+  const isTop=(best&&pick.key===best.key)||(pickProb>=bestProb-0.005);
+  let ok=true, warn=null;
+  if(isTop||(pickProb>=0.20&&(ptLoss==null||ptLoss<=0.12))||(ptLoss!=null&&ptLoss<=0.05)){ok=true; warn=null}
+  else if(pickProb>=0.05&&(ptLoss==null||ptLoss<=0.45)){ok=true; warn='miai_sub'}
+  else ok=false;
+  const bestTxt=fmtMiaiActionTxt(best?.ev);
+  const lossPart=(ptLoss!=null&&ptLoss>=0.01)?` · 亏${fmtPtLoss(ptLoss)}`:'';
+  return {
+    bestProb, pickProb, ptLoss, isTop, ok, warn, bestTxt, lossPart,
+    miai:{bot:miaiBot, isTop, prob:pickProb, bestProb, pt:pick.pt, bestPt:best?.pt??null, ptLoss, bestTxt, backend:miaiRuntime.backend, ...extra}
+  };
+}
+const miaiRuntime={
+  worker:null,
+  status:'idle',
+  progress:0,
+  backend:null,
+  error:null,
+  nextId:1,
+  pending:new Map(),
+  ptPerUnitMap:{A:40/3, B:95/6},
+  valueSupport:[-6.0, 9.0],
+  configuredBot:null,
+  configuredEast:null,
+  ensureLoaded(){
+    if(this.status==='ready'||this.status==='loading') return;
+    if(typeof Worker==='undefined') return;
+    this.status='loading'; this.progress=0; this.error=null;
+    if(this.worker){try{this.worker.terminate()}catch(e){} this.worker=null}
+    try{
+      const w=new Worker('./miai/table_worker.js',{type:'module'});
+      this.worker=w;
+      w.addEventListener('message',ev=>{
+        const msg=ev.data; if(!msg) return;
+        const entry=this.pending.get(msg.id);
+        if(msg.kind==='progress'){
+          const pct=msg.total?Math.min(100, Math.round(msg.loaded*100/msg.total)):0;
+          if(pct!==this.progress){this.progress=pct; updateMiaiChip()}
+          return;
+        }
+        if(!entry) return;
+        this.pending.delete(msg.id);
+        if(!msg.ok) entry.reject(new Error(msg.error||'Miai worker error'));
+        else entry.resolve(msg);
+      });
+      w.addEventListener('error',ev=>{
+        const err=new Error(ev.message||'Miai Worker 加载失败');
+        for(const p of this.pending.values()) p.reject(err);
+        this.pending.clear();
+        this.status='error'; this.error=err.message;
+        updateMiaiChip();
+      });
+      this.send({
+        kind:'init',
+        options:{
+          modelUrl:new URL('./miai/riichi-4p-2613.safetensors', location.href).href,
+          wasmUrl:new URL('./miai/mikiri.mjs', location.href).href,
+          wgslUrl:new URL('./miai/mikiri_v1.wgsl', location.href).href,
+          expectedSha256:MIAI_MODEL_SHA256,
+          cacheKey:'riichi-4p-2613.safetensors',
+          backend:'auto'
+        }
+      }).then(resp=>{
+        this.status='ready'; this.progress=100; this.backend=resp.backend;
+        if(resp.ptPerUnitMap) this.ptPerUnitMap=resp.ptPerUnitMap;
+        if(resp.valueSupport) this.valueSupport=resp.valueSupport;
+        updateMiaiChip();
+        if(mode==='ai'&&aiSession){
+          aiSession.miaiHandConfigured=false; clearHumanMiai(aiSession);
+          if(aiSession.wait&&!aiSession.busy&&!aiSession.presenting&&['zimo','fulou','call'].includes(aiSession.wait.type)) prefetchHumanMiai(aiSession);
+        }
+      }).catch(err=>{
+        this.status='error'; this.error=err?.message||String(err);
+        updateMiaiChip();
+      });
+      updateMiaiChip();
+    }catch(err){
+      this.status='error'; this.error=err?.message||String(err);
+      updateMiaiChip();
+    }
+  },
+  get ready(){return this.status==='ready'&&!!this.worker},
+  ptPerUnit(){return this.ptPerUnitMap[miaiBot]||95/6},
+  send(payload){
+    if(!this.worker) return Promise.reject(new Error('Miai worker not started'));
+    const id=this.nextId++;
+    return new Promise((resolve,reject)=>{this.pending.set(id,{resolve,reject}); this.worker.postMessage({...payload, id})});
+  },
+  async configureTable(bot, eastOnly, mjaiLog){
+    const seatEvents=[0,1,2,3].map(pid=>mjaiLog.map(ev=>privatizeMjaiEvent(ev, pid)));
+    const resp=await this.send({kind:'configure_table', bot, eastOnly, seatEvents});
+    this.configuredBot=bot; this.configuredEast=eastOnly;
+    return resp;
+  },
+  async stepSeat(seat, events, withOutcome){
+    const resp=await this.send({kind:'step_seat', seat, events, withOutcome});
+    return resp.result;
+  },
+  toggleBot(){
+    miaiBot=(miaiBot==='B')?'A':'B';
+    try{localStorage.setItem('mj-miai-bot-v1', miaiBot)}catch(e){}
+    if(aiSession){
+      aiSession.miaiHandConfigured=false; clearHumanMiai(aiSession);
+      if(this.ready&&aiSession.wait&&!aiSession.busy&&!aiSession.presenting&&['zimo','fulou','call'].includes(aiSession.wait.type)) prefetchHumanMiai(aiSession);
+    }
+    updateMiaiChip();
+  }
+};
+function buildMiaiDiscardFeedback(S, tileStr, withRiichi, cpIdx, turnNo, tactic, att, attRows, attRow, defRows, defRow, threats, evMeta, miaiEval){
+  const sum=summarizeMiaiCandidates(miaiEval), best=sum.bestAct;
+  const pickKey=(withRiichi?'r:':'d:')+tileStr;
+  let pick=sum.byKey.get(pickKey);
+  if(!pick){
+    const altKey=(withRiichi?'r:':'d:')+base(tileStr);
+    pick=sum.byKey.get(altKey)||{key:pickKey, prob:0, pt:null, ev:{type:withRiichi?'reach_dahai':'dahai', pai:tileStr}, isReach:withRiichi};
+  }
+  for(const r of attRows){
+    const bc=sum.byCutBase.get(r.cut);
+    r.miaiProb=bc?bc.prob:0; r.miaiPt=bc?bc.pt:null; r.miaiReachProb=bc?bc.reachProb:0;
+    if(miaiEval.pDealByTile37){const t37=tile37FromStr(r.rawTile||r.cut); if(t37>=0) r.miaiDealProb=miaiEval.pDealByTile37[t37]}
+  }
+  for(const r of defRows){
+    const bc=sum.byCutBase.get(r.cut);
+    r.miaiProb=bc?bc.prob:0; r.miaiPt=bc?bc.pt:null;
+    if(miaiEval.pDealByTile37){const t37=tile37FromStr(r.rawTile||r.cut); if(t37>=0){r.miaiDealProb=miaiEval.pDealByTile37[t37]; r.miaiPerOpp=miaiEval.perOppByTile37[t37]}}
+  }
+  attRows.sort((a,b)=>(b.miaiProb-a.miaiProb)||((b.miaiPt??-1e9)-(a.miaiPt??-1e9))||(a.s-b.s)||(b.u-a.u));
+  if(tactic==='defend'||tactic==='balance'){
+    defRows.sort((a,b)=>(b.miaiProb-a.miaiProb)||((b.miaiPt??-1e9)-(a.miaiPt??-1e9))||(a.danger-b.danger));
+  }
+  const sc=scoreMiaiPick(pick, best, {valuePt:miaiEval.valuePt, dealProb:defRow?.miaiDealProb??null});
+  const {bestProb, pickProb, ptLoss, isTop, ok, warn, bestTxt, lossPart, miai}=sc;
+  let reason=null;
+  if(!ok){
+    if(best?.ev?.type==='reach_dahai'&&!withRiichi) reason='missed_riichi';
+    else if(withRiichi&&best?.ev?.type!=='reach_dahai') reason='bad_riichi';
+    else if(best?.ev?.type==='ankan'||best?.ev?.type==='kakan') reason='missed_kan';
+    else if(threats.length&&(defRow?.miaiDealProb??defRow?.pDeal??0)>=0.08) reason='high_risk';
+    else reason='miai_bad';
+  }
+  const pickTxt=withRiichi?`切${tname(tileStr)}立直`:`切${tname(tileStr)}`;
+  const ptPart=pick.pt!=null?` · ${fmtPt(pick.pt)}`:'';
+  const styleTag=miaiBot==='A'?'争一':'避四';
+  const headline=ok
+    ?(warn?`△ ${pickTxt}可优化 (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :`✓ ${pickTxt}${isTop?'最优':'等价好手'} (Miai ${fmtP(pickProb)}${ptPart})`)
+    :(reason==='missed_riichi'?`✗ 漏立直！${pickTxt} (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :reason==='bad_riichi'?`✗ 冒进立直！${pickTxt} (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :reason==='missed_kan'?`✗ 漏开杠！${pickTxt} (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :reason==='high_risk'?`✗ 高危${pickTxt}！(Miai ${fmtP(pickProb)}${lossPart} · AI铳${fmtDealPct(defRow?.miaiDealProb??defRow?.pDeal)}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :`✗ ${pickTxt}恶手 (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`);
+  const detail=ok?null:`Miai(${styleTag}) 首选 ${bestTxt}（推荐 ${fmtP(bestProb)}${best?.pt!=null?' · '+fmtPt(best.pt):''}），比实战选择高 ${fmtPtLoss(ptLoss)}。`;
+  return {
+    ok, warn, reason, tactic, turn:turnNo, cpIdx, cut:tileStr, withRiichi, ...evMeta, miai,
+    headline, detail, bestCuts:best?.ev?.pai?[base(best.ev.pai)]:[attRows[0]?.cut].filter(Boolean),
+    bestTxt:`${bestTxt}(${fmtP(bestProb)})`,
+    attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll
+  };
+}
+function evaluateAiCallWithMiai(S, actionKind, meldCode, cpIdx, turnNo, miaiEval){
+  const m=S.game._model, myL=S.myL(), myPid=m.player_id[myL];
+  const sum=summarizeMiaiCandidates(miaiEval), best=sum.bestAct;
+  let pickKey='none', wrongTxt='跳过';
+  if(actionKind!=='skip'){
+    const mj=kobaMeldToMjai(meldCode, myPid, m);
+    if(mj){pickKey=mj.type+':'+(mj.consumed||[]).slice().sort().join(','); wrongTxt=fmtMiaiActionTxt(mj)}
+  }
+  let pick=sum.byKey.get(pickKey);
+  if(!pick&&actionKind!=='skip'){
+    const mj=kobaMeldToMjai(meldCode, myPid, m), kindPrefix=mj?mj.type+':':'';
+    for(const [k,v] of sum.byKey.entries()){if(k.startsWith(kindPrefix)&&(!pick||v.prob>pick.prob)) pick=v}
+    if(pick) pick={...pick, prob:0};
+  }
+  if(!pick) pick={key:pickKey, prob:0, pt:null, ev:{type:'none'}};
+  const {bestProb, pickProb, isTop, ok, warn, bestTxt, lossPart, miai}=scoreMiaiPick(pick, best);
+  if(actionKind==='skip'&&isTop&&pickProb>=0.85) return null;
+  const reason=ok?null:(actionKind==='skip'?'missed_call':'bad_call');
+  const headline=ok
+    ?(actionKind==='skip'
+      ?(warn?`△ 可考虑${bestTxt} (跳过 ${fmtP(pickProb)} vs ${bestTxt} ${fmtP(bestProb)})`
+        :`✓ 冷静跳过${best?.ev?.type!=='none'?'':'最优'} (Miai ${fmtP(pickProb)})`)
+      :(warn?`△ ${wrongTxt}可优化 (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+        :`✓ ${wrongTxt}好手 (Miai ${fmtP(pickProb)}${pick.pt!=null?' · '+fmtPt(pick.pt):''})`))
+    :(actionKind==='skip'
+      ?`✗ 漏鸣牌！跳过仅 ${fmtP(pickProb)}${lossPart}，Miai 推荐${bestTxt} ${fmtP(bestProb)}`
+      :`✗ ${wrongTxt}恶手！(Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`);
+  const detail=ok?null:`Miai(${miaiBot==='A'?'争一':'避四'}) 对该鸣牌窗口首选 ${bestTxt}（推荐 ${fmtP(bestProb)}${best?.pt!=null?' · '+fmtPt(best.pt):''}）。`;
+  return {ok, warn, reason, tactic:'call', turn:turnNo, cpIdx, miai, headline, detail, wrongTxt, bestTxt:`${bestTxt}(${fmtP(bestProb)})`};
+}
+function evaluateAiZimoActionWithMiai(S, actionKind, meldCode, cpIdx, miaiEval){
+  if(!miaiEval?.top?.length) return null;
+  const m=S.game._model, myL=S.myL(), myPid=m.player_id[myL], turnNo=S.turnCount+1;
+  const sum=summarizeMiaiCandidates(miaiEval), best=sum.bestAct;
+  let pickKey='', wrongTxt='';
+  if(actionKind==='kyushu'){pickKey='kyushu'; wrongTxt='九种流局'}
+  else if(actionKind==='gang'){
+    const mj=kobaMeldToMjai(meldCode, myPid, m); if(!mj) return null;
+    pickKey=mj.type==='ankan'?('ankan:'+base((mj.consumed||[])[0]||'')):('kakan:'+base(mj.pai||''));
+    wrongTxt=fmtMiaiActionTxt(mj);
+  } else return null;
+  const pick=sum.byKey.get(pickKey)||{key:pickKey, prob:0, pt:null};
+  const {bestProb, pickProb, ok, warn, bestTxt, lossPart, miai}=scoreMiaiPick(pick, best);
+  const headline=ok
+    ?(warn?`△ ${wrongTxt}可优化 (Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`
+      :`✓ ${wrongTxt}好手 (Miai ${fmtP(pickProb)}${pick.pt!=null?' · '+fmtPt(pick.pt):''})`)
+    :`✗ ${wrongTxt}恶手！(Miai ${fmtP(pickProb)}${lossPart}，荐:${bestTxt} ${fmtP(bestProb)})`;
+  return gradeFeedback({ok, warn, reason:ok?null:'miai_bad', tactic:'attack', turn:turnNo, cpIdx, miai, headline, wrongTxt, bestTxt:`${bestTxt}(${fmtP(bestProb)})`});
+}
+
 const GRADE={info:'提示',best:'最优',good:'合理',review:'值得商榷',error:'明显失误'};
 // 只有明确失误计入失误本。估值接近、无役路线等启发式判断仅作提醒。
 function gradeFeedback(fb){
@@ -1404,6 +1850,7 @@ function gradeFeedback(fb){
   let grade='good';
   if(!fb.ok) grade='error';
   else if(fb.warn) grade='review';
+  else if(fb.miai&&fb.miai.isTop) grade='best';
   else if(fb.tactic==='attack'&&fb.attRow===fb.attRows[0]) grade='best';
   else if(fb.tactic==='defend'&&fb.defRow.danger===fb.defRows[0].danger) grade='best';
   else if(fb.tactic==='balance'&&fb.netEv!=null&&fb.bestNetEv===fb.netEv) grade='best';
@@ -1411,7 +1858,7 @@ function gradeFeedback(fb){
   return fb;
 }
 function evaluateAiDiscard(...args){return gradeFeedback(discardFeedback(...args))}
-function discardFeedback(S, tileStr, dapaiCode, withRiichi, cpIdx){
+function discardFeedback(S, tileStr, dapaiCode, withRiichi, cpIdx, miaiEval){
   const {Majiang}=window.KobalabMajiang, m=S.game._model, myL=S.myL(), sp=m.shoupai[myL];
   const tb=base(tileStr);
   const threats=liveThreats(S);
@@ -1444,6 +1891,9 @@ function discardFeedback(S, tileStr, dapaiCode, withRiichi, cpIdx){
       headline:`✗ 第${turnNo}手 误切${tname(tileStr)}（手牌有普通${tname(tb)}应留赤宝牌）`,
       detail:`手里同时持有赤宝牌与普通5时，切5务必切普通${tname(tb)}，保留赤宝牌1番打点。`,
       bestTxt:tname(tb), attRows, attRow, defRows, defRow, threats, mpsz:toMpsz(att.closedAll), closedAll:att.closedAll};
+  }
+  if(miaiEval&&miaiEval.top&&miaiEval.top.length){
+    return buildMiaiDiscardFeedback(S, tileStr, withRiichi, cpIdx, turnNo, tactic, att, attRows, attRow, defRows, defRow, threats, evMeta, miaiEval);
   }
 
   // 状态 A：平场进攻期
@@ -1540,7 +1990,7 @@ function discardFeedback(S, tileStr, dapaiCode, withRiichi, cpIdx){
 }
 
 function evaluateAiCallDecision(...args){return gradeFeedback(callFeedback(...args))}
-function callFeedback(S, actionKind, meldCode, cpIdx){
+function callFeedback(S, actionKind, meldCode, cpIdx, miaiEval){
   const {Majiang}=window.KobalabMajiang, W=S.wait, m=S.game._model, myL=S.myL(), sp=m.shoupai[myL];
   const turnNo=S.turnCount+1;
   // 1) 能荣和却跳过或去吃碰 -> 漏荣和！
@@ -1550,7 +2000,11 @@ function callFeedback(S, actionKind, meldCode, cpIdx){
       headline:`✗ 漏荣和！刚才${REL_LABEL[(W.fromL-myL+4)%4]}${W.isChankan?'开杠的':'打出的'}${tname(calledT)}可直接荣和`,
       wrongTxt:actionKind==='skip'?'跳过':actionKind, bestTxt:'荣和'};
   }
-  if(actionKind==='ron'||actionKind==='skip') return null;
+  if(actionKind==='ron') return null;
+  if(miaiEval&&miaiEval.top&&miaiEval.top.length){
+    return evaluateAiCallWithMiai(S, actionKind, meldCode, cpIdx, turnNo, miaiEval);
+  }
+  if(actionKind==='skip') return null;
 
   if(actionKind==='gang') return kanFeedback(S,meldCode,cpIdx,'大明杠');
   // 2) 评估吃碰后的进度与役种
@@ -1618,6 +2072,10 @@ function createAiGameEngine(S, rule, seed){
       }
       return super.eval_shoupai(shoupai, paishu, back);
     }
+    action_zimo(d,gz){if(S.humanActive&&miaiRuntime.ready&&!S.replaying) return this._callback({}); super.action_zimo(d,gz)}
+    action_dapai(d){if(S.humanActive&&miaiRuntime.ready&&!S.replaying) return this._callback({}); super.action_dapai(d)}
+    action_fulou(d){if(S.humanActive&&miaiRuntime.ready&&!S.replaying) return this._callback({}); super.action_fulou(d)}
+    action_gang(d){if(S.humanActive&&miaiRuntime.ready&&!S.replaying) return this._callback({}); super.action_gang(d)}
   }
   class CoachPlayer extends FastAwareAI{
     action_kaiju(){this._callback()}
@@ -1695,13 +2153,100 @@ function createAiGameEngine(S, rule, seed){
     S.log=[];
     S.lastFb=null; S.inspectFb=null; S.showDetail=false;
     S.riichiArmed=false; S.comboPick=null; S.turnCount=0;
-    return origQipai(shan);
+    S.mjaiLog=[]; S.miaiSyncedIdx=[0,0,0,0]; S.miaiHandConfigured=false; clearHumanMiai(S);
+    S.pendingReachAcceptedPid=null; S.deferredKanDora=null; S.inDapai=false;
+    S.humanMiaiPromise=null; S.humanMiaiStep=null; S.humanMiaiLogLen=-1;
+    const res=origQipai(shan);
+    const tehais=[0,1,2,3].map(pid=>parseKobaShoupai(m.shoupai[m.player_id.indexOf(pid)]).hand);
+    S.mjaiLog.push(
+      {type:'start_game'},
+      {
+        type:'start_kyoku',
+        bakaze:m.zhuangfeng===1?'S':'E',
+        kyoku:m.jushu+1,
+        honba:m.changbang,
+        kyotaku:m.lizhibang,
+        oya:m.player_id[0],
+        scores:[0,1,2,3].map(pid=>m.defen[pid]),
+        dora_marker:fromKoba(m.shan.baopai[0]),
+        tehais
+      }
+    );
+    return res;
   };
+
+  const flushReachAccepted=()=>{
+    if(S.pendingReachAcceptedPid!=null){
+      S.mjaiLog.push({type:'reach_accepted', actor:S.pendingReachAcceptedPid});
+      S.pendingReachAcceptedPid=null;
+    }
+  };
+  const origZimo=game.zimo.bind(game);
+  game.zimo=function(){
+    flushReachAccepted();
+    const res=origZimo();
+    const m=this._model, pid=m.player_id[m.lunban];
+    const z=m.shoupai[m.lunban]._zimo;
+    if(z) S.mjaiLog.push({type:'tsumo', actor:pid, pai:fromKoba(z)});
+    return res;
+  };
+  const origKaigang=game.kaigang.bind(game);
+  game.kaigang=function(){
+    const before=this._model.shan.baopai.length;
+    const res=origKaigang();
+    const baopai=this._model.shan.baopai;
+    if(baopai.length>before){
+      const marker=fromKoba(baopai[baopai.length-1]);
+      if(S.inDapai) S.deferredKanDora=marker;
+      else S.mjaiLog.push({type:'dora', dora_marker:marker});
+    }
+    return res;
+  };
+  const origGangzimo=game.gangzimo.bind(game);
+  game.gangzimo=function(){
+    const res=origGangzimo();
+    const m=this._model, pid=m.player_id[m.lunban];
+    const z=m.shoupai[m.lunban]._zimo;
+    if(z) S.mjaiLog.push({type:'tsumo', actor:pid, pai:fromKoba(z)});
+    return res;
+  };
+  const origFulou=game.fulou.bind(game);
+  game.fulou=function(mc){
+    flushReachAccepted();
+    const res=origFulou(mc);
+    const m=this._model, pid=m.player_id[m.lunban];
+    const mj=kobaMeldToMjai(mc, pid, m);
+    if(mj) S.mjaiLog.push(mj);
+    return res;
+  };
+  const origGang=game.gang.bind(game);
+  game.gang=function(mc){
+    const res=origGang(mc);
+    const m=this._model, pid=m.player_id[m.lunban];
+    const mj=kobaMeldToMjai(mc, pid, m);
+    if(mj) S.mjaiLog.push(mj);
+    return res;
+  };
+  const origHule=game.hule.bind(game);
+  game.hule=function(){S.pendingReachAcceptedPid=null; return origHule()};
+  const origPingju=game.pingju.bind(game);
+  game.pingju=function(name, shoupai){flushReachAccepted(); return origPingju(name, shoupai)};
 
   const origDapai=game.dapai.bind(game);
   game.dapai=function(p){
-    const dl=this._model.lunban;
-    const res=origDapai(p);
+    const dl=this._model.lunban, pid=this._model.player_id[dl];
+    S.inDapai=true; S.deferredKanDora=null;
+    let res;
+    try{res=origDapai(p)}finally{S.inDapai=false}
+    if(S.deferredKanDora){
+      S.mjaiLog.push({type:'dora', dora_marker:S.deferredKanDora});
+      S.deferredKanDora=null;
+    }
+    if(p.endsWith('*')){
+      S.mjaiLog.push({type:'reach', actor:pid});
+      S.pendingReachAcceptedPid=pid;
+    }
+    S.mjaiLog.push({type:'dahai', actor:pid, pai:fromKoba(p.slice(0,2)), tsumogiri:p.includes('_')});
     const kn=kobaNorm(p.slice(0,2));
     for(let l=0;l<4;l++){
       if(this._lizhi[l]>0){
@@ -1749,40 +2294,41 @@ function commitAiStep(S, humanReply){
   }
 }
 
+function checkAiTerminalState(S){
+  const g=S.game, st=g._status, myL=S.myL();
+  if(st==='jieju'){
+    if(S.matchEligible&&!S.reviewOnly&&!S.matchCounted){
+      S.matchCounted=true; aiState.eastMatches++;
+      if(g._paipu.rank&&g._paipu.rank[0]===1) aiState.eastFirsts++;
+      saveAi();
+    }
+    S.wait={type:'match_end'}; cardOpen=true; return 'done';
+  }
+  if(st==='hule'||st==='pingju'){
+    if(st==='hule'&&g._hule?.length){commitAiStep(S, {}); return 'step'}
+    if(!S.reviewOnly&&!S.roundCounted){
+      S.roundCounted=true; aiState.rounds++;
+      if(st==='hule'){
+        const kLog=g._paipu.log[g._paipu.log.length-1]||[];
+        const hules=kLog.filter(e=>e.hule).map(e=>e.hule);
+        const ownWin=hules.find(h=>h.l===myL);
+        if(ownWin){aiState.wins++; if(scoreBook.afterWin) S.scoreQuiz=aiScoreQuiz(S,ownWin)}
+        if(hules.some(h=>h.baojia===myL)) aiState.dealIns++;
+      }
+      saveAi();
+    }
+    S.wait={type:'round_end', kind:st}; cardOpen=true; return 'done';
+  }
+  return null;
+}
 function pumpAiGame(S){
   const g=S.game;
   let guard=0;
   while(guard++<600){
+    const end=checkAiTerminalState(S);
+    if(end==='done') return;
+    if(end==='step') continue;
     const st=g._status, m=g._model, myL=S.myL();
-    if(st==='jieju'){
-      if(S.matchEligible&&!S.reviewOnly&&!S.matchCounted){
-        S.matchCounted=true;
-        aiState.eastMatches++;
-        if(g._paipu.rank&&g._paipu.rank[0]===1) aiState.eastFirsts++;
-        saveAi();
-      }
-      S.wait={type:'match_end'};
-      cardOpen=true; return;
-    }
-    if(st==='hule'||st==='pingju'){
-      if(st==='hule'&&g._hule?.length){commitAiStep(S, {}); continue}
-      if(!S.reviewOnly&&!S.roundCounted){
-        S.roundCounted=true; aiState.rounds++;
-        if(st==='hule'){
-          const kLog=g._paipu.log[g._paipu.log.length-1]||[];
-          const hules=kLog.filter(e=>e.hule).map(e=>e.hule);
-          const ownWin=hules.find(h=>h.l===myL);
-          if(ownWin){
-            aiState.wins++;
-            if(scoreBook.afterWin) S.scoreQuiz=aiScoreQuiz(S,ownWin);
-          }
-          if(hules.some(h=>h.baojia===myL)) aiState.dealIns++;
-        }
-        saveAi();
-      }
-      S.wait={type:'round_end', kind:st};
-      cardOpen=true; return;
-    }
     if(st==='zimo'||st==='gangzimo'){
       if(m.lunban===myL){
         const canTsumo=!!g.allow_hule();
@@ -2117,6 +2663,181 @@ function startAiPacing(S, trace, done){
   showAiPaceFrame(P);
   if(aiPace===P) scheduleAiPace(P);
 }
+async function ensureMiaiTableSynced(S, reserveLast=false){
+  if(!miaiRuntime.ready) return false;
+  const wantEast=(S.preset==='east');
+  if(!S.miaiHandConfigured||miaiRuntime.configuredBot!==miaiBot||miaiRuntime.configuredEast!==wantEast){
+    const endIdx=(reserveLast&&S.mjaiLog.length>2)?S.mjaiLog.length-1:S.mjaiLog.length;
+    await miaiRuntime.configureTable(miaiBot, wantEast, S.mjaiLog.slice(0, endIdx));
+    if(aiSession!==S) return false;
+    S.miaiSyncedIdx=[endIdx, endIdx, endIdx, endIdx];
+    S.miaiHandConfigured=true;
+  }
+  return true;
+}
+async function stepMiaiSeat(S, pid, withOutcome){
+  const from=S.miaiSyncedIdx[pid]||0;
+  const delta=S.mjaiLog.slice(from).map(ev=>privatizeMjaiEvent(ev, pid));
+  S.miaiSyncedIdx[pid]=S.mjaiLog.length;
+  if(!delta.length) return null;
+  const res=await miaiRuntime.stepSeat(pid, delta, withOutcome);
+  return decodeMiaiStep(res, miaiRuntime.ptPerUnit(), miaiRuntime.valueSupport);
+}
+function prefetchHumanMiai(S, tok){
+  if(!miaiRuntime.ready||!S.wait) return;
+  const logLen=S.mjaiLog.length;
+  if(S.humanMiaiLogLen===logLen&&S.humanMiaiPromise) return;
+  S.humanMiaiLogLen=logLen;
+  S.humanMiaiStep=null;
+  const p=(async()=>{
+    await ensureMiaiTableSynced(S, true);
+    if((tok!=null&&tok!==aiAsyncEpoch)||aiSession!==S) return null;
+    if(S.miaiSyncedIdx[0]>=S.mjaiLog.length) return null;
+    const dec=await stepMiaiSeat(S, 0, true);
+    if(aiSession===S&&S.humanMiaiLogLen===logLen) S.humanMiaiStep=dec;
+    return dec;
+  })().catch(err=>{console.warn('Miai prefetch failed:', err); return null});
+  S.humanMiaiPromise=p;
+}
+async function getHumanMiaiStep(S){
+  if(!miaiRuntime.ready) return null;
+  if(S.humanMiaiStep) return S.humanMiaiStep;
+  if(!S.humanMiaiPromise) prefetchHumanMiai(S);
+  if(S.humanMiaiPromise){
+    try{return await S.humanMiaiPromise}catch(e){return null}
+  }
+  return null;
+}
+function setAiBusy(S, on){
+  if(S.busy===on) return;
+  S.busy=on;
+  const appEl=document.querySelector('.app');
+  if(appEl) appEl.classList.toggle('ai-busy', mode==='ai'&&on);
+}
+async function pumpAiGameMiai(S, tok){
+  if(!miaiRuntime.ready){pumpAiGame(S); return}
+  const ownTok=tok==null?(++aiAsyncEpoch):tok;
+  const stale=()=>ownTok!==aiAsyncEpoch||aiSession!==S;
+  setAiBusy(S, true);
+  try{
+    await ensureMiaiTableSynced(S, true);
+    if(stale()) return;
+    const g=S.game;
+    let guard=0;
+    while(guard++<600){
+      if(stale()) return;
+      const end=checkAiTerminalState(S);
+      if(end==='done') return;
+      if(end==='step') continue;
+      const st=g._status, m=g._model, myL=S.myL();
+      if(st==='zimo'||st==='gangzimo'){
+        if(m.lunban===myL){
+          const canTsumo=!!g.allow_hule();
+          const gangList=g.get_gang_mianzi()||[];
+          const lizhiRaw=g.allow_lizhi();
+          const lizhiList=Array.isArray(lizhiRaw)?lizhiRaw:[];
+          const canKyushu=!!g.allow_pingju();
+          const legalDapai=g.get_dapai()||[];
+          if(m.shoupai[myL].lizhi&&!canTsumo&&!gangList.length){
+            commitAiStep(S, {dapai:legalDapai[legalDapai.length-1]}); continue;
+          }
+          S.wait={type:'zimo', isGangZimo:st==='gangzimo', canTsumo, gangList, lizhiList, canKyushu, legalDapai};
+          prefetchHumanMiai(S, ownTok);
+          return;
+        }
+        const aiL=m.lunban, aiPid=m.player_id[aiL];
+        const canTsumo=!!g.allow_hule();
+        const gangList=g.get_gang_mianzi()||[];
+        const legalDapai=g.get_dapai()||[];
+        if(m.shoupai[aiL].lizhi&&!canTsumo&&!gangList.length){
+          g._reply[aiPid]={dapai:legalDapai[legalDapai.length-1]};
+          commitAiStep(S, {}); continue;
+        }
+        const dec=await stepMiaiSeat(S, aiPid, false);
+        if(stale()) return;
+        g._reply[aiPid]=mjaiActionToKobaReply(dec?.raw, g, aiL);
+        commitAiStep(S, {}); continue;
+      }
+      if(st==='fulou'){
+        if(m.lunban===myL&&!g._gang){
+          S.wait={type:'fulou', legalDapai:g.get_dapai()||[]};
+          prefetchHumanMiai(S, ownTok);
+          return;
+        }
+        if(!g._gang){
+          const aiL=m.lunban, aiPid=m.player_id[aiL];
+          const dec=await stepMiaiSeat(S, aiPid, false);
+          if(stale()) return;
+          g._reply[aiPid]=mjaiActionToKobaReply(dec?.raw, g, aiL);
+        }
+        commitAiStep(S, {}); continue;
+      }
+      if(st==='dapai'){
+        const dL=m.lunban;
+        for(let r=1;r<4;r++){
+          const l=(dL+r)%4, pid=m.player_id[l];
+          if(l===myL) continue;
+          const hasAct=!!(g.allow_hule(l)||(g.get_gang_mianzi(l)||[]).length||(g.get_peng_mianzi(l)||[]).length||(g.get_chi_mianzi(l)||[]).length);
+          if(!hasAct){g._reply[pid]={}; continue}
+          const dec=await stepMiaiSeat(S, pid, false);
+          if(stale()) return;
+          g._reply[pid]=mjaiActionToKobaReply(dec?.raw, g, l);
+        }
+        if(dL!==myL){
+          const canRon=!!g.allow_hule(myL);
+          const gangList=g.get_gang_mianzi(myL)||[];
+          const pengList=g.get_peng_mianzi(myL)||[];
+          const chiList=g.get_chi_mianzi(myL)||[];
+          if(canRon||gangList.length||pengList.length||chiList.length){
+            S.wait={type:'call', fromL:dL, rawPai:g._dapai, canRon, gangList, pengList, chiList};
+            prefetchHumanMiai(S, ownTok);
+            return;
+          }
+        }
+        commitAiStep(S, {}); continue;
+      }
+      if(st==='gang'){
+        const gL=m.lunban;
+        for(let r=1;r<4;r++){
+          const l=(gL+r)%4, pid=m.player_id[l];
+          if(l===myL) continue;
+          if(!canRobKan(g,l)){g._reply[pid]={}; continue}
+          const dec=await stepMiaiSeat(S, pid, false);
+          if(stale()) return;
+          g._reply[pid]=mjaiActionToKobaReply(dec?.raw, g, l);
+        }
+        if(canRobKan(g,myL)){
+          const robTile=g._gang[0]+g._gang.slice(-1);
+          S.wait={type:'call', isChankan:true, isAnkan:concealedKan(g._gang), fromL:gL, rawPai:robTile, canRon:true, gangList:[], pengList:[], chiList:[]};
+          prefetchHumanMiai(S, ownTok);
+          return;
+        }
+        commitAiStep(S, {}); continue;
+      }
+      commitAiStep(S, {});
+    }
+  }catch(err){
+    console.warn('Miai step failed, falling back to built-in AI:', err);
+    if(!stale()){
+      miaiRuntime.status='error'; miaiRuntime.error=err?.message||String(err);
+      updateMiaiChip();
+      pumpAiGame(S);
+    }
+  }finally{
+    if(tok==null&&!stale()){setAiBusy(S, false); renderAll()}
+  }
+}
+async function advanceWithPacingMiai(S, reply, done){
+  const tok=++aiAsyncEpoch;
+  setAiBusy(S, true);
+  beginAiTrace(S);
+  commitAiStep(S, reply);
+  await pumpAiGameMiai(S, tok);
+  if(tok!==aiAsyncEpoch||aiSession!==S) return;
+  setAiBusy(S, false);
+  const trace=takeAiTrace(S);
+  startAiPacing(S, trace, done);
+}
 function advanceWithPacing(S, reply, done){
   beginAiTrace(S);
   commitAiStep(S, reply);
@@ -2127,10 +2848,13 @@ function advanceWithPacing(S, reply, done){
 
 function makeSessionBase(preset){
   return {
-    preset, game:null, coach:null, humanActive:false, replaying:false, presenting:false,
+    preset, game:null, coach:null, humanActive:false, replaying:false, presenting:false, busy:false,
     roundSeed:null, preScores:[25000,25000,25000,25000], stepReplies:[],
     postRiichi:[[],[],[],[]], postPassBy:[{},{},{},{}], steps:{}, log:[], lastFb:null, inspectFb:null,
     showDetail:false, riichiArmed:false, comboPick:null, wait:null,
+    mjaiLog:[], miaiSyncedIdx:[0,0,0,0], miaiHandConfigured:false,
+    pendingReachAcceptedPid:null, deferredKanDora:null, inDapai:false,
+    humanMiaiPromise:null, humanMiaiStep:null, humanMiaiLogLen:-1,
     turnCount:0, reviewOnly:false, reviewUntil:0, roundCounted:false,
     matchEligible:preset==='east', matchCounted:false,
     myL(){return this.game._model.player_id.indexOf(0)},
@@ -2251,9 +2975,15 @@ function newRandomMidSession(){
 
 function newAiSession(preset=aiPreset, customTiles14=null){
   stopAiPacing();
+  aiAsyncEpoch++;
   if(!window.KobalabMajiang) return;
+  miaiRuntime.ensureLoaded();
   const {Majiang}=window.KobalabMajiang;
   aiPreset=preset;
+  const finish=S=>{
+    aiSession=S; cardOpen=false; sel=null;
+    if(miaiRuntime.ready) void pumpAiGameMiai(S); else pumpAiGame(S);
+  };
 
   // 自定义 14 张 MPSZ 牌码：直接在东1局庄家位与 3 个 AI 真打
   if(customTiles14){
@@ -2268,16 +2998,13 @@ function newAiSession(preset=aiPreset, customTiles14=null){
       if(idx<0) throw new Error(`牌山中没有更多${tname(t)}`);
       picked.push(pool.splice(idx,1)[0]);
     }
-    // qipai 顺序：座位0先 pop 13 张，座位1..3共 pop 39 张，随后座位0第1摸 pop 1 张
     const other39=pool.splice(pool.length-39, 39);
     const newPai=[...pool, picked[13], ...other39, ...picked.slice(0,13)];
     shan._pai=newPai; shan._baopai=[shan._pai[4]];
     if(shan._fubaopai) shan._fubaopai=[shan._pai[9]];
     S.humanActive=true;
     S.game.qipai(shan);
-    pumpAiGame(S);
-    aiSession=S; cardOpen=false; sel=null;
-    return;
+    return finish(S);
   }
 
   // 预设 3：完整东风战（东1局配牌开打 → 东4局终局排名）
@@ -2288,21 +3015,12 @@ function newAiSession(preset=aiPreset, customTiles14=null){
     createAiGameEngine(S, rule, null);
     S.humanActive=true;
     S.game.qipai();
-    pumpAiGame(S);
-    aiSession=S; cardOpen=false; sel=null;
-    return;
+    return finish(S);
   }
 
-  // 随机中盘和安牌残局都从引擎已到达的真实摸牌点交给玩家。
-  const takeOver=S=>{
-    S.roundSeed.humanFrom=S.stepReplies.length;
-    S.humanActive=true;
-    pumpAiGame(S);
-    aiSession=S; cardOpen=false; sel=null;
-  };
+  const takeOver=S=>{S.roundSeed.humanFrom=S.stepReplies.length; S.humanActive=true; finish(S)};
   if(preset==='mid') return takeOver(newRandomMidSession());
 
-  // 安牌残局（对手立直 + 自家 >=2 向听切入）
   for(let attempt=0;attempt<48;attempt++){
     const S=randomPracticeGame('def'), m=S.game._model;
     let steps=0;
@@ -2318,11 +3036,10 @@ function newAiSession(preset=aiPreset, customTiles14=null){
       commitAiStep(S);
     }
   }
-  // 极端兜底：直接从东1局第1巡进入
   const S=makeSessionBase(preset);
   createAiGameEngine(S, Majiang.rule({'場数':2}), null);
-  S.humanActive=true; S.game.qipai(); pumpAiGame(S);
-  aiSession=S; cardOpen=false; sel=null;
+  S.humanActive=true; S.game.qipai();
+  return finish(S);
 }
 
 // call_players 在 next 内同步生成下一步响应，包括停在吃碰选择时其他玩家的响应。
@@ -2347,10 +3064,9 @@ function rewindAiToCheckpoint(cpIdx, targetFb=null){
   if(!S||!S.roundSeed||cpIdx==null) return;
   S.scoreQuiz=null;
   stopAiPacing();
+  aiAsyncEpoch++;
   const seed=S.roundSeed;
-  // 连续悔棋不能缩短复习区间；原来停留的待选手尚未提交，仍算首次。
   S.reviewUntil=Math.max(S.reviewUntil, S.stepReplies.length);
-  // 重打已结算的局会改变后续点棒和排名，不再计整场成绩。
   if(S.roundCounted) S.matchEligible=false;
   const replies=S.stepReplies.slice(0, cpIdx);
   const keptLog=S.log.filter(x=>x.cpIdx<cpIdx);
@@ -2362,21 +3078,22 @@ function rewindAiToCheckpoint(cpIdx, targetFb=null){
   S.turnCount=keptLog.length;
   S.lastFb=targetFb||(keptLog.length?keptLog[keptLog.length-1].fb:null);
   S.inspectFb=null; S.showDetail=false; S.riichiArmed=false; S.comboPick=null;
-  pumpAiGame(S);
+  S.miaiHandConfigured=false; clearHumanMiai(S);
   sel=null; hlKey=null; cardOpen=false;
-  renderAll();
+  if(miaiRuntime.ready) void pumpAiGameMiai(S); else {pumpAiGame(S); renderAll()}
 }
 
 function replayAiMistakeItem(mItem){
   if(!mItem||!mItem.seed||!window.KobalabMajiang) return;
   stopAiPacing();
+  aiAsyncEpoch++;
+  miaiRuntime.ensureLoaded();
   aiPreset=mItem.preset||'mid';
   const S=makeSessionBase(aiPreset);
   S.reviewOnly=true;
   restoreAiPath(S,mItem.seed,mItem.replies||[]);
-  pumpAiGame(S);
   aiSession=S; sel=null; hlKey=null; cardOpen=false;
-  renderAll();
+  if(miaiRuntime.ready) void pumpAiGameMiai(S); else {pumpAiGame(S); renderAll()}
 }
 
 function resolveDapaiCode(tileStr, key, legalDapai){
@@ -2403,17 +3120,8 @@ function recordCoachStat(S, cpIdx, fb){
   saveAi();
 }
 
-function playAiDiscard(tileStr, key){
-  const S=aiSession;
-  if(!S||S.presenting||!S.wait||(S.wait.type!=='zimo'&&S.wait.type!=='fulou')) return;
-  const legal=S.wait.legalDapai||[];
-  const dc=resolveDapaiCode(tileStr, key, legal);
-  if(!dc) return;
-  const withRiichi=!!(S.riichiArmed&&S.wait.type==='zimo'&&(S.wait.lizhiList||[]).includes(dc));
-  const cpIdx=S.stepReplies.length;
-  const myL=S.myL(), heIdx=S.game._model.he[myL]._pai.length;
-
-  const fb=evaluateAiDiscard(S, tileStr, dc, withRiichi, cpIdx);
+function commitDiscardFeedback(S, tileStr, dc, withRiichi, cpIdx, heIdx, miaiEval){
+  const fb=evaluateAiDiscard(S, tileStr, dc, withRiichi, cpIdx, miaiEval);
   fb.heIdx=heIdx;
   recordCoachStat(S, cpIdx, fb);
   if(!fb.ok){
@@ -2423,21 +3131,42 @@ function playAiDiscard(tileStr, key){
   S.log.push({turn:fb.turn, cpIdx, heIdx, kind:'discard', cut:tileStr, ok:fb.ok, warn:fb.warn, headline:fb.headline, bestTxt:fb.bestTxt, fb});
   S.lastFb=fb; S.showDetail=false; S.inspectFb=null; S.turnCount++;
   S.riichiArmed=false; S.comboPick=null;
-
+  clearHumanMiai(S);
+}
+function playAiDiscard(tileStr, key){
+  const S=aiSession;
+  if(!S||S.presenting||S.busy||!S.wait||(S.wait.type!=='zimo'&&S.wait.type!=='fulou')) return;
+  const legal=S.wait.legalDapai||[];
+  const dc=resolveDapaiCode(tileStr, key, legal);
+  if(!dc) return;
+  const withRiichi=!!(S.riichiArmed&&S.wait.type==='zimo'&&(S.wait.lizhiList||[]).includes(dc));
+  const cpIdx=S.stepReplies.length;
+  const myL=S.myL(), heIdx=S.game._model.he[myL]._pai.length;
+  if(miaiRuntime.ready){void playAiDiscardMiai(S, tileStr, dc, withRiichi, cpIdx, heIdx); return}
+  commitDiscardFeedback(S, tileStr, dc, withRiichi, cpIdx, heIdx);
   advanceWithPacing(S, {dapai:dc+(withRiichi?'*':'')}, ()=>{sel=null; renderAll()});
+}
+async function playAiDiscardMiai(S, tileStr, dc, withRiichi, cpIdx, heIdx){
+  setAiBusy(S, true);
+  const miaiEval=await getHumanMiaiStep(S);
+  if(aiSession!==S) return;
+  commitDiscardFeedback(S, tileStr, dc, withRiichi, cpIdx, heIdx, miaiEval);
+  await advanceWithPacingMiai(S, {dapai:dc+(withRiichi?'*':'')}, ()=>{sel=null; renderAll()});
 }
 
 function playAiZimoAction(kind, arg){
   const S=aiSession;
-  if(!S||S.presenting||!S.wait||S.wait.type!=='zimo') return;
+  if(!S||S.presenting||S.busy||!S.wait||S.wait.type!=='zimo') return;
   if(kind==='tsumo'){
     recordCoachStat(S, S.stepReplies.length, null);
-    S.riichiArmed=false; S.comboPick=null;
-    advanceWithPacing(S, {hule:'-'}, ()=>{sel=null; renderAll()});
+    S.riichiArmed=false; S.comboPick=null; clearHumanMiai(S);
+    if(miaiRuntime.ready) void advanceWithPacingMiai(S, {hule:'-'}, ()=>{sel=null; renderAll()});
+    else advanceWithPacing(S, {hule:'-'}, ()=>{sel=null; renderAll()});
     return;
   }
   if(kind==='kyushu'){
     if(!S.wait.canKyushu) return;
+    if(miaiRuntime.ready){void playAiZimoActionMiai(S, 'kyushu', null); return}
     logAiAction(S,kind,actionNote(S,S.stepReplies.length,'九种九牌流局。也可比较国士无双的进度和当前顺位，再决定是否继续。'));
     S.riichiArmed=false; S.comboPick=null;
     advanceWithPacing(S, {daopai:'-'}, ()=>{sel=null; renderAll()});
@@ -2451,15 +3180,29 @@ function playAiZimoAction(kind, arg){
     if(!arg&&list.length>1){S.comboPick={kind:'杠', action:'zimo_gang', list}; sel=null; renderStage(); return}
     const mCode=arg||list[0];
     if(!list.includes(mCode)) return;
+    if(miaiRuntime.ready){void playAiZimoActionMiai(S, 'gang', mCode); return}
     logAiAction(S,kind,kanFeedback(S,mCode,S.stepReplies.length,concealedKan(mCode)?'暗杠':'加杠'));
     S.riichiArmed=false; S.comboPick=null;
     advanceWithPacing(S, {gang:mCode}, ()=>{sel=null; renderAll()});
   }
 }
+async function playAiZimoActionMiai(S, kind, mCode){
+  setAiBusy(S, true);
+  const cpIdx=S.stepReplies.length;
+  const miaiEval=await getHumanMiaiStep(S);
+  if(aiSession!==S) return;
+  const fb=evaluateAiZimoActionWithMiai(S, kind, mCode, cpIdx, miaiEval);
+  if(fb) logAiAction(S, kind, fb);
+  else if(kind==='kyushu') logAiAction(S, kind, actionNote(S, cpIdx, '九种九牌流局。也可比较国士无双的进度和当前顺位，再决定是否继续。'));
+  else logAiAction(S, kind, kanFeedback(S, mCode, cpIdx, concealedKan(mCode)?'暗杠':'加杠'));
+  S.riichiArmed=false; S.comboPick=null; clearHumanMiai(S);
+  const reply=kind==='kyushu'?{daopai:'-'}:{gang:mCode};
+  await advanceWithPacingMiai(S, reply, ()=>{sel=null; renderAll()});
+}
 
 function playAiCallAction(kind, meldArg){
   const S=aiSession;
-  if(!S||S.presenting||!S.wait||S.wait.type!=='call') return;
+  if(!S||S.presenting||S.busy||!S.wait||S.wait.type!=='call') return;
   const W=S.wait;
   if((kind==='chi'||kind==='peng'||kind==='gang')&&!meldArg){
     const list=kind==='chi'?W.chiList:kind==='peng'?W.pengList:W.gangList;
@@ -2470,20 +3213,34 @@ function playAiCallAction(kind, meldArg){
     meldArg=list[0];
   }
   const cpIdx=S.stepReplies.length;
+  if(miaiRuntime.ready&&kind!=='ron'){void playAiCallActionMiai(S, kind, meldArg, cpIdx); return}
   const fb=evaluateAiCallDecision(S, kind, meldArg, cpIdx);
   if(fb) logAiAction(S,'call',fb);
   else recordCoachStat(S,cpIdx,null);
-  S.comboPick=null;
+  S.comboPick=null; clearHumanMiai(S);
   const reply=kind==='ron'?{hule:'-'}:kind==='skip'?{}:{fulou:meldArg};
-  advanceWithPacing(S, reply, ()=>{sel=null; renderAll()});
+  if(miaiRuntime.ready) void advanceWithPacingMiai(S, reply, ()=>{sel=null; renderAll()});
+  else advanceWithPacing(S, reply, ()=>{sel=null; renderAll()});
+}
+async function playAiCallActionMiai(S, kind, meldArg, cpIdx){
+  setAiBusy(S, true);
+  const miaiEval=await getHumanMiaiStep(S);
+  if(aiSession!==S) return;
+  const fb=evaluateAiCallDecision(S, kind, meldArg, cpIdx, miaiEval);
+  if(fb) logAiAction(S, 'call', fb);
+  else recordCoachStat(S, cpIdx, null);
+  S.comboPick=null; clearHumanMiai(S);
+  const reply=kind==='skip'?{}:{fulou:meldArg};
+  await advanceWithPacingMiai(S, reply, ()=>{sel=null; renderAll()});
 }
 
 function advanceAiRound(){
   const S=aiSession;
-  if(!S||S.presenting||S.scoreQuiz||!S.wait||S.wait.type!=='round_end') return;
+  if(!S||S.presenting||S.busy||S.scoreQuiz||!S.wait||S.wait.type!=='round_end') return;
   if(S.preset==='east'){
+    cardOpen=false; S.wait=null;
     commitAiStep(S, {});
-    pumpAiGame(S);
+    if(miaiRuntime.ready) void pumpAiGameMiai(S); else pumpAiGame(S);
   } else {
     newAiSession(aiPreset);
   }
@@ -2553,32 +3310,43 @@ function buildAiLogText(S){
 }
 
 function renderDefDangerTable(fb){
+  const hasMiai=!!(fb.miai&&(fb.defRows||fb.rows||[]).some(r=>r.miaiProb!=null));
   const w=h('div','optwrap'), tb=h('table');
-  const th=h('tr'); ['切牌','估计收支','铳险','读牌依据'].forEach(x=>th.append(h('th',null,x))); tb.append(th);
+  const th=h('tr'); ['切牌', hasMiai?'Miai':'估计收支', hasMiai?'期望PT':null, hasMiai?'AI铳率':'铳险', '读牌依据'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
   const baseRows=(fb.defRows||fb.rows||[]).slice();
-  if(fb.tactic==='balance') baseRows.sort((a,b)=>(b.netEv??-1e9)-(a.netEv??-1e9)||a.danger-b.danger);
+  if(hasMiai) baseRows.sort((a,b)=>((b.miaiProb??0)-(a.miaiProb??0))||((b.miaiPt??-1e9)-(a.miaiPt??-1e9))||(a.danger-b.danger));
+  else if(fb.tactic==='balance') baseRows.sort((a,b)=>(b.netEv??-1e9)-(a.netEv??-1e9)||a.danger-b.danger);
   const show=[];
   const minD=Math.min(...baseRows.map(r=>r.danger));
   baseRows.forEach((r,i)=>{if(i<6||r.cut===base(fb.cut||'')||r.cut===fb.bestNetCut||r.danger===minD) show.push(r)});
   show.forEach(r=>{
     const tr=h('tr');
     const isTopNet=fb.bestNetCut&&r.cut===fb.bestNetCut;
+    const isTopMiai=hasMiai&&r===baseRows[0];
     const isSafest=r.danger===minD;
-    const isHighlight=fb.tactic==='balance'?isTopNet:isSafest;
+    const isHighlight=hasMiai?isTopMiai:(fb.tactic==='balance'?isTopNet:isSafest);
     const isPick=fb.cut&&r.cut===base(fb.cut);
     if(isHighlight) tr.className='ans'; else if(isPick&&!fb.ok) tr.className='pick';
     const c=h('td',null,tname(r.rawTile||r.cut));
     if(r.isDora) c.append(h('span','tag','宝'));
-    if(isSafest) c.append(h('span','tag','最安'));
-    else if(isTopNet) c.append(h('span','tag','收支优'));
+    if(isTopMiai) c.append(h('span','tag','Miai'));
+    else if(isSafest) c.append(h('span','tag','最安'));
+    else if(!hasMiai&&isTopNet) c.append(h('span','tag','收支优'));
     if(isPick&&!isHighlight) c.append(h('span','tag b','你切'));
     const attNote=r.attEv>0?` · 攻EV ${r.attEv}`:(r.attS===0&&r.attU>0?` · 听${r.attU}枚`:'');
-    tr.append(c, h('td',null,fmtSignedPts(r.netEv)), h('td',null,riskLabel(r)), h('td',null,r.tag+attNote));
+    const riskTxt=(hasMiai&&r.miaiDealProb!=null)?fmtDealPct(r.miaiDealProb):riskLabel(r);
+    tr.append(c, h('td',null,hasMiai?fmtP(r.miaiProb||0):fmtSignedPts(r.netEv)));
+    if(hasMiai) tr.append(h('td',null,fmtPt(r.miaiPt)));
+    tr.append(h('td',null,riskTxt), h('td',null,r.tag+attNote));
     tb.append(tr);
   });
   w.append(tb);
-  const labels=(fb.threats||[]).map(t=>t.rel+t.label).join('、');
-  w.append(h('p','ai-note',`${labels}。风险与收支为可见信息估算，不是实测概率。${fb.threats?.some(t=>!t.isRiichi)?'副露不代表已听牌。':''}`));
+  if(hasMiai){
+    w.append(h('p','ai-note','AI铳率与期望PT由 Miai 神经网络预测；读牌依据由规则引擎生成。'));
+  } else {
+    const labels=(fb.threats||[]).map(t=>t.rel+t.label).join('、');
+    w.append(h('p','ai-note',`${labels}。风险与收支为可见信息估算，不是实测概率。${fb.threats?.some(t=>!t.isRiichi)?'副露不代表已听牌。':''}`));
+  }
   if(show.some(r=>/3见薄壁/.test(r.tag))){
     w.append(h('p','ai-note','3见薄壁（One Chance）：邻张已见 3 张、只剩 1 张，对手要靠这最后 1 张凑顺子，该侧两面听概率大减，但仍非绝对安全。'));
   }
@@ -2590,7 +3358,13 @@ function renderCoachDetailBody(fb){
   const v=h('div','verdict '+({best:'ok',error:'bad'}[fb.grade]||fb.grade));
   v.append(h('strong',null,GRADE[fb.grade]), h('span',null,fb.headline));
   res.append(v);
-  if(fb.netEv!=null){
+  if(fb.miai){
+    const sTag=fb.miai.bot==='A'?'争一':'避四';
+    const bTag=fb.miai.backend==='webgpu'?'WebGPU':'WASM';
+    const lossPart=(fb.miai.ptLoss!=null&&fb.miai.ptLoss>=0.01)?` · 期望损失 ${fmtPtLoss(fb.miai.ptLoss)}`:'';
+    const dealPart=(fb.miai.dealProb!=null)?` · AI预测放铳率 ${fmtDealPct(fb.miai.dealProb)}`:'';
+    res.append(h('p','ai-note',`Miai(${sTag} · ${bTag})：推荐率 ${fmtP(fb.miai.prob)}${fb.miai.pt!=null?' · 期望 '+fmtPt(fb.miai.pt):''}${lossPart}${dealPart}（首选 ${fb.miai.bestTxt} ${fmtP(fb.miai.bestProb)}）。`));
+  } else if(fb.netEv!=null){
     const bestPart=(fb.bestNetCut&&fb.bestNetEv!=null&&fb.bestNetEv>fb.netEv)?` · 局收支最高：${tname(fb.bestNetCut)}（${fmtSignedPts(fb.bestNetEv)}点）`:'';
     const basePart=fb.threats&&fb.threats.length?` · 弃和基准 ${fmtSignedPts(fb.passiveBase)}点`:'';
     res.append(h('p','ai-note',`局收支估算：你切 ${tname(fb.cut)} 期望 ${fmtSignedPts(fb.netEv)}点${bestPart}${basePart}。`));
@@ -2604,9 +3378,10 @@ function renderCoachDetailBody(fb){
   if(fb.reason==='cut_red'||fb.reason==='missed_tsumo') return res;
 
   if(fb.tactic==='attack'&&fb.attRows&&fb.attRows.length){
-    const best=fb.attRows[0], r=fb.attRow||best;
-    if(!fb.ok&&r.s===best.s&&fb.reason!=='dora'&&fb.reason!=='yaku'){
-      const ys=new Set(r.tiles.map(x=>x.t)), lost=best.tiles.filter(x=>!ys.has(x.t));
+    const bestByEff=[...fb.attRows].sort((a,b)=>(a.s-b.s)||(b.u-a.u))[0];
+    const r=fb.attRow||fb.attRows[0];
+    if(!fb.ok&&!fb.miai&&r.s===bestByEff.s&&fb.reason!=='dora'&&fb.reason!=='yaku'){
+      const ys=new Set(r.tiles.map(x=>x.t)), lost=bestByEff.tiles.filter(x=>!ys.has(x.t));
       if(lost.length){
         const lb=h('div','lost-box'); lb.append(h('b',null,'漏掉进张：'));
         const mt=h('span','mini-tiles');
@@ -2614,21 +3389,23 @@ function renderCoachDetailBody(fb){
         lb.append(mt); res.append(lb);
       }
     }
-    buildEffExplain(fb.closedAll||[], fb.attRows, r, null).forEach(line=>res.append(h('p',null,line)));
-    res.append(renderPairiTable(fb.attRows, r.cut, best.s, best.u, 5));
+    if(!fb.miai) buildEffExplain(fb.closedAll||[], fb.attRows, r, null).forEach(line=>res.append(h('p',null,line)));
+    else if(bestByEff&&r.s>bestByEff.s) res.append(h('p','ai-note',`牌效参考：切 ${tname(r.cut)} 会从「${S_NAME(bestByEff.s)}」退回「${S_NAME(r.s)}」（纯牌效最优为 ${tname(bestByEff.cut)} ${bestByEff.u} 枚）。`));
+    res.append(renderPairiTable(fb.attRows, r.cut, bestByEff.s, bestByEff.u, 5));
   } else if(fb.tactic==='defend'&&fb.defRows&&fb.defRows.length){
-    if(fb.warn==='order_univ'){
+    if(!fb.miai&&fb.warn==='order_univ'){
       res.append(h('p','lesson','《79博客》弃和顺序：仅一家立直时，优先打“该立直家专用的数牌现物”，把全场通用的绝张/两见字牌留到后巡防其他家追立直。'));
     } else if(!fb.ok&&fb.reason==='missed_gen'){
       res.append(h('p','lesson',`手握绝对安全牌（${fb.bestTxt}），弃和时务必先看立直家牌河与立直后见逃现物！`));
     }
     res.append(renderDefDangerTable(fb));
   } else if(fb.tactic==='balance'){
-    res.append(h('p','ai-note','攻守博弈期：下表已按「综合局收支 = (1-铳率)×(折算和牌收益+被自摸/流局基准) - 铳率×预估铳点」排序；临界分差（≤320点）推或退均属合理。'));
+    res.append(h('p','ai-note',fb.miai?'攻守博弈期：已融合 Miai 终局顺位期望 PT、神经网络放铳率与规则读牌依据。':'攻守博弈期：下表已按「综合局收支 = (1-铳率)×(折算和牌收益+被自摸/流局基准) - 铳率×预估铳点」排序；临界分差（≤320点）推或退均属合理。'));
     if(fb.defRows&&fb.defRows.length) res.append(renderDefDangerTable(fb));
     if(fb.attRows&&fb.attRows.length){
-      const best=fb.attRows[0], r=fb.attRow||best;
-      res.append(renderPairiTable(fb.attRows, r.cut, best.s, best.u, 3));
+      const bestByEff=[...fb.attRows].sort((a,b)=>(a.s-b.s)||(b.u-a.u))[0];
+      const r=fb.attRow||bestByEff;
+      res.append(renderPairiTable(fb.attRows, r.cut, bestByEff.s, bestByEff.u, 3));
     }
   }
   return res;
@@ -2873,7 +3650,9 @@ function renderAiStage(main, st, pr){
   const pName=AI_PRESETS.find(x=>x[0]===S.preset)?.[1]||'AI实战';
   if(!ended){
     pr.append(h('span','cat',pName));
-    if(W.type==='call'){
+    if(!W.type){
+      pr.append(h('span',null,'AI 行动中…'));
+    } else if(W.type==='call'){
       const fromName=REL_LABEL[(W.fromL-myL+4)%4], cTile=tname(fromKoba(W.rawPai.slice(0,2)));
       pr.append(h('span',null,W.isChankan?`${fromName}${W.isAnkan?'暗杠':'加杠'} ${cTile}，抢杠和吗？`:`${fromName}打出 ${cTile}，鸣牌或荣和吗？`));
     } else if(S.riichiArmed){
@@ -2914,7 +3693,12 @@ function renderAiStage(main, st, pr){
       const msgEl=h('span','cb-msg '+cls, GRADE[fb.grade]+' · '+fb.headline.replace(/^[✓△✗] /,'')); msgEl.title=msgEl.textContent;
       cbar.append(msgEl);
       const sub=h('div','cb-sub');
-      if(fb.netEv!=null){
+      if(fb.miai){
+        const ptTxt=(fb.miai.ptLoss!=null&&fb.miai.ptLoss>=0.01)
+          ?`Miai ${fmtP(fb.miai.prob)} · 亏${fmtPtLoss(fb.miai.ptLoss)}`
+          :`Miai ${fmtP(fb.miai.prob)}${fb.miai.pt!=null?' · '+fmtPt(fb.miai.pt):''}`;
+        sub.append(h('span','cb-ev', ptTxt));
+      } else if(fb.netEv!=null){
         const showBest=fb.bestNetCut&&fb.bestNetEv!=null&&(fb.bestNetEv-fb.netEv)>60;
         const evTxt=showBest?`估计收支 ${fmtSignedPts(fb.netEv)}（${tname(fb.bestNetCut)} ${fmtSignedPts(fb.bestNetEv)}）`:`估计收支 ${fmtSignedPts(fb.netEv)}`;
         sub.append(h('span','cb-ev', evTxt));
@@ -3068,9 +3852,13 @@ function renderAiStage(main, st, pr){
 
 function setMode(m){
   stopAiPacing();
+  aiAsyncEpoch++;
   mode=m; sel=null; hlKey=null; cardOpen=(m!=='ai');
   try{history.replaceState(null,'',m==='score'?'#score':m==='ai'?(aiPreset==='def'?'#def':'#ai'):'#')}catch(e){}
-  if(m==='ai'&&!aiSession) newAiSession(aiPreset);
+  if(m==='ai'){
+    miaiRuntime.ensureLoaded();
+    if(!aiSession) newAiSession(aiPreset);
+  }
   if(m==='cuoti'&&!curId) drawNext();
   renderAll();
 }
@@ -3118,6 +3906,9 @@ function renderFilters(){
       };
       box.append(b);
     });
+    const mp=h('button','chip miai-chip'); mp.type='button'; mp.id='miai-chip';
+    box.append(mp);
+    updateMiaiChip();
   } else {
     for(const name of ['全部','未掌握',...new Set(hands.map(q=>q.category))]){
       const b=h('button','chip',name); b.type='button'; b.setAttribute('aria-pressed',filter===name);
@@ -3138,7 +3929,8 @@ function renderIndex(){
     clearBtn.textContent='清空记录';
     mpszBar.hidden=false; mpszErr.hidden=true;
     head.innerHTML='<tr><th>局</th><th>类型</th><th>你的操作</th><th>教练建议</th></tr>';
-    document.getElementById('sheet-foot').textContent='点击任意一条失误可直接回到当时的四人牌桌现场重打！上方也可输入任意 14 张牌码与 3 个 AI 实战开打。';
+    const footEl=document.getElementById('sheet-foot');
+    footEl.innerHTML='点击任意一条失误可直接回到当时的四人牌桌现场重打！上方也可输入任意 14 张牌码与 3 个 AI 实战开打。<br>AI 对手与实时教练由 <a class="miai-credit" href="https://riichi.miai.moe/" target="_blank" rel="noopener">Miai Mahjong by nanomena</a> 驱动（推理引擎 Mikiri MIT / 模型权重遵循 <a class="miai-credit" href="./miai/MODEL-LICENSE.txt" target="_blank" rel="noopener">Miai Model License 1.0</a>）。';
     if(!aiState.mistakes.length){
       const tr=h('tr'); const td=h('td',null,'还没有实战失误记录，在牌桌上和 AI 打几局试试吧！'); td.colSpan=4; td.style.color='var(--muted)'; tr.append(td); box.append(tr); return;
     }
@@ -3219,20 +4011,21 @@ function quizTile(q,t){
 }
 function isAns(q,t){return q.answers.some(a=>quizTile(q,a)===t)}
 function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
+  const hasMiai=rows.some(x=>x.miaiProb!=null);
   const hasEv=!!(rows[0]&&rows[0].hasEv), hasNet=rows[0]&&rows[0].netEv!=null;
   const show=[]; rows.forEach((x,i)=>{if(i<limit||x.cut===pickCut) show.push(x)});
   const w=h('div','optwrap'), tb=h('table');
-  const evCol=hasNet?'收支/EV':(hasEv?'进攻EV':null);
+  const evCol=hasMiai?'Miai/PT':(hasNet?'收支/EV':(hasEv?'进攻EV':null));
   const th=h('tr'); ['切牌','向听','枚数',evCol,'进张'].filter(Boolean).forEach(x=>th.append(h('th',null,x))); tb.append(th);
   show.forEach(x=>{
     const tr=h('tr');
-    const isBest=isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
+    const isBest=hasMiai?(x===rows[0]):isBestEffRow(rows[0], x), isPick=x.cut===pickCut;
     if(isBest) tr.className='ans'; else if(isPick) tr.className='pick';
     const c=h('td',null,tname(x.rawTile||x.cut));
     if(x.isDora) c.append(h('span','tag','宝'));
     if(x.isYaku) c.append(h('span','tag','役'));
     if(x.furiten0) c.append(h('span','tag b','振听'));
-    if(isBest) c.append(h('span','tag',x===rows[0]?'牌效优':'接近'));
+    if(isBest) c.append(h('span','tag',hasMiai?'Miai':(x===rows[0]?'牌效优':'接近')));
     if(isPick&&!isBest) c.append(h('span','tag b','你切'));
     const fNote=(!x.furiten0&&x.uF>0)?`(振${x.uF})`:(x.u2?`(2步${x.u2})`:'');
     const ukTxt=x.s>bestS?'退向':(x.u+'枚'+fNote);
@@ -3244,7 +4037,12 @@ function renderPairiTable(rows, pickCut, bestS, bestU, limit=4){
       prev.append(mt);
     } else prev.textContent='—';
     tr.append(c, h('td',null,S_NAME(x.s)), h('td',null,ukTxt));
-    if(evCol) tr.append(h('td',null,hasNet?`${fmtSignedPts(x.netEv)}${hasEv?`/${x.hasEv?x.ev:'—'}`:''}`:(x.ev!=null?String(x.ev):'—')));
+    if(evCol){
+      const evTxt=hasMiai
+        ?`${fmtP(x.miaiProb||0)}${x.miaiPt!=null?'/'+fmtPt(x.miaiPt):''}`
+        :(hasNet?`${fmtSignedPts(x.netEv)}${hasEv?`/${x.hasEv?x.ev:'—'}`:''}`:(x.ev!=null?String(x.ev):'—'));
+      tr.append(h('td',null,evTxt));
+    }
     tr.append(prev);
     tb.append(tr);
   });

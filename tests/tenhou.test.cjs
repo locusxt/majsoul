@@ -120,7 +120,18 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-seat').length===4`));
   assert.ok(await evaluate(`document.querySelectorAll('.th-river').length===4`));
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
+  assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
+  assert.equal(await evaluate(`!!document.querySelector('a[href="./"]')`), false, '不应保留错题本跳转链接');
   assert.ok(await evaluate(`!/[ぁ-んァ-ヶ]/.test(document.body.innerText)`), '界面存在日文假名残留');
+
+  // 确认未完赛时「复盘」与「战绩」打开的是完全不同的独立弹窗
+  await evaluate(`document.getElementById('btn-review').click()`);
+  assert.equal(await evaluate(`document.getElementById('th-modal-box').dataset.kind`), 'replays');
+  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('牌谱复盘')`));
+  await evaluate(`document.getElementById('btn-stats').click()`);
+  assert.equal(await evaluate(`document.getElementById('th-modal-box').dataset.kind`), 'stats');
+  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('战绩统计')`));
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
   // 通过设置弹窗切换摸切区分与快速出牌
   await evaluate(`document.getElementById('btn-settings').click()`);
@@ -167,31 +178,51 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   }
   assert.equal(played, 2);
 
-  // 检查竖屏 320px/390px/420px 与手动横屏下 14 张手牌无裁切
-  const checkHandBounds = async (label) => {
-    const ok = await evaluate(`(()=>{
+  // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关绝不拉成横条
+  const checkLayout = async (label, expectColSwitches) => {
+    const res = await evaluate(`(()=>{
       const board=document.querySelector('.th-board').getBoundingClientRect();
       const tiles=[...document.querySelectorAll('.th-hand .th-tile')];
       if(!tiles.length) return {ok:false, msg:'no tiles'};
+      const sws=[...document.querySelectorAll('.th-switches .th-sw')];
+      const swBox=document.querySelector('.th-switches').getBoundingClientRect();
+      const center=document.querySelector('.th-center').getBoundingClientRect();
+      const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
       for(const el of tiles){
         const r=el.getBoundingClientRect();
         if(r.width<=0||r.left<board.left-1||r.right>board.right+1||r.bottom>board.bottom+1){
-          return {ok:false, msg:JSON.stringify({board,r,count:tiles.length})};
+          return {ok:false, msg:'tile overflow '+JSON.stringify({board,r})};
+        }
+        if(${expectColSwitches} && hits(r, swBox)) return {ok:false, msg:'tile overlaps switches'};
+      }
+      if(${expectColSwitches}){
+        if(Math.max(swBox.width, swBox.height) > 140) return {ok:false, msg:'switches stretched wide: '+JSON.stringify(swBox)};
+        if(hits(swBox, center)) return {ok:false, msg:'switches overlap center'};
+        if(Math.max(board.width, board.height) < Math.max(innerWidth, innerHeight) - 6 ||
+           Math.min(board.width, board.height) < Math.min(innerWidth, innerHeight) - 6){
+          return {ok:false, msg:'board not full viewport '+JSON.stringify(board)};
         }
       }
-      return {ok:true, count:tiles.length};
+      return {ok:true, count:tiles.length, swW:Math.round(swBox.width)};
     })()`);
-    assert.ok(ok.ok, `${label} 手牌越界: ${ok.msg}`);
+    assert.ok(res.ok, `${label}: ${res.msg}`);
   };
   for (const [w, h] of [[320, 568], [390, 844], [420, 800]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, mobile: true, deviceScaleFactor: 1 });
     await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
-    await checkHandBounds(`${w}x${h}`);
+    await checkLayout(`${w}x${h} portrait`, false);
   }
+  // 关键回归：手机锁竖屏（390x844）点击「横屏」旋转后，开关必须是右下紧凑竖列
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, mobile: true, deviceScaleFactor: 1 });
   await evaluate(`document.getElementById('btn-landscape').click()`);
-  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 320, mobile: true, deviceScaleFactor: 1 });
   await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
-  await checkHandBounds('844x320 landscape');
+  await checkLayout('390x844 rotated landscape', true);
+  // 物理横屏
+  for (const [w, h] of [[844, 390], [667, 320]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, mobile: true, deviceScaleFactor: 1 });
+    await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
+    await checkLayout(`${w}x${h} physical landscape`, true);
+  }
   await evaluate(`document.getElementById('btn-landscape').click()`);
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
 

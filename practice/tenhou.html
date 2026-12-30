@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b0e">
+<meta name="theme-color" content="#0c1d28">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -18,26 +18,31 @@
 <div class="th-viewport" id="th-viewport">
   <div class="th-view">
     <div class="th-app" id="th-app">
-      <header class="th-bar">
-        <div class="th-bar-left">
-          <span class="th-brand">天凤风</span>
-          <span class="th-rule" id="th-rule">四麻东南</span>
-          <button type="button" class="th-ai-pill" id="th-ai-pill" title="Miai 引擎状态">Miai 待机</button>
+      <main class="th-main" id="th-main">
+        <section class="th-board" id="th-board" aria-label="麻将牌桌"></section>
+
+        <!-- 左上角悬浮：王牌宝牌指示条 + 局况 + Miai 状态 -->
+        <div class="th-hud-tl" id="th-hud-tl">
+          <div class="th-hud-top">
+            <span class="th-rule" id="th-rule">四麻东南</span>
+            <button type="button" class="th-ai-pill" id="th-ai-pill" title="Miai 引擎状态">Miai 待机</button>
+          </div>
+          <div class="th-hud-dora" id="th-hud-dora" aria-label="宝牌指示牌"></div>
         </div>
-        <div class="th-bar-right">
+
+        <!-- 右上角悬浮：极简功能菜单 -->
+        <nav class="th-hud-tr" id="th-hud-tr" aria-label="菜单">
           <button type="button" class="th-btn" id="btn-new">新对局</button>
           <button type="button" class="th-btn" id="btn-review">复盘</button>
           <button type="button" class="th-btn" id="btn-stats">战绩</button>
           <button type="button" class="th-btn" id="btn-settings">设置</button>
           <button type="button" class="th-btn" id="btn-landscape" aria-pressed="false">横屏</button>
-          <a class="th-btn th-link" href="./">错题本</a>
-          <span id="version" class="th-ver" aria-label="页面版本">dev</span>
-        </div>
-      </header>
+        </nav>
 
-      <main class="th-main" id="th-main">
-        <section class="th-board" id="th-board" aria-label="麻将牌桌"></section>
+        <!-- 左下角悬浮：轻状态提示 -->
+        <div class="th-status" id="th-status">准备中…</div>
 
+        <!-- 复盘底部控制条（仅复盘模式显示） -->
         <div class="th-review-bar" id="th-review-bar" hidden>
           <div class="th-rv-top">
             <div class="th-rv-kyokus" id="rv-kyokus"></div>
@@ -55,14 +60,13 @@
           </div>
           <div class="th-rv-cands" id="rv-cands"></div>
         </div>
-
-        <footer class="th-status" id="th-status">准备中…</footer>
       </main>
     </div>
 
     <div class="th-modal" id="th-modal" hidden>
       <div class="th-modal-box" id="th-modal-box" role="dialog" aria-modal="true"></div>
     </div>
+    <span id="version" hidden aria-label="页面版本">dev</span>
   </div>
 </div>
 <script src="tiles.js"></script>

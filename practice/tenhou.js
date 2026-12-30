@@ -137,6 +137,7 @@
       bot: MIAI_BOTS[raw.bot] ? raw.bot : 'C',
       showTg: raw.showTg !== false,
       fast: !!raw.fast,
+      mat: raw.mat === 'green' ? 'green' : 'navy',
       landscape: !!raw.landscape
     };
   }
@@ -526,7 +527,7 @@
   let toastText = '';
   let toastTimer = null;
   let noCall = false;
-  let autoWin = false;
+  let autoWin = true;
   let autoTsumogiri = false;
   let analyzingPromise = null;
 
@@ -894,6 +895,14 @@
     try { localStorage.removeItem(KEYS.active); } catch {}
   }
   function syncUpdatedMatchInHistory(match) {
+    if (match._partial) {
+      // 复盘进行中对局的已完小局：只写回内存与断点存档，绝不计入生涯战绩
+      if (activeRun && activeRun.id + '_partial' === match.id) {
+        activeRun.completedKyokus = clone(match.kyokus);
+        saveActiveState();
+      }
+      return;
+    }
     const newEv = computeMatchReviewStats(match);
     const oldEv = match.statsAppliedEval || null;
     match.reviewStats = newEv;
@@ -1467,7 +1476,7 @@
     reviewState = null;
     prefs.mode = mode; prefs.bot = bot;
     writeJson(KEYS.prefs, prefs);
-    noCall = false; autoWin = false; autoTsumogiri = false;
+    noCall = false; autoWin = true; autoTsumogiri = false;
     hlKey = null; selKey = null; diffMode = false;
     const S = makeRunBase(mode, bot, Math.floor(Math.random() * 4));
     const rule = Majiang.rule({ '場数': mode === 'east' ? 1 : 2 });
@@ -1580,6 +1589,13 @@
     const doraInds = m.shan.baopai.map(fromKoba);
     const activeTurnL = m.lunban;
 
+    // 同步左上角天凤式宝牌指示条（5 槽位，未翻开显示琥珀背）
+    const hudDora = $('th-hud-dora');
+    if (hudDora) {
+      hudDora.replaceChildren();
+      for (let i = 0; i < 5; i++) hudDora.append(i < doraInds.length ? tileEl(doraInds[i], 'in') : tileEl('back', 'in'));
+    }
+
     // 计算四家分数（结算中加上待分配 _fenpei）
     const seats = [0, 1, 2, 3].map(r => {
       const l = (myL + r) % 4, pid = m.player_id[l];
@@ -1594,15 +1610,11 @@
     });
     const rankOf = sc => 1 + seats.filter(x => x.score > sc).length;
 
-    // 1) 中央卓情报方盘
+    // 1) 中央黑盘（纯正天凤风格：局名 + 余牌 + 点棒 + 四边风位分数）
     const center = h('div', 'th-center');
     center.title = '点击切换点差与顺位';
     const core = h('div', 'th-center-core');
-    const rdLine = h('div', 'th-rd-line');
-    rdLine.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `余${Math.max(0, m.shan.paishu)}`));
-    const dw = h('div', 'th-dora-wall');
-    for (let i = 0; i < 5; i++) dw.append(i < doraInds.length ? tileEl(doraInds[i], 'in') : tileEl('back', 'in'));
-    core.append(rdLine, dw);
+    core.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `余${Math.max(0, m.shan.paishu)}`));
     if (m.changbang || m.lizhibang) {
       const st = h('div', 'th-sticks');
       if (m.changbang) {
@@ -2043,8 +2055,74 @@
         });
         bRow.append(bBtns);
         box.append(bRow);
+
+        const matRow = h('div', 'th-opt-row');
+        matRow.append(h('span', 'th-opt-label', '桌面配色'));
+        const matBtns = h('div', 'th-opt-btns');
+        [['navy', '天凤深蓝（默认）'], ['green', '经典墨绿']].forEach(([v, lbl]) => {
+          const b = h('button', 'th-btn', lbl); b.type = 'button';
+          b.setAttribute('aria-pressed', String(prefs.mat === v));
+          b.onclick = () => { prefs.mat = v; writeJson(KEYS.prefs, prefs); applyMat(); render(); };
+          matBtns.append(b);
+        });
+        matRow.append(matBtns);
+        box.append(matRow);
+
+        const verTxt = $('version')?.textContent || '';
+        if (verTxt) box.append(h('div', 'th-m-foot', null));
+        if (verTxt) box.lastChild.append(h('span', 'th-ver-inline', `版本 ${verTxt}`));
       };
       render();
+    });
+  }
+
+  function openReplaysModal() {
+    openModal('replays', box => {
+      const head = h('div', 'th-m-head');
+      head.append(h('span', 'th-m-title', '牌谱复盘'));
+      const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
+      head.append(cls); box.append(head);
+
+      const hasPartial = !!(activeRun && !activeRun.ended && activeRun.completedKyokus.length > 0);
+      if (hasPartial) {
+        const pb = h('div', 'th-partial-box');
+        const names = activeRun.completedKyokus.map(k => k.label).join('、');
+        pb.append(h('span', null, `当前对局已完成 ${activeRun.completedKyokus.length} 局（${names}）`));
+        const btn = h('button', 'th-btn primary', '复盘已完小局'); btn.type = 'button';
+        btn.onclick = () => enterReview({
+          id: activeRun.id + '_partial', _partial: true,
+          finishedAt: Date.now(), mode: activeRun.mode, bot: activeRun.bot,
+          rank: '进行中', point: 0, kyokus: clone(activeRun.completedKyokus)
+        }, activeRun.completedKyokus.length - 1, 0);
+        pb.append(btn); box.append(pb);
+      }
+
+      const hist = loadHistory().filter(m => m.kyokus?.length);
+      if (hist.length) {
+        const tw = h('div', 'th-table-wrap');
+        const tb = h('table', 'th-table');
+        tb.innerHTML = '<tr><th>时间</th><th>场种</th><th>顺位</th><th>点数(PT)</th><th>一致率</th><th>评分</th><th></th></tr>';
+        hist.forEach(m => {
+          const ev = m.reviewStats || computeMatchReviewStats(m);
+          const tr = h('tr');
+          tr.innerHTML = `<td>${fmtDate(m.finishedAt)}</td><td>${m.mode === 'east' ? '东风' : '东南'}</td>` +
+            `<td>${m.rank}位</td><td>${m.defen ?? '—'}(${fmtSigned(m.point)})</td>` +
+            `<td>${ev.evaluated ? fmtPct(ev.matched, ev.evaluated) : '待评'}</td>` +
+            `<td>${ev.rating ?? '—'}</td>`;
+          const tdAct = h('td');
+          const btn = h('button', 'th-btn', '复盘'); btn.type = 'button';
+          btn.onclick = () => enterReview(m, 0, 0);
+          tdAct.append(btn); tr.append(tdAct); tb.append(tr);
+        });
+        tw.append(tb); box.append(tw);
+        const foot = h('div', 'th-m-foot');
+        const r = h('div', 'th-m-foot-r');
+        const quick = h('button', 'th-btn primary', '直接复盘上一场'); quick.type = 'button';
+        quick.onclick = () => enterReview(hist[0], 0, 0);
+        r.append(quick); foot.append(r); box.append(foot);
+      } else if (!hasPartial) {
+        box.append(h('div', 'th-empty', '当前还没有已结束的牌局。\n每打完一小局或整场结束，都可以在这里逐手回放牌谱、查看 Miai 推荐率与一致率评分。'));
+      }
     });
   }
 
@@ -2189,7 +2267,7 @@
       const render = () => {
         box.replaceChildren();
         const head = h('div', 'th-m-head');
-        head.append(h('span', 'th-m-title', '战绩与对局历史'));
+        head.append(h('span', 'th-m-title', '战绩统计'));
         const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
         head.append(cls); box.append(head);
 
@@ -2233,36 +2311,10 @@
         addCard(avgLoss != null ? String(fmtRating(avgLoss)) : '—', '平均评分');
         addCard(fmtPct(bk.evalBlunders, bk.evalDecisions), '恶手率');
         box.append(grid);
-
-        const hist = loadHistory().filter(m => filter === 'all' || m.mode === filter);
-        const tw = h('div', 'th-table-wrap');
-        const tb = h('table', 'th-table');
-        tb.innerHTML = '<tr><th>时间</th><th>场种</th><th>顺位</th><th>PT</th><th>一致率</th><th>评分</th><th></th></tr>';
-        if (!hist.length) {
-          const tr = h('tr');
-          const td = h('td', null, '暂无对局记录'); td.colSpan = 7; td.style.color = 'var(--muted)';
-          tr.append(td); tb.append(tr);
-        } else {
-          hist.forEach(m => {
-            const ev = m.reviewStats || computeMatchReviewStats(m);
-            const tr = h('tr');
-            tr.innerHTML = `<td>${fmtDate(m.finishedAt)}</td><td>${m.mode === 'east' ? '东风' : '东南'}</td>` +
-              `<td>${m.rank}位</td><td>${fmtSigned(m.point)}</td>` +
-              `<td>${ev.evaluated ? fmtPct(ev.matched, ev.evaluated) : '—'}</td>` +
-              `<td>${ev.rating ?? '—'}</td>`;
-            const tdAct = h('td');
-            if (m.kyokus?.length) {
-              const btn = h('button', 'th-btn', '复盘'); btn.type = 'button';
-              btn.onclick = () => enterReview(m, 0, 0);
-              tdAct.append(btn);
-            }
-            tr.append(tdAct); tb.append(tr);
-          });
-        }
-        tw.append(tb); box.append(tw);
+        box.append(h('p', 'th-note', '生涯数据按全部已完赛对局永久累计（不含进行中的小局）。逐手回放请点右上角「复盘」。'));
 
         const foot = h('div', 'th-m-foot');
-        const exp = h('button', 'th-btn', '导出战绩 JSON'); exp.type = 'button';
+        const exp = h('button', 'th-btn', '导出数据 JSON'); exp.type = 'button';
         exp.onclick = () => {
           const blob = new Blob([JSON.stringify({ stats, history: loadHistory() }, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
@@ -2279,13 +2331,18 @@
           writeJson(KEYS.history, []);
           render();
         };
-        foot.append(exp, clr); box.append(foot);
+        const fr = h('div', 'th-m-foot-r');
+        fr.append(exp, clr); foot.append(fr); box.append(foot);
       };
       render();
     });
   }
 
+  function applyMat() {
+    $('th-app')?.classList.toggle('mat-green', prefs.mat === 'green');
+  }
   function renderAll() {
+    applyMat();
     updateAiPill();
     renderBoard();
     renderReviewBar();
@@ -2306,9 +2363,7 @@
   $('btn-settings').onclick = openSettingsModal;
   $('btn-review').onclick = () => {
     if (reviewState) { exitReview(); return; }
-    const latest = loadHistory().find(m => m.kyokus?.length);
-    if (latest) enterReview(latest, 0, 0);
-    else openStatsModal();
+    openReplaysModal();
   };
   $('th-ai-pill').onclick = () => {
     if (miaiRuntime.status === 'error' || miaiRuntime.status === 'idle') {
@@ -2370,7 +2425,7 @@
     get history() { return loadHistory(); },
     startNewMatch, enterReview, exitReview, humanDiscard, humanZimoAction, humanCallAction,
     advanceNextKyoku, saveActiveState, computeMatchReviewStats, analyzeMatchWithMiai,
-    openStatsModal, openNewMatchModal, openSettingsModal, jumpNextBlunder, renderAll,
+    openStatsModal, openNewMatchModal, openSettingsModal, openReplaysModal, jumpNextBlunder, renderAll,
     setFast(on) { prefs.fast = !!on; writeJson(KEYS.prefs, prefs); }
   };
 

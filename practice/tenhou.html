@@ -20,16 +20,17 @@
     <div class="th-app" id="th-app">
       <header class="th-bar">
         <div class="th-bar-left">
-          <span class="th-brand">天鳳風</span>
-          <span class="th-rule" id="th-rule">四麻東南赤</span>
-          <button type="button" class="th-ai-pill" id="th-ai-pill" title="Miai 引擎状态">Miai 待機</button>
+          <span class="th-brand">天凤风</span>
+          <span class="th-rule" id="th-rule">四麻东南</span>
+          <button type="button" class="th-ai-pill" id="th-ai-pill" title="Miai 引擎状态">Miai 待机</button>
         </div>
         <div class="th-bar-right">
-          <button type="button" class="th-btn" id="btn-new">新対局</button>
-          <button type="button" class="th-btn" id="btn-review">牌譜復盤</button>
-          <button type="button" class="th-btn" id="btn-stats">戦績</button>
+          <button type="button" class="th-btn" id="btn-new">新对局</button>
+          <button type="button" class="th-btn" id="btn-review">复盘</button>
+          <button type="button" class="th-btn" id="btn-stats">战绩</button>
+          <button type="button" class="th-btn" id="btn-settings">设置</button>
           <button type="button" class="th-btn" id="btn-landscape" aria-pressed="false">横屏</button>
-          <a class="th-btn th-link" href="./">錯題本</a>
+          <a class="th-btn th-link" href="./">错题本</a>
           <span id="version" class="th-ver" aria-label="页面版本">dev</span>
         </div>
       </header>
@@ -44,18 +45,18 @@
           </div>
           <div class="th-rv-ctrl">
             <button type="button" class="th-btn" id="rv-first" title="首手">⏮</button>
-            <button type="button" class="th-btn" id="rv-prev" title="前一手 (←)">◀ 前手</button>
+            <button type="button" class="th-btn" id="rv-prev" title="上一手 (←)">◀ 上一手</button>
             <span class="th-rv-pos" id="rv-pos">0 / 0</span>
-            <button type="button" class="th-btn" id="rv-next" title="后一手 (→)">後手 ▶</button>
-            <button type="button" class="th-btn warn" id="rv-blunder" title="跳到下一个恶手 (E)">⚠ 下一悪手</button>
-            <button type="button" class="th-btn" id="rv-hands" aria-pressed="false">暗手: 隠</button>
-            <button type="button" class="th-btn" id="rv-reanalyze">Miai 重評</button>
-            <button type="button" class="th-btn" id="rv-exit">戻対局</button>
+            <button type="button" class="th-btn" id="rv-next" title="下一手 (→)">下一手 ▶</button>
+            <button type="button" class="th-btn warn" id="rv-blunder" title="跳到下一个恶手 (E)">⚠ 下一恶手</button>
+            <button type="button" class="th-btn" id="rv-hands" aria-pressed="false">暗手: 藏</button>
+            <button type="button" class="th-btn" id="rv-reanalyze">Miai 重评</button>
+            <button type="button" class="th-btn" id="rv-exit">返回对局</button>
           </div>
           <div class="th-rv-cands" id="rv-cands"></div>
         </div>
 
-        <footer class="th-status" id="th-status">準備中…</footer>
+        <footer class="th-status" id="th-status">准备中…</footer>
       </main>
     </div>
 

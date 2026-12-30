@@ -5,38 +5,38 @@
   const FILE = { E: 'Ton', S: 'Nan', W: 'Shaa', N: 'Pei', P: 'Haku', F: 'Hatsu', C: 'Chun' };
   const SUITF = { m: 'Man', p: 'Pin', s: 'Sou' };
   const NAME_SUIT = { m: '万', p: '筒', s: '索' };
-  const NAME_HON = { E: '東', S: '南', W: '西', N: '北', P: '白', F: '發', C: '中' };
+  const NAME_HON = { E: '东', S: '南', W: '西', N: '北', P: '白', F: '发', C: '中' };
   const EFF_ORDER = [...[...'mps'].flatMap(s => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => n + s)), ...'ESWNPFC'];
   const EFF_IDX = Object.fromEntries(EFF_ORDER.map((t, i) => [t, i]));
   const KOBA_Z = { E: 'z1', S: 'z2', W: 'z3', N: 'z4', P: 'z5', F: 'z6', C: 'z7' };
   const KOBA_HON = { z1: 'E', z2: 'S', z3: 'W', z4: 'N', z5: 'P', z6: 'F', z7: 'C' };
-  const REL_LABEL = ['自家', '下家', '対面', '上家'];
-  const WIND_CHAR = ['東', '南', '西', '北'];
+  const REL_LABEL = ['自家', '下家', '对家', '上家'];
+  const WIND_CHAR = ['东', '南', '西', '北'];
   const YAKU_ZH = {
-    '門前清自摸和': '門前清自摸和', '立直': '立直', 'ダブル立直': '両立直', '一発': '一発', '平和': '平和',
-    '断幺九': '断幺九', '一盃口': '一盃口', '二盃口': '二盃口', '七対子': '七対子', '三色同順': '三色同順',
-    '一気通貫': '一気通貫', '混全帯幺九': '混全帯幺九', '純全帯幺九': '純全帯幺九', '対々和': '対々和',
-    '三暗刻': '三暗刻', '三槓子': '三槓子', '三色同刻': '三色同刻', '混老頭': '混老頭', '小三元': '小三元',
-    '混一色': '混一色', '清一色': '清一色', '海底摸月': '海底摸月', '河底撈魚': '河底撈魚',
-    '嶺上開花': '嶺上開花', '槍槓': '槍槓', 'ドラ': 'ドラ', '赤ドラ': '赤ドラ', '裏ドラ': '裏ドラ',
-    '場風 東': '場風 東', '場風 南': '場風 南', '場風 西': '場風 西', '場風 北': '場風 北',
-    '自風 東': '自風 東', '自風 南': '自風 南', '自風 西': '自風 西', '自風 北': '自風 北',
-    '翻牌 白': '役牌 白', '翻牌 發': '役牌 發', '翻牌 中': '役牌 中',
-    '国士無双': '国士無双', '国士無双十三面': '国士無双十三面', '四暗刻': '四暗刻', '四暗刻単騎': '四暗刻単騎',
-    '大三元': '大三元', '字一色': '字一色', '小四喜': '小四喜', '大四喜': '大四喜', '緑一色': '緑一色',
-    '清老頭': '清老頭', '四槓子': '四槓子', '九蓮宝燈': '九蓮宝燈', '純正九蓮宝燈': '純正九蓮宝燈',
+    '門前清自摸和': '门清自摸', '立直': '立直', 'ダブル立直': '双立直', '一発': '一发', '平和': '平和',
+    '断幺九': '断幺九', '一盃口': '一杯口', '二盃口': '两杯口', '七対子': '七对子', '三色同順': '三色同顺',
+    '一気通貫': '一气通贯', '混全帯幺九': '混全带幺九', '純全帯幺九': '纯全带幺九', '対々和': '对对和',
+    '三暗刻': '三暗刻', '三槓子': '三杠子', '三色同刻': '三色同刻', '混老頭': '混老头', '小三元': '小三元',
+    '混一色': '混一色', '清一色': '清一色', '海底摸月': '海底摸月', '河底撈魚': '河底捞鱼',
+    '嶺上開花': '岭上开花', '槍槓': '抢杠', 'ドラ': '宝牌', '赤ドラ': '赤宝牌', '裏ドラ': '里宝牌',
+    '場風 東': '场风 东', '場風 南': '场风 南', '場風 西': '场风 西', '場風 北': '场风 北',
+    '自風 東': '自风 东', '自風 南': '自风 南', '自風 西': '自风 西', '自風 北': '自风 北',
+    '翻牌 白': '役牌 白', '翻牌 發': '役牌 发', '翻牌 中': '役牌 中',
+    '国士無双': '国士无双', '国士無双十三面': '国士无双十三面', '四暗刻': '四暗刻', '四暗刻単騎': '四暗刻单骑',
+    '大三元': '大三元', '字一色': '字一色', '小四喜': '小四喜', '大四喜': '大四喜', '緑一色': '绿一色',
+    '清老頭': '清老头', '四槓子': '四杠子', '九蓮宝燈': '九莲宝灯', '純正九蓮宝燈': '纯正九莲宝灯',
     '天和': '天和', '地和': '地和'
   };
   const PINGJU_ZH = {
-    '荒牌平局': '流局', '九種九牌': '九種九牌', '四家立直': '四家立直',
-    '四風連打': '四風連打', '四開槓': '四開槓', '三家和': '三家和', '流し満貫': '流し満貫'
+    '荒牌平局': '荒牌流局', '九種九牌': '九种九牌', '四家立直': '四家立直',
+    '四風連打': '四风连打', '四開槓': '四开杠', '三家和': '三家和', '流し満貫': '流局满贯'
   };
 
   const MIAI_MODEL_SHA256 = '18fcb4e40aab77cb4d652614c27719f87ad446c97b5a6a218fa3cb1c30ef6a69';
   const MIAI_BOTS = {
-    C: { label: '天鳳段位', short: '避四C', desc: '強避四 (1:1:3)' },
-    B: { label: '均衡順位', short: '均衡B', desc: '等距順位' },
-    A: { label: '攻撃争一', short: '争一A', desc: '重獎一位' }
+    C: { label: '天凤避四', short: '避四C', desc: '重罚四位 (1:1:3)' },
+    B: { label: '均衡顺位', short: '均衡B', desc: '等距顺位' },
+    A: { label: '进攻争一', short: '争一A', desc: '重奖一位' }
   };
   const MIAI_PREWARM_FILES = [
     './miai/table_worker.js', './miai/opfs_cache.js', './miai/safetensors.js',
@@ -246,16 +246,16 @@
     return ev.type;
   }
   function fmtMjaiAction(ev) {
-    if (!ev || ev.type === 'none') return 'パス';
-    if (ev.type === 'hora') return '和了';
-    if (ev.type === 'ryukyoku') return '九種';
-    if (ev.type === 'reach_dahai') return `立直${tname(ev.pai)}`;
-    if (ev.type === 'dahai') return `打${tname(ev.pai)}`;
-    if (ev.type === 'pon') return `ポン${tname(ev.pai)}`;
-    if (ev.type === 'daiminkan') return `カン${tname(ev.pai)}`;
-    if (ev.type === 'ankan') return `暗槓${tname(base((ev.consumed || [])[0] || ''))}`;
-    if (ev.type === 'kakan') return `加槓${tname(ev.pai)}`;
-    if (ev.type === 'chi') return `チー${tname(ev.pai)}(${(ev.consumed || []).map(tname).join('')})`;
+    if (!ev || ev.type === 'none') return '跳过';
+    if (ev.type === 'hora') return '和牌';
+    if (ev.type === 'ryukyoku') return '九种流局';
+    if (ev.type === 'reach_dahai') return `切${tname(ev.pai)}立直`;
+    if (ev.type === 'dahai') return `切${tname(ev.pai)}`;
+    if (ev.type === 'pon') return `碰${tname(ev.pai)}`;
+    if (ev.type === 'daiminkan') return `杠${tname(ev.pai)}`;
+    if (ev.type === 'ankan') return `暗杠${tname(base((ev.consumed || [])[0] || ''))}`;
+    if (ev.type === 'kakan') return `加杠${tname(ev.pai)}`;
+    if (ev.type === 'chi') return `吃${tname(ev.pai)}(${(ev.consumed || []).map(tname).join('')})`;
     return ev.type;
   }
   function mjaiActionToKobaReply(res, g, l) {
@@ -564,15 +564,15 @@
       el.title = '后台下载并缓存 Miai 权重至 OPFS，期间由内置 AI 兜底';
     } else if (miaiRuntime.status === 'error') {
       el.className = 'th-ai-pill err';
-      el.textContent = '内蔵AI ↻';
+      el.textContent = '内置AI ↻';
       el.title = `Miai 不可用：${miaiRuntime.error || '离线/未缓存'}（点击重试）`;
     } else {
       el.className = 'th-ai-pill';
-      el.textContent = 'Miai 起動';
+      el.textContent = '启动 Miai';
       el.title = '加载本地 Miai 模型';
     }
     const rEl = $('th-rule');
-    if (rEl) rEl.textContent = (activeRun?.mode || prefs.mode) === 'east' ? '四麻東風赤' : '四麻東南赤';
+    if (rEl) rEl.textContent = (activeRun?.mode || prefs.mode) === 'east' ? '四麻东风' : '四麻东南';
   }
 
   // ---------- KobalabMajiang 游戏引擎 + MJAI 同步钩子 ----------
@@ -980,7 +980,7 @@
     if (!match?.kyokus?.length) return false;
     if (!miaiRuntime.ready) {
       miaiRuntime.ensureLoaded();
-      showToast('Miai 読み込み中、完了後に再試行してください');
+      showToast('Miai 加载中，就绪后请重试');
       return false;
     }
     if (analyzingPromise) return analyzingPromise;
@@ -1035,7 +1035,7 @@
         return true;
       } catch (err) {
         console.warn('Miai batch analysis failed:', err);
-        showToast('Miai 分析エラー：' + (err?.message || err));
+        showToast('Miai 分析异常：' + (err?.message || err));
         return false;
       } finally {
         analyzingPromise = null;
@@ -1130,12 +1130,12 @@
           renderAll();
           openMatchEndModal(match);
           if (miaiRuntime.ready) {
-            setStatus('終局 · 后台正在补全 Miai 复盘评分…');
+            setStatus('对局结束 · 后台正在补全 Miai 复盘评分…');
             analyzeMatchWithMiai(match).then(ok => {
               if (ok && modalEl && !modalEl.hidden && modalBox.dataset.kind === 'match_end') {
                 openMatchEndModal(match);
               }
-              setStatus(ok ? '終局 · Miai 一致率分析完了' : '終局');
+              setStatus(ok ? '对局结束 · Miai 一致率分析完成' : '对局结束');
             });
           }
           return;
@@ -1188,7 +1188,7 @@
               return;
             }
             if (canTsumo && autoTsumogiri) autoTsumogiri = false;
-            setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · あなたの手番（残${Math.max(0, m.shan.paishu)}）`);
+            setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · 轮到你出牌（余${Math.max(0, m.shan.paishu)}张）`);
             renderBoard();
             return;
           }
@@ -1228,7 +1228,7 @@
           if (m.lunban === myL && !g._gang) {
             S.wait = { type: 'fulou', legalDapai: g.get_dapai() || [] };
             prefetchSeat0(S);
-            setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · 副露後の打牌`);
+            setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · 副露后请出牌`);
             renderBoard();
             return;
           }
@@ -1283,7 +1283,7 @@
               if (noCall && !canRon) {
                 humanCallAction('skip'); continue;
               }
-              setStatus(`${REL_LABEL[(dL - myL + 4) % 4]}が ${tname(fromKoba(g._dapai.slice(0, 2)))} を打牌`);
+              setStatus(`${REL_LABEL[(dL - myL + 4) % 4]}打出 ${tname(fromKoba(g._dapai.slice(0, 2)))}，是否鸣牌/荣和？`);
               renderBoard();
               return;
             }
@@ -1317,7 +1317,7 @@
               if (stale()) return;
               humanCallAction('ron'); return;
             }
-            setStatus(`${REL_LABEL[(m.lunban - myL + 4) % 4]}の槓 ${tname(fromKoba(robTile))} · 槍槓ロン可能`);
+            setStatus(`${REL_LABEL[(m.lunban - myL + 4) % 4]}开杠 ${tname(fromKoba(robTile))}，可抢杠和`);
             renderBoard();
             return;
           }
@@ -1333,7 +1333,7 @@
         miaiRuntime.status = 'error';
         miaiRuntime.error = err?.message || String(err);
         updateAiPill();
-        showToast('Miai エラー、内蔵AIに切替');
+        showToast('Miai 异常，已切换内置 AI');
         void pumpGame(S, tok);
       }
     }
@@ -1380,7 +1380,7 @@
     pushDecision(S, {
       phase: 'discard',
       chosenKey: (withRiichi ? 'r:' : 'd:') + tileStr,
-      chosenTxt: (withRiichi ? '立直' : '打') + tname(tileStr),
+      chosenTxt: withRiichi ? `切${tname(tileStr)}立直` : `切${tname(tileStr)}`,
       chosenTile: tileStr,
       withRiichi
     });
@@ -1397,14 +1397,14 @@
     }
     if (kind === 'tsumo') {
       if (!S.wait.canTsumo) return;
-      pushDecision(S, { phase: 'discard', chosenKey: 'hora', chosenTxt: 'ツモ' });
+      pushDecision(S, { phase: 'discard', chosenKey: 'hora', chosenTxt: '自摸' });
       S.riichiArmed = false; S.comboPick = null; S.wait = null;
       commitStep(S, { hule: '-' });
       kickPump(S); return;
     }
     if (kind === 'kyushu') {
       if (!S.wait.canKyushu) return;
-      pushDecision(S, { phase: 'discard', chosenKey: 'kyushu', chosenTxt: '九種流局' });
+      pushDecision(S, { phase: 'discard', chosenKey: 'kyushu', chosenTxt: '九种流局' });
       S.riichiArmed = false; S.comboPick = null; S.wait = null;
       commitStep(S, { daopai: '-' });
       kickPump(S); return;
@@ -1412,7 +1412,7 @@
     if (kind === 'gang') {
       const list = S.wait.gangList || [];
       if (!arg && list.length > 1) {
-        S.comboPick = { kind: 'カン', action: 'zimo_gang', list }; selKey = null; renderBoard(); return;
+        S.comboPick = { kind: '杠', action: 'zimo_gang', list }; selKey = null; renderBoard(); return;
       }
       const mc = arg || list[0];
       if (!list.includes(mc)) return;
@@ -1430,17 +1430,17 @@
     if ((kind === 'chi' || kind === 'peng' || kind === 'gang') && !meldArg) {
       const list = kind === 'chi' ? W.chiList : kind === 'peng' ? W.pengList : W.gangList;
       if (list.length > 1) {
-        S.comboPick = { kind: kind === 'chi' ? 'チー' : kind === 'peng' ? 'ポン' : 'カン', action: kind, list };
+        S.comboPick = { kind: kind === 'chi' ? '吃' : kind === 'peng' ? '碰' : '杠', action: kind, list };
         selKey = null; renderBoard(); return;
       }
       meldArg = list[0];
     }
     if (kind === 'ron') {
-      pushDecision(S, { phase: 'call', chosenKey: 'hora', chosenTxt: 'ロン', callRawPai: W.rawPai });
+      pushDecision(S, { phase: 'call', chosenKey: 'hora', chosenTxt: '荣和', callRawPai: W.rawPai });
       S.comboPick = null; S.wait = null;
       commitStep(S, { hule: '-' });
     } else if (kind === 'skip') {
-      pushDecision(S, { phase: 'call', chosenKey: 'none', chosenTxt: 'パス', callRawPai: W.rawPai });
+      pushDecision(S, { phase: 'call', chosenKey: 'none', chosenTxt: '跳过', callRawPai: W.rawPai });
       S.comboPick = null; S.wait = null;
       commitStep(S, {});
     } else {
@@ -1565,12 +1565,12 @@
     boardEl.classList.toggle('show-tg', !!prefs.showTg);
     boardEl.classList.toggle('reviewing', !!reviewState);
     if (!Majiang) {
-      boardEl.append(h('div', 'th-toast', '麻将エンジン読み込み失敗'));
+      boardEl.append(h('div', 'th-toast', '麻将引擎加载失败'));
       return;
     }
     const ctx = getBoardContext();
     if (!ctx) {
-      boardEl.append(h('div', 'th-toast', '「新対局」を押して開始'));
+      boardEl.append(h('div', 'th-toast', '点击「新对局」开始'));
       return;
     }
     const { game: g, myL, isReview, decision, revealAll } = ctx;
@@ -1596,10 +1596,10 @@
 
     // 1) 中央卓情报方盘
     const center = h('div', 'th-center');
-    center.title = 'クリック/タップで点差・順位切替';
+    center.title = '点击切换点差与顺位';
     const core = h('div', 'th-center-core');
     const rdLine = h('div', 'th-rd-line');
-    rdLine.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `残${Math.max(0, m.shan.paishu)}`));
+    rdLine.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `余${Math.max(0, m.shan.paishu)}`));
     const dw = h('div', 'th-dora-wall');
     for (let i = 0; i < 5; i++) dw.append(i < doraInds.length ? tileEl(doraInds[i], 'in') : tileEl('back', 'in'));
     core.append(rdLine, dw);
@@ -1756,8 +1756,8 @@
           slot.append(pb);
         }
         slot.append(el);
-        if (isPick) slot.append(h('span', 'th-mark ' + (rvEval.isMatch || rvEval.isClose ? 'ok' : 'bad'), '実戦'));
-        else if (isBest) slot.append(h('span', 'th-mark top', '最善'));
+        if (isPick) slot.append(h('span', 'th-mark ' + (rvEval.isMatch || rvEval.isClose ? 'ok' : 'bad'), '实战'));
+        else if (isBest) slot.append(h('span', 'th-mark top', '最优'));
         handEl.append(slot);
       } else {
         handEl.append(el);
@@ -1787,26 +1787,26 @@
         });
         cb.append(btn);
       });
-      const cancel = h('button', 'th-combo-btn', '戻'); cancel.type = 'button';
+      const cancel = h('button', 'th-combo-btn', '取消'); cancel.type = 'button';
       cancel.addEventListener('click', e => { e.stopPropagation(); activeRun.comboPick = null; renderBoard(); });
       cb.append(cancel);
       boardEl.append(cb);
     } else if (!isReview && !activeRun?.roundEnded) {
       const acts = [];
       if (W.type === 'zimo') {
-        if (activeRun.riichiArmed) acts.push({ key: 'rcancel', label: 'キャンセル', cls: 'skip', fn: () => humanZimoAction('riichi_toggle') });
+        if (activeRun.riichiArmed) acts.push({ key: 'rcancel', label: '取消', cls: 'skip', fn: () => humanZimoAction('riichi_toggle') });
         else {
-          if (W.canTsumo) acts.push({ key: 'tsumo', label: 'ツモ', cls: 'win', fn: () => humanZimoAction('tsumo') });
-          if (W.lizhiList?.length) acts.push({ key: 'riichi', label: 'リーチ', cls: 'riichi', fn: () => humanZimoAction('riichi_toggle') });
-          if (W.gangList?.length) acts.push({ key: 'zgang', label: 'カン', cls: '', fn: () => humanZimoAction('gang') });
+          if (W.canTsumo) acts.push({ key: 'tsumo', label: '自摸', cls: 'win', fn: () => humanZimoAction('tsumo') });
+          if (W.lizhiList?.length) acts.push({ key: 'riichi', label: '立直', cls: 'riichi', fn: () => humanZimoAction('riichi_toggle') });
+          if (W.gangList?.length) acts.push({ key: 'zgang', label: '杠', cls: '', fn: () => humanZimoAction('gang') });
           if (W.canKyushu) acts.push({ key: 'kyushu', label: '流局', cls: 'skip', fn: () => humanZimoAction('kyushu') });
         }
       } else if (W.type === 'call') {
-        if (W.canRon) acts.push({ key: 'ron', label: 'ロン', cls: 'win', fn: () => humanCallAction('ron') });
-        if (W.pengList?.length) acts.push({ key: 'peng', label: 'ポン', cls: '', fn: () => humanCallAction('peng') });
-        if (W.chiList?.length) acts.push({ key: 'chi', label: 'チー', cls: '', fn: () => humanCallAction('chi') });
-        if (W.gangList?.length) acts.push({ key: 'cgang', label: 'カン', cls: '', fn: () => humanCallAction('gang') });
-        acts.push({ key: 'skip', label: 'パス', cls: 'skip', fn: () => humanCallAction('skip') });
+        if (W.canRon) acts.push({ key: 'ron', label: '荣和', cls: 'win', fn: () => humanCallAction('ron') });
+        if (W.pengList?.length) acts.push({ key: 'peng', label: '碰', cls: '', fn: () => humanCallAction('peng') });
+        if (W.chiList?.length) acts.push({ key: 'chi', label: '吃', cls: '', fn: () => humanCallAction('chi') });
+        if (W.gangList?.length) acts.push({ key: 'cgang', label: '杠', cls: '', fn: () => humanCallAction('gang') });
+        acts.push({ key: 'skip', label: '跳过', cls: 'skip', fn: () => humanCallAction('skip') });
       }
       if (acts.length) {
         const ac = h('div', 'th-actions');
@@ -1839,7 +1839,7 @@
       boardEl.append(ac);
     }
 
-    // 6) 右下天凤标志性自动开关
+    // 6) 右下局中战术开关（摸切区分与出牌速度收纳至顶部「设置」）
     if (!isReview) {
       const sws = h('div', 'th-switches');
       const addSw = (id, label, on, fn) => {
@@ -1848,11 +1848,9 @@
         b.addEventListener('click', e => { e.stopPropagation(); fn(); });
         sws.append(b);
       };
-      addSw('sw-nocall', '鳴無', noCall, () => { noCall = !noCall; renderBoard(); });
-      addSw('sw-autowin', '自動和了', autoWin, () => { autoWin = !autoWin; renderBoard(); });
-      addSw('sw-tsumogiri', 'ツモ切', autoTsumogiri, () => { autoTsumogiri = !autoTsumogiri; renderBoard(); });
-      addSw('sw-tgcolor', '摸切色', prefs.showTg, () => { prefs.showTg = !prefs.showTg; writeJson(KEYS.prefs, prefs); renderBoard(); });
-      addSw('sw-fast', '高速', prefs.fast, () => { prefs.fast = !prefs.fast; writeJson(KEYS.prefs, prefs); renderBoard(); });
+      addSw('sw-nocall', '不吃碰', noCall, () => { noCall = !noCall; renderBoard(); });
+      addSw('sw-autowin', '自动和', autoWin, () => { autoWin = !autoWin; renderBoard(); });
+      addSw('sw-tsumogiri', '自动摸切', autoTsumogiri, () => { autoTsumogiri = !autoTsumogiri; renderBoard(); });
       boardEl.append(sws);
     }
 
@@ -1862,7 +1860,7 @@
   // ---------- 复盘界面控制 ----------
   function enterReview(match, kIdx = 0, dIdx = 0) {
     if (!match?.kyokus?.length) {
-      showToast('復盤できる対局履歴がありません');
+      showToast('暂无可复盘的对局记录');
       return;
     }
     clearStepTimer();
@@ -1902,8 +1900,8 @@
     const ev = computeMatchReviewStats(match);
     const metaEl = $('rv-meta');
     metaEl.innerHTML = ev.evaluated
-      ? `一致率 <b>${fmtPct(ev.matched, ev.evaluated)}</b> · 打牌 ${fmtPct(ev.dMatch, ev.dTotal)} · 副露 ${fmtPct(ev.cMatch, ev.cTotal)} · Rating <b>${ev.rating ?? '—'}</b> · 悪手 ${ev.blunders}`
-      : `未分析 (${ev.total}手)`;
+      ? `一致率 <b>${fmtPct(ev.matched, ev.evaluated)}</b> · 打牌 ${fmtPct(ev.dMatch, ev.dTotal)} · 副露 ${fmtPct(ev.cMatch, ev.cTotal)} · 评分 <b>${ev.rating ?? '—'}</b> · 恶手 ${ev.blunders}`
+      : `待分析 (${ev.total}手)`;
 
     const k = match.kyokus[kIdx];
     const decs = k?.decisions || [];
@@ -1911,7 +1909,7 @@
     reviewState.dIdx = safeIdx;
     $('rv-pos').textContent = decs.length ? `${safeIdx + 1} / ${decs.length}` : '0 / 0';
     $('rv-hands').setAttribute('aria-pressed', String(!!reviewState.revealHands));
-    $('rv-hands').textContent = reviewState.revealHands ? '暗手: 明' : '暗手: 隠';
+    $('rv-hands').textContent = reviewState.revealHands ? '暗手: 明' : '暗手: 藏';
 
     const candsEl = $('rv-cands');
     candsEl.replaceChildren();
@@ -1922,17 +1920,17 @@
         const isPick = c.key === d.chosenKey;
         const cls = isPick ? (d.miai.isMatch || d.miai.isClose ? 'pick-ok' : 'pick-bad') : (isBest ? 'best' : '');
         const chip = h('span', 'th-rv-cand ' + cls);
-        const dealPart = c.deal != null && c.deal >= 0.01 ? ` 銃${Math.round(c.deal * 100)}%` : '';
+        const dealPart = c.deal != null && c.deal >= 0.01 ? ` 铳${Math.round(c.deal * 100)}%` : '';
         chip.textContent = `${isPick ? '▶' : ''}${c.txt} ${fmtP(c.prob)}${c.pt != null ? ' ' + fmtPt(c.pt) : ''}${dealPart}`;
         candsEl.append(chip);
       });
       if (d.miai.ptLoss != null && d.miai.ptLoss >= 0.01) {
-        candsEl.append(h('span', 'th-rv-cand pick-bad', `損失 -${fmtPtLoss(d.miai.ptLoss)}pt`));
+        candsEl.append(h('span', 'th-rv-cand pick-bad', `亏 ${fmtPtLoss(d.miai.ptLoss)}pt`));
       }
     } else if (d) {
-      candsEl.append(h('span', 'th-rv-cand', `実戦: ${d.chosenTxt}（未評価 · 「Miai 重評」で解析）`));
+      candsEl.append(h('span', 'th-rv-cand', `实战: ${d.chosenTxt}（未评估 · 点「Miai 重评」分析）`));
     }
-    setStatus(`復盤中：${match.mode === 'east' ? '東風' : '東南'} ${match.rank}位 · ${k?.label || ''} ${d ? '· ' + d.chosenTxt : ''}`);
+    setStatus(`复盘中：${match.mode === 'east' ? '东风战' : '东南战'} 第${match.rank}位 · ${k?.label || ''} ${d ? '· ' + d.chosenTxt : ''}`);
   }
   function stepReview(delta) {
     if (!reviewState) return;
@@ -1965,18 +1963,18 @@
         }
       }
     }
-    showToast('悪手はありません');
+    showToast('本场没有检出恶手');
   }
   async function runReviewAnalysis(force) {
     if (!reviewState) return;
     const match = reviewState.match;
-    setStatus('Miai 解析中…');
+    setStatus('Miai 分析中…');
     const ok = await analyzeMatchWithMiai(match, {
       force,
       bot: prefs.bot,
-      onProgress: (cur, tot, ki, kt) => setStatus(`Miai 解析中… ${cur}/${tot} 手（${ki}/${kt}局）`)
+      onProgress: (cur, tot, ki, kt) => setStatus(`Miai 分析中… ${cur}/${tot} 手（${ki}/${kt}局）`)
     });
-    if (ok) showToast('Miai 復盤分析が完了しました');
+    if (ok) showToast('Miai 复盘分析完成');
     renderAll();
   }
 
@@ -1993,21 +1991,78 @@
     modalBox.dataset.kind = '';
   }
 
+  function openSettingsModal() {
+    openModal('settings', box => {
+      const render = () => {
+        box.replaceChildren();
+        const head = h('div', 'th-m-head');
+        head.append(h('span', 'th-m-title', '设置'));
+        const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
+        head.append(cls); box.append(head);
+
+        const tgRow = h('div', 'th-opt-row');
+        tgRow.append(h('span', 'th-opt-label', '牌河区分摸切与手切'));
+        const tgBtns = h('div', 'th-opt-btns');
+        [[true, '开启（摸切略暗）'], [false, '关闭（全部同色）']].forEach(([v, lbl]) => {
+          const b = h('button', 'th-btn', lbl); b.type = 'button';
+          b.setAttribute('aria-pressed', String(prefs.showTg === v));
+          b.onclick = () => { prefs.showTg = v; writeJson(KEYS.prefs, prefs); renderBoard(); render(); };
+          tgBtns.append(b);
+        });
+        tgRow.append(tgBtns);
+        tgRow.append(h('p', 'th-note', '刚摸到直接打出的牌（摸切）颜色略微变暗，从手牌选出打的牌（手切）保持亮白，方便读牌。'));
+        box.append(tgRow);
+
+        const spRow = h('div', 'th-opt-row');
+        spRow.append(h('span', 'th-opt-label', 'AI 出牌速度'));
+        const spBtns = h('div', 'th-opt-btns');
+        [[false, '标准（拟真停顿）'], [true, '快速（减少等待）']].forEach(([v, lbl]) => {
+          const b = h('button', 'th-btn', lbl); b.type = 'button';
+          b.setAttribute('aria-pressed', String(!!prefs.fast === v));
+          b.onclick = () => { prefs.fast = v; writeJson(KEYS.prefs, prefs); render(); };
+          spBtns.append(b);
+        });
+        spRow.append(spBtns);
+        spRow.append(h('p', 'th-note', '控制三家 AI 每次出牌与鸣牌的停顿节奏；对局中点击桌面空白处也可立即跳过等待。'));
+        box.append(spRow);
+
+        const bRow = h('div', 'th-opt-row');
+        bRow.append(h('span', 'th-opt-label', '默认 Miai 风格'));
+        const bBtns = h('div', 'th-opt-btns');
+        Object.entries(MIAI_BOTS).forEach(([k, info]) => {
+          const b = h('button', 'th-btn', `${info.label}（${info.desc}）`); b.type = 'button';
+          b.setAttribute('aria-pressed', String(prefs.bot === k));
+          b.onclick = () => {
+            prefs.bot = k;
+            writeJson(KEYS.prefs, prefs);
+            if (activeRun) { activeRun.bot = k; activeRun.miaiHandConfigured = false; saveActiveState(); }
+            updateAiPill();
+            render();
+          };
+          bBtns.append(b);
+        });
+        bRow.append(bBtns);
+        box.append(bRow);
+      };
+      render();
+    });
+  }
+
   function openNewMatchModal() {
     let pickMode = prefs.mode;
     let pickBot = prefs.bot;
     openModal('new', box => {
       const head = h('div', 'th-m-head');
-      head.append(h('span', 'th-m-title', '新対局設定'));
-      const cls = h('button', 'th-btn', '閉じる'); cls.type = 'button'; cls.onclick = closeModal;
+      head.append(h('span', 'th-m-title', '新对局'));
+      const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
       const mRow = h('div', 'th-opt-row');
-      mRow.append(h('span', 'th-opt-label', 'ルール'));
+      mRow.append(h('span', 'th-opt-label', '对局场数'));
       const mBtns = h('div', 'th-opt-btns');
       const renderOptBtns = () => {
         mBtns.replaceChildren();
-        [['east', '四麻 東風戦'], ['south', '四麻 東南戦（半荘）']].forEach(([v, lbl]) => {
+        [['east', '四麻 东风战'], ['south', '四麻 东南战（半庄）']].forEach(([v, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
           b.setAttribute('aria-pressed', String(pickMode === v));
           b.onclick = () => { pickMode = v; renderOptBtns(); };
@@ -2022,19 +2077,19 @@
         });
       };
       const bRow = h('div', 'th-opt-row');
-      bRow.append(h('span', 'th-opt-label', 'Miai 順位置換えスタイル'));
+      bRow.append(h('span', 'th-opt-label', 'Miai 顺位风格'));
       const bBtns = h('div', 'th-opt-btns');
       mRow.append(mBtns); bRow.append(bBtns);
       renderOptBtns();
       box.append(mRow, bRow);
-      box.append(h('p', 'th-note', '赤ドラ各1・喰いタン後付けあり・トビ終了あり。対局中はリアルタイムに自動保存され、途中で離れても次回そのまま再開できます。'));
+      box.append(h('p', 'th-note', '各色赤宝牌1张、有食断与后付、击飞结束。对局实时自动存档，中途离开后下次打开可原位继续。'));
 
       const foot = h('div', 'th-m-foot');
       if (activeRun && !activeRun.ended) {
-        const cont = h('button', 'th-btn', '今の対局を続ける'); cont.type = 'button'; cont.onclick = closeModal;
+        const cont = h('button', 'th-btn', '继续当前对局'); cont.type = 'button'; cont.onclick = closeModal;
         foot.append(cont);
       }
-      const go = h('button', 'th-btn primary', activeRun && !activeRun.ended ? '放棄して新規開始' : '対局開始');
+      const go = h('button', 'th-btn primary', activeRun && !activeRun.ended ? '放弃并新开一局' : '开始对局');
       go.type = 'button'; go.onclick = () => startNewMatch(pickMode, pickBot);
       foot.append(go); box.append(foot);
     });
@@ -2047,28 +2102,28 @@
     const ping = kLog.find(e => e.pingju)?.pingju || null;
     openModal('round_end', box => {
       const head = h('div', 'th-m-head');
-      head.append(h('span', 'th-m-title', roundLabel(m.zhuangfeng, m.jushu, m.changbang) + ' 結果'));
+      head.append(h('span', 'th-m-title', roundLabel(m.zhuangfeng, m.jushu, m.changbang) + ' 结算'));
       box.append(head);
 
       if (hules.length) {
         hules.forEach(hu => {
           const who = REL_LABEL[(hu.l - myL + 4) % 4];
-          const how = hu.baojia == null ? 'ツモ' : `ロン(${REL_LABEL[(hu.baojia - myL + 4) % 4]})`;
-          const fan = hu.damanguan ? '役満' : `${hu.fu ? hu.fu + '符' : ''}${hu.fanshu}飜`;
-          box.append(h('div', 'th-yaku-line', `${who} ${how} ${hu.defen}点 · ${fan}（${(hu.hupai || []).map(fmtYaku).join('・')}）`));
+          const how = hu.baojia == null ? '自摸' : `荣和(${REL_LABEL[(hu.baojia - myL + 4) % 4]})`;
+          const fan = hu.damanguan ? '役满' : `${hu.fu ? hu.fu + '符' : ''}${hu.fanshu}番`;
+          box.append(h('div', 'th-yaku-line', `${who} ${how} ${hu.defen}点 · ${fan}（${(hu.hupai || []).map(fmtYaku).join(' · ')}）`));
           if (hu.fubaopai?.length) {
             const ur = h('div', 'th-reveal-row');
-            ur.append(h('span', 'th-opt-label', '裏ドラ表示:'));
+            ur.append(h('span', 'th-opt-label', '里宝指示:'));
             hu.fubaopai.forEach(k => ur.append(tileEl(fromKoba(k), 'in')));
             box.append(ur);
           }
         });
       } else {
-        box.append(h('div', 'th-yaku-line', PINGJU_ZH[ping?.name] || ping?.name || '流局'));
+        box.append(h('div', 'th-yaku-line', PINGJU_ZH[ping?.name] || ping?.name || '荒牌流局'));
       }
 
       const tb = h('table', 'th-table');
-      tb.innerHTML = '<tr><th>家</th><th>風</th><th>点数</th><th>収支</th></tr>';
+      tb.innerHTML = '<tr><th>座位</th><th>自风</th><th>点数</th><th>本局收支</th></tr>';
       [0, 1, 2, 3].forEach(r => {
         const l = (myL + r) % 4, b = seatBalance(S, l);
         const tr = h('tr', r === 0 ? 'me' : '');
@@ -2078,7 +2133,7 @@
       box.append(tb);
 
       const foot = h('div', 'th-m-foot');
-      const nx = h('button', 'th-btn primary', '次局へ'); nx.type = 'button'; nx.onclick = advanceNextKyoku;
+      const nx = h('button', 'th-btn primary', '下一局'); nx.type = 'button'; nx.onclick = advanceNextKyoku;
       foot.append(nx); box.append(foot);
       nx.focus({ preventScroll: true });
     });
@@ -2088,12 +2143,12 @@
     const ev = computeMatchReviewStats(match);
     openModal('match_end', box => {
       const head = h('div', 'th-m-head');
-      head.append(h('span', 'th-m-title', `終局 · ${match.mode === 'east' ? '東風戦' : '東南戦'} 第${match.rank}位`));
-      const cls = h('button', 'th-btn', '閉じる'); cls.type = 'button'; cls.onclick = closeModal;
+      head.append(h('span', 'th-m-title', `对局结束 · ${match.mode === 'east' ? '东风战' : '东南战'} 第${match.rank}位`));
+      const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
       const tb = h('table', 'th-table');
-      tb.innerHTML = '<tr><th>順位</th><th>プレイヤー</th><th>得点</th><th>PT</th></tr>';
+      tb.innerHTML = '<tr><th>顺位</th><th>玩家</th><th>终局点数</th><th>PT</th></tr>';
       [0, 1, 2, 3].map(pid => ({ pid, rk: match.finalRank[pid], sc: match.finalDefen[pid], pt: match.finalPoint[pid] }))
         .sort((a, b) => a.rk - b.rk)
         .forEach(x => {
@@ -2109,20 +2164,20 @@
         c.append(h('b', null, val), h('span', null, lbl));
         grid.append(c);
       };
-      addCard(ev.evaluated ? fmtPct(ev.matched, ev.evaluated) : '解析待ち', `総合一致率 (${ev.matched}/${ev.evaluated})`);
-      addCard(ev.evaluated ? String(ev.rating ?? '—') : '—', 'AI Rating');
+      addCard(ev.evaluated ? fmtPct(ev.matched, ev.evaluated) : '等待分析', `总一致率 (${ev.matched}/${ev.evaluated})`);
+      addCard(ev.evaluated ? String(ev.rating ?? '—') : '—', 'AI 评分');
       addCard(ev.dTotal ? fmtPct(ev.dMatch, ev.dTotal) : '—', '打牌一致率');
       addCard(ev.cTotal ? fmtPct(ev.cMatch, ev.cTotal) : '—', '副露一致率');
-      addCard(ev.evaluated ? `${ev.blunders} (${fmtPct(ev.blunders, ev.evaluated)})` : '—', '悪手数 / 率');
-      addCard(ev.avgLoss != null ? `${ev.avgLoss.toFixed(3)}pt` : '—', '平均PT損失');
+      addCard(ev.evaluated ? `${ev.blunders} (${fmtPct(ev.blunders, ev.evaluated)})` : '—', '恶手数 / 率');
+      addCard(ev.avgLoss != null ? `${ev.avgLoss.toFixed(3)}pt` : '—', '平均PT损失');
       box.append(grid);
 
       const foot = h('div', 'th-m-foot');
-      const rvBtn = h('button', 'th-btn warn', 'この対局を復盤'); rvBtn.type = 'button';
+      const rvBtn = h('button', 'th-btn warn', '复盘本场'); rvBtn.type = 'button';
       rvBtn.onclick = () => enterReview(match, 0, 0);
-      const stBtn = h('button', 'th-btn', '戦績一覧'); stBtn.type = 'button';
+      const stBtn = h('button', 'th-btn', '查看战绩'); stBtn.type = 'button';
       stBtn.onclick = openStatsModal;
-      const nwBtn = h('button', 'th-btn primary', 'もう一戦'); nwBtn.type = 'button';
+      const nwBtn = h('button', 'th-btn primary', '再来一局'); nwBtn.type = 'button';
       nwBtn.onclick = () => openNewMatchModal();
       foot.append(stBtn, rvBtn, nwBtn); box.append(foot);
     });
@@ -2134,12 +2189,12 @@
       const render = () => {
         box.replaceChildren();
         const head = h('div', 'th-m-head');
-        head.append(h('span', 'th-m-title', '戦績 & 対局履歴'));
-        const cls = h('button', 'th-btn', '閉じる'); cls.type = 'button'; cls.onclick = closeModal;
+        head.append(h('span', 'th-m-title', '战绩与对局历史'));
+        const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
         head.append(cls); box.append(head);
 
         const tabs = h('div', 'th-opt-btns');
-        [['all', 'すべて'], ['east', '東風戦'], ['south', '東南戦']].forEach(([k, lbl]) => {
+        [['all', '全部'], ['east', '东风战'], ['south', '东南战']].forEach(([k, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
           b.setAttribute('aria-pressed', String(filter === k));
           b.onclick = () => { filter = k; render(); };
@@ -2167,37 +2222,37 @@
           c.append(h('b', null, val), h('span', null, lbl));
           grid.append(c);
         };
-        addCard(String(bk.matches), '総対局数');
-        addCard(avgRank, '平均順位');
-        addCard(fmtSigned(Number(bk.ptSum.toFixed(1))), '累計PT');
-        addCard(fmtPct(bk.wins, bk.rounds), '和了率');
-        addCard(fmtPct(bk.dealIns, bk.rounds), '放銃率');
+        addCard(String(bk.matches), '总场数');
+        addCard(avgRank, '平均顺位');
+        addCard(fmtSigned(Number(bk.ptSum.toFixed(1))), '累计PT');
+        addCard(fmtPct(bk.wins, bk.rounds), '和牌率');
+        addCard(fmtPct(bk.dealIns, bk.rounds), '放铳率');
         addCard(fmtPct(bk.riichis, bk.rounds), '立直率');
         addCard(fmtPct(bk.openRounds, bk.rounds), '副露率');
         addCard(fmtPct(bk.evalMatched, bk.evalDecisions), 'Miai一致率');
-        addCard(avgLoss != null ? String(fmtRating(avgLoss)) : '—', '平均Rating');
-        addCard(fmtPct(bk.evalBlunders, bk.evalDecisions), '悪手率');
+        addCard(avgLoss != null ? String(fmtRating(avgLoss)) : '—', '平均评分');
+        addCard(fmtPct(bk.evalBlunders, bk.evalDecisions), '恶手率');
         box.append(grid);
 
         const hist = loadHistory().filter(m => filter === 'all' || m.mode === filter);
         const tw = h('div', 'th-table-wrap');
         const tb = h('table', 'th-table');
-        tb.innerHTML = '<tr><th>日時</th><th>種別</th><th>順位</th><th>PT</th><th>一致率</th><th>Rating</th><th></th></tr>';
+        tb.innerHTML = '<tr><th>时间</th><th>场种</th><th>顺位</th><th>PT</th><th>一致率</th><th>评分</th><th></th></tr>';
         if (!hist.length) {
           const tr = h('tr');
-          const td = h('td', null, 'まだ対局履歴がありません'); td.colSpan = 7; td.style.color = 'var(--muted)';
+          const td = h('td', null, '暂无对局记录'); td.colSpan = 7; td.style.color = 'var(--muted)';
           tr.append(td); tb.append(tr);
         } else {
           hist.forEach(m => {
             const ev = m.reviewStats || computeMatchReviewStats(m);
             const tr = h('tr');
-            tr.innerHTML = `<td>${fmtDate(m.finishedAt)}</td><td>${m.mode === 'east' ? '東風' : '東南'}</td>` +
+            tr.innerHTML = `<td>${fmtDate(m.finishedAt)}</td><td>${m.mode === 'east' ? '东风' : '东南'}</td>` +
               `<td>${m.rank}位</td><td>${fmtSigned(m.point)}</td>` +
               `<td>${ev.evaluated ? fmtPct(ev.matched, ev.evaluated) : '—'}</td>` +
               `<td>${ev.rating ?? '—'}</td>`;
             const tdAct = h('td');
             if (m.kyokus?.length) {
-              const btn = h('button', 'th-btn', '復盤'); btn.type = 'button';
+              const btn = h('button', 'th-btn', '复盘'); btn.type = 'button';
               btn.onclick = () => enterReview(m, 0, 0);
               tdAct.append(btn);
             }
@@ -2207,7 +2262,7 @@
         tw.append(tb); box.append(tw);
 
         const foot = h('div', 'th-m-foot');
-        const exp = h('button', 'th-btn', 'JSON 書き出し'); exp.type = 'button';
+        const exp = h('button', 'th-btn', '导出战绩 JSON'); exp.type = 'button';
         exp.onclick = () => {
           const blob = new Blob([JSON.stringify({ stats, history: loadHistory() }, null, 2)], { type: 'application/json' });
           const a = document.createElement('a');
@@ -2216,9 +2271,9 @@
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 2000);
         };
-        const clr = h('button', 'th-btn danger', '履歴クリア'); clr.type = 'button';
+        const clr = h('button', 'th-btn danger', '清空记录'); clr.type = 'button';
         clr.onclick = () => {
-          if (!confirm('戦績と対局履歴をすべて消去しますか？')) return;
+          if (!confirm('确定要清空所有战绩与对局记录吗？')) return;
           stats = { all: emptyBucket(), east: emptyBucket(), south: emptyBucket() };
           writeJson(KEYS.stats, stats);
           writeJson(KEYS.history, []);
@@ -2248,6 +2303,7 @@
   $('btn-landscape').onclick = () => setLandscape(!prefs.landscape);
   $('btn-new').onclick = openNewMatchModal;
   $('btn-stats').onclick = openStatsModal;
+  $('btn-settings').onclick = openSettingsModal;
   $('btn-review').onclick = () => {
     if (reviewState) { exitReview(); return; }
     const latest = loadHistory().find(m => m.kyokus?.length);
@@ -2263,7 +2319,7 @@
       writeJson(KEYS.prefs, prefs);
       if (activeRun) { activeRun.bot = prefs.bot; activeRun.miaiHandConfigured = false; saveActiveState(); }
       updateAiPill();
-      showToast(`スタイル切替：${MIAI_BOTS[prefs.bot].label}`);
+      showToast(`已切换风格：${MIAI_BOTS[prefs.bot].label}`);
     }
   };
   $('rv-first').onclick = () => { if (reviewState) { reviewState.dIdx = 0; renderAll(); } };
@@ -2314,7 +2370,8 @@
     get history() { return loadHistory(); },
     startNewMatch, enterReview, exitReview, humanDiscard, humanZimoAction, humanCallAction,
     advanceNextKyoku, saveActiveState, computeMatchReviewStats, analyzeMatchWithMiai,
-    openStatsModal, openNewMatchModal, jumpNextBlunder, renderAll
+    openStatsModal, openNewMatchModal, openSettingsModal, jumpNextBlunder, renderAll,
+    setFast(on) { prefs.fast = !!on; writeJson(KEYS.prefs, prefs); }
   };
 
   // ---------- 启动 ----------
@@ -2326,7 +2383,7 @@
   if (resumed) {
     activeRun = resumed;
     renderAll();
-    showToast('前回の未完対局を再開しました（新対局でやり直し可）', 3200);
+    showToast('已恢复上次未完对局（点「新对局」可重开）', 3200);
     kickPump(resumed);
   } else {
     startNewMatch(prefs.mode, prefs.bot);

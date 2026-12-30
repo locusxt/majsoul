@@ -119,16 +119,24 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   }
   assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-seat').length===4`));
   assert.ok(await evaluate(`document.querySelectorAll('.th-river').length===4`));
-  assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && document.querySelector('#sw-fast')`));
+  assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
+  assert.ok(await evaluate(`!/[ぁ-んァ-ヶ]/.test(document.body.innerText)`), '界面存在日文假名残留');
 
-  // 打开高速模式方便自动化推进
-  await evaluate(`document.getElementById('sw-fast').click()`);
+  // 通过设置弹窗切换摸切区分与快速出牌
+  await evaluate(`document.getElementById('btn-settings').click()`);
+  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('摸切') && document.getElementById('th-modal-box').textContent.includes('AI 出牌速度')`));
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('快速')).click()`);
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('关闭（全部同色）')).click()`);
+  assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), false);
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('开启（摸切略暗）')).click()`);
+  assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), true);
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
   // 验证中央点差切换
   await evaluate(`document.querySelector('.th-center').click()`);
   assert.ok(await evaluate(`/位/.test(document.querySelector('.th-center').textContent)`));
   await evaluate(`document.querySelector('.th-center').click()`);
-  assert.ok(await evaluate(`/[東南西北]/.test(document.querySelector('.th-center').textContent)`));
+  assert.ok(await evaluate(`/[东南西北]/.test(document.querySelector('.th-center').textContent)`));
 
   // 开始一局全新的东风战，打 2 手后模拟关闭重开（断点续玩）
   await evaluate(`window.TenhouApp.startNewMatch('east', 'C')`);
@@ -216,7 +224,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.deepEqual(snapAfter.defen, snapBefore.defen);
   assert.ok(snapAfter.replies >= snapBefore.replies);
   assert.ok(snapAfter.decisions >= snapBefore.decisions);
-  assert.ok(snapAfter.toast.includes('再開'), '未显示断点恢复提示: ' + snapAfter.toast);
+  assert.ok(snapAfter.toast.includes('已恢复'), '未显示断点恢复提示: ' + snapAfter.toast);
 
   // 快速打完当前东风战至终局
   for (let loop = 0; loop < 600; loop++) {
@@ -247,7 +255,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.equal(doneCheck.matches, 1);
   assert.equal(doneCheck.eastMatches, 1);
   assert.equal(doneCheck.histLen, 1);
-  assert.ok(doneCheck.modalText.includes('終局'), '未弹出终局结算框');
+  assert.ok(doneCheck.modalText.includes('对局结束'), '未弹出终局结算框');
 
   // 给历史对局注入模拟 Miai 评分并验证复盘一致率、概率柱、下一恶手和暗手明暗切换
   const reviewOk = await evaluate(`(()=>{
@@ -259,12 +267,12 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
       if(isOk) matched++; else blunders++;
       const bestKey=isOk?d.chosenKey:(d.phase==='call'?'pon:P,P':'d:9s');
       d.miai={
-        bot:'C', bestKey, bestTxt:isOk?d.chosenTxt:'打9索',
+        bot:'C', bestKey, bestTxt:isOk?d.chosenTxt:'切9索',
         bestProb:isOk?0.8:0.75, bestPt:0.5,
         chosenProb:isOk?0.8:0.01, chosenPt:isOk?0.5:0.1,
         ptLoss:isOk?0:0.4, isMatch:isOk, isClose:isOk, isBlunder:!isOk, dealProb:0.02,
         top:[
-          {key:bestKey,type:d.phase==='call'?'pon':'dahai',pai:d.chosenTile||'9s',txt:isOk?d.chosenTxt:'打9索',prob:isOk?0.8:0.75,pt:0.5,deal:0.02},
+          {key:bestKey,type:d.phase==='call'?'pon':'dahai',pai:d.chosenTile||'9s',txt:isOk?d.chosenTxt:'切9索',prob:isOk?0.8:0.75,pt:0.5,deal:0.02},
           ...(!isOk?[{key:d.chosenKey,type:d.phase==='call'?'none':'dahai',pai:d.chosenTile||'1m',txt:d.chosenTxt,prob:0.01,pt:0.1,deal:0.05}]:[])
         ]
       };
@@ -276,10 +284,11 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     const afterJumpPos=document.getElementById('rv-pos').textContent;
     document.getElementById('rv-hands').click();
     const openTiles=document.querySelectorAll('.th-opp .th-tile:not(.back)').length;
-    return {meta, hasBars, afterJumpPos, openTiles, matched, blunders, total:k.decisions.length};
+    return {meta, hasBars, afterJumpPos, openTiles, matched, blunders, total:k.decisions.length, hasKana:/[ぁ-んァ-ヶ]/.test(document.body.innerText)};
   })()`);
   assert.ok(reviewOk.meta.includes('一致率'), '复盘栏未显示一致率: ' + reviewOk.meta);
-  assert.ok(reviewOk.meta.includes('Rating'), '复盘栏未显示 Rating: ' + reviewOk.meta);
+  assert.ok(reviewOk.meta.includes('评分'), '复盘栏未显示评分: ' + reviewOk.meta);
+  assert.equal(reviewOk.hasKana, false, '复盘界面存在日文假名残留');
   assert.ok(reviewOk.hasBars, '复盘模式未显示概率柱或动作角标');
   assert.ok(reviewOk.openTiles >= 20, '切换明牌后未摊开三家暗手: ' + reviewOk.openTiles);
   assert.deepEqual(errors, [], '存在控制台报错: ' + errors.join(' | '));

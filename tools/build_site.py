@@ -19,7 +19,8 @@ head=('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
       '<style>body{margin:0}[hidden]{display:none!important}</style></head><body>')
 sw_reg="<script>if('serviceWorker'in navigator){const had=!!navigator.serviceWorker.controller;let r=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!r){r=true;location.reload()}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(x=>x.update()).catch(()=>{});}</script>"
 html=head+page+sw_reg+'</body></html>'
-for fn in ('hands.json','tiles.js','majiang.min.js','score.js','score.css','manifest.webmanifest','icon-180.png','icon-512.png'):
+tenhou_html=open(os.path.join(src,'tenhou.html'),encoding='utf-8').read()
+for fn in ('hands.json','tiles.js','majiang.min.js','score.js','score.css','tenhou.css','tenhou.js','manifest.webmanifest','icon-180.png','icon-512.png'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
 miai_src=os.path.join(src,'miai'); miai_out=os.path.join(out,'miai')
@@ -28,7 +29,7 @@ if os.path.isdir(miai_src):
 
 # 页面与离线缓存共用构建号。相同内容可本地复现，Pages 重发同一内容也有独立编号。
 worker=Path(src,'sw.js').read_text(encoding='utf-8')
-digest=hashlib.sha256((html+worker).encode())
+digest=hashlib.sha256((html+tenhou_html+worker).encode())
 for asset in sorted(Path(out).rglob('*')):
     if asset.is_file():
         digest.update(asset.relative_to(out).as_posix().encode())
@@ -38,9 +39,10 @@ if os.getenv('GITHUB_RUN_NUMBER'):
     version+='.'+os.environ['GITHUB_RUN_NUMBER']
     if os.getenv('GITHUB_RUN_ATTEMPT','1')!='1':
         version+='.'+os.environ['GITHUB_RUN_ATTEMPT']
-if html.count('>dev</span>')!=1 or worker.count('majsoul-dev')!=1:
+if html.count('>dev</span>')!=1 or tenhou_html.count('>dev</span>')!=1 or worker.count('majsoul-dev')!=1:
     raise ValueError('构建版本占位符缺失或重复')
 Path(out,'index.html').write_text(html.replace('>dev</span>',f'>{version}</span>'),encoding='utf-8')
+Path(out,'tenhou.html').write_text(tenhou_html.replace('>dev</span>',f'>{version}</span>'),encoding='utf-8')
 Path(out,'sw.js').write_text(worker.replace('majsoul-dev','majsoul-'+version),encoding='utf-8')
 cached_w=os.path.join(root,'.cache','miai','riichi-4p-2613.safetensors')
 if os.path.isdir(miai_out) and os.path.isfile(cached_w):

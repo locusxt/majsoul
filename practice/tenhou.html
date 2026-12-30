@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080b0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="天凤单人">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-180.png">
+<title>天凤风 · 四麻单人 Miai</title>
+<link rel="stylesheet" href="tenhou.css">
+</head>
+<body>
+<div class="th-viewport" id="th-viewport">
+  <div class="th-view">
+    <div class="th-app" id="th-app">
+      <header class="th-bar">
+        <div class="th-bar-left">
+          <span class="th-brand">天鳳風</span>
+          <span class="th-rule" id="th-rule">四麻東南赤</span>
+          <button type="button" class="th-ai-pill" id="th-ai-pill" title="Miai 引擎状态">Miai 待機</button>
+        </div>
+        <div class="th-bar-right">
+          <button type="button" class="th-btn" id="btn-new">新対局</button>
+          <button type="button" class="th-btn" id="btn-review">牌譜復盤</button>
+          <button type="button" class="th-btn" id="btn-stats">戦績</button>
+          <button type="button" class="th-btn" id="btn-landscape" aria-pressed="false">横屏</button>
+          <a class="th-btn th-link" href="./">錯題本</a>
+          <span id="version" class="th-ver" aria-label="页面版本">dev</span>
+        </div>
+      </header>
+
+      <main class="th-main" id="th-main">
+        <section class="th-board" id="th-board" aria-label="麻将牌桌"></section>
+
+        <div class="th-review-bar" id="th-review-bar" hidden>
+          <div class="th-rv-top">
+            <div class="th-rv-kyokus" id="rv-kyokus"></div>
+            <div class="th-rv-meta" id="rv-meta"></div>
+          </div>
+          <div class="th-rv-ctrl">
+            <button type="button" class="th-btn" id="rv-first" title="首手">⏮</button>
+            <button type="button" class="th-btn" id="rv-prev" title="前一手 (←)">◀ 前手</button>
+            <span class="th-rv-pos" id="rv-pos">0 / 0</span>
+            <button type="button" class="th-btn" id="rv-next" title="后一手 (→)">後手 ▶</button>
+            <button type="button" class="th-btn warn" id="rv-blunder" title="跳到下一个恶手 (E)">⚠ 下一悪手</button>
+            <button type="button" class="th-btn" id="rv-hands" aria-pressed="false">暗手: 隠</button>
+            <button type="button" class="th-btn" id="rv-reanalyze">Miai 重評</button>
+            <button type="button" class="th-btn" id="rv-exit">戻対局</button>
+          </div>
+          <div class="th-rv-cands" id="rv-cands"></div>
+        </div>
+
+        <footer class="th-status" id="th-status">準備中…</footer>
+      </main>
+    </div>
+
+    <div class="th-modal" id="th-modal" hidden>
+      <div class="th-modal-box" id="th-modal-box" role="dialog" aria-modal="true"></div>
+    </div>
+  </div>
+</div>
+<script src="tiles.js"></script>
+<script src="majiang.min.js"></script>
+<script src="tenhou.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  let r = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (had && !r) { r = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(x => x.update()).catch(() => {});
+}
+</script>
+</body>
+</html>

@@ -645,7 +645,7 @@ test('Chrome 离线页面保持自身版本，升级缓存后保留三种学习�
     await send('Page.reload');
     await waitFor(expected);
     assert.deepEqual(await evaluate(`(async()=>[!!window.beforeReload,rec(hands[0].id).streak,aiState.tries,
-      landscape.getAttribute('aria-pressed'),(await (await caches.open('majsoul-${expected}')).keys()).length])()`),[false,2,17,'true',10]);
+      landscape.getAttribute('aria-pressed'),(await (await caches.open('majsoul-${expected}')).keys()).length])()`),[false,2,17,'true',13]);
   }
   old=false;
   await reloadOffline('v14');

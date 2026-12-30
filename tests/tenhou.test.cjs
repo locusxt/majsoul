@@ -1,0 +1,317 @@
+// Build the static site first. Run: node --test tests/tenhou.test.cjs
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+
+const chrome = process.env.CHROME || (process.platform === 'darwin'
+  ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : 'google-chrome');
+const site = process.env.SITE || path.join(__dirname, '../site');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.wgsl': 'text/plain; charset=utf-8',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
+  '.safetensors': 'application/octet-stream'
+};
+
+async function openPage(t, customHandler) {
+  const server = http.createServer((req, res) => {
+    if (customHandler) {
+      const respond = (type, body) => { res.writeHead(200, { 'Content-Type': type }); res.end(body); };
+      if (customHandler(req, res, respond)) return;
+    }
+    const urlPath = (req.url || '/').split('?')[0];
+    const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+    const full = path.join(site, rel);
+    if (!full.startsWith(site) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      res.writeHead(404); res.end('Not found'); return;
+    }
+    const ext = path.extname(full).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(full).pipe(res);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'th-test-'));
+  const proc = spawn(chrome, [
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`, 'about:blank'
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const errors = [];
+  let ws;
+  t.after(async () => {
+    ws?.close();
+    if (proc.exitCode == null) { proc.kill(); await once(proc, 'exit'); }
+    server.close();
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
+  });
+  let dbgUrl;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Chrome startup timeout')), 15000);
+    proc.stderr.on('data', buf => {
+      const m = buf.toString().match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) { dbgUrl = m[1]; clearTimeout(timer); resolve(); }
+    });
+  });
+  const port = new URL(dbgUrl).port;
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const pageTarget = targets.find(x => x.type === 'page');
+  ws = new WebSocket(pageTarget.webSocketDebuggerUrl);
+  await new Promise(r => ws.addEventListener('open', r));
+
+  let id = 1;
+  const pending = new Map();
+  ws.addEventListener('message', ev => {
+    const msg = JSON.parse(ev.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    } else if (msg.method === 'Runtime.exceptionThrown') {
+      errors.push(msg.params?.exceptionDetails?.text || 'exception');
+    } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+      const txt = (msg.params.args || []).map(a => a.value ?? a.description ?? '').join(' ');
+      errors.push(txt);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const cid = id++;
+    pending.set(cid, { resolve, reject });
+    ws.send(JSON.stringify({ id: cid, method, params }));
+  });
+  const evaluate = async expr => {
+    const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception?.description || ''));
+    return r.result?.value;
+  };
+  await send('Runtime.enable');
+  await send('Page.enable');
+  return { base, send, evaluate, errors };
+}
+
+test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局战绩与复盘一致率', { timeout: 60000 }, async t => {
+  const { base, send, evaluate, errors } = await openPage(t, (req, res) => {
+    // 布局/状态/复盘回归使用内置 AI 秒跑；真实 Miai WebGPU 由独立 E2E 脚本验证
+    if ((req.url || '').endsWith('.safetensors')) { res.writeHead(404); res.end(); return true; }
+    return false;
+  });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
+  await send('Page.navigate', { url: base + '/tenhou.html' });
+
+  // 等待进入首个可操作回合（或 AI 推进到玩家回合）
+  for (let i = 0; i < 100; i++) {
+    const ok = await evaluate(`!!window.TenhouApp?.active?.game && !!document.querySelector('.th-center')`);
+    if (ok) break;
+    await new Promise(r => setTimeout(r, 80));
+  }
+  assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-seat').length===4`));
+  assert.ok(await evaluate(`document.querySelectorAll('.th-river').length===4`));
+  assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && document.querySelector('#sw-fast')`));
+
+  // 打开高速模式方便自动化推进
+  await evaluate(`document.getElementById('sw-fast').click()`);
+
+  // 验证中央点差切换
+  await evaluate(`document.querySelector('.th-center').click()`);
+  assert.ok(await evaluate(`/位/.test(document.querySelector('.th-center').textContent)`));
+  await evaluate(`document.querySelector('.th-center').click()`);
+  assert.ok(await evaluate(`/[東南西北]/.test(document.querySelector('.th-center').textContent)`));
+
+  // 开始一局全新的东风战，打 2 手后模拟关闭重开（断点续玩）
+  await evaluate(`window.TenhouApp.startNewMatch('east', 'C')`);
+  const waitTurn = async () => {
+    for (let i = 0; i < 120; i++) {
+      const w = await evaluate(`window.TenhouApp.active?.wait?.type || ''`);
+      if (w) return w;
+      await new Promise(r => setTimeout(r, 60));
+    }
+    throw new Error('等待回合超时');
+  };
+  let played = 0;
+  for (let step = 0; step < 30 && played < 2; step++) {
+    const wt = await waitTurn();
+    if (wt === 'zimo' || wt === 'fulou') {
+      await evaluate(`(()=>{
+        const w=TenhouApp.active.wait;
+        const dc=w.legalDapai[w.legalDapai.length-1];
+        const tile=dc.startsWith('z')?({z1:'E',z2:'S',z3:'W',z4:'N',z5:'P',z6:'F',z7:'C'}[dc.slice(0,2)]):(dc[1]==='0'?'5'+dc[0]+'r':dc[1]+dc[0]);
+        TenhouApp.humanDiscard(tile, dc.endsWith('_')?'d':0);
+      })()`);
+      played++;
+    } else if (wt === 'call') {
+      await evaluate(`TenhouApp.humanCallAction('skip')`);
+    } else if (wt === 'round_end') {
+      await evaluate(`TenhouApp.advanceNextKyoku()`);
+    } else break;
+  }
+  assert.equal(played, 2);
+
+  // 检查竖屏 320px/390px/420px 与手动横屏下 14 张手牌无裁切
+  const checkHandBounds = async (label) => {
+    const ok = await evaluate(`(()=>{
+      const board=document.querySelector('.th-board').getBoundingClientRect();
+      const tiles=[...document.querySelectorAll('.th-hand .th-tile')];
+      if(!tiles.length) return {ok:false, msg:'no tiles'};
+      for(const el of tiles){
+        const r=el.getBoundingClientRect();
+        if(r.width<=0||r.left<board.left-1||r.right>board.right+1||r.bottom>board.bottom+1){
+          return {ok:false, msg:JSON.stringify({board,r,count:tiles.length})};
+        }
+      }
+      return {ok:true, count:tiles.length};
+    })()`);
+    assert.ok(ok.ok, `${label} 手牌越界: ${ok.msg}`);
+  };
+  for (const [w, h] of [[320, 568], [390, 844], [420, 800]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, mobile: true, deviceScaleFactor: 1 });
+    await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
+    await checkHandBounds(`${w}x${h}`);
+  }
+  await evaluate(`document.getElementById('btn-landscape').click()`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 320, mobile: true, deviceScaleFactor: 1 });
+  await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
+  await checkHandBounds('844x320 landscape');
+  await evaluate(`document.getElementById('btn-landscape').click()`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
+
+  // 记录离开前的局状态，刷新页面验证断点恢复
+  const snapBefore = await evaluate(`(()=>{
+    const S=TenhouApp.active, m=S.game._model;
+    return {
+      id:S.id, zf:m.zhuangfeng, js:m.jushu, defen:[...m.defen],
+      replies:S.stepReplies.length, decisions:S.decisions.length,
+      rivers:m.he.map(h=>h._pai.length)
+    };
+  })()`);
+  await send('Page.reload');
+  for (let i = 0; i < 100; i++) {
+    if (await evaluate(`!!window.TenhouApp?.active?.game`)) break;
+    await new Promise(r => setTimeout(r, 60));
+  }
+  const snapAfter = await evaluate(`(()=>{
+    const S=TenhouApp.active, m=S.game._model;
+    return {
+      id:S.id, zf:m.zhuangfeng, js:m.jushu, defen:[...m.defen],
+      replies:S.stepReplies.length, decisions:S.decisions.length,
+      rivers:m.he.map(h=>h._pai.length),
+      toast:document.querySelector('.th-toast')?.textContent||''
+    };
+  })()`);
+  assert.equal(snapAfter.id, snapBefore.id);
+  assert.equal(snapAfter.zf, snapBefore.zf);
+  assert.equal(snapAfter.js, snapBefore.js);
+  assert.deepEqual(snapAfter.defen, snapBefore.defen);
+  assert.ok(snapAfter.replies >= snapBefore.replies);
+  assert.ok(snapAfter.decisions >= snapBefore.decisions);
+  assert.ok(snapAfter.toast.includes('再開'), '未显示断点恢复提示: ' + snapAfter.toast);
+
+  // 快速打完当前东风战至终局
+  for (let loop = 0; loop < 600; loop++) {
+    const wt = await waitTurn();
+    if (wt === 'match_end') break;
+    if (wt === 'round_end') {
+      await evaluate(`TenhouApp.advanceNextKyoku()`);
+    } else if (wt === 'call') {
+      await evaluate(`TenhouApp.active.wait.canRon?TenhouApp.humanCallAction('ron'):TenhouApp.humanCallAction('skip')`);
+    } else if (wt === 'zimo' || wt === 'fulou') {
+      await evaluate(`(()=>{
+        const w=TenhouApp.active.wait;
+        if(w.canTsumo){TenhouApp.humanZimoAction('tsumo');return}
+        const dc=w.legalDapai[w.legalDapai.length-1];
+        const tile=dc.startsWith('z')?({z1:'E',z2:'S',z3:'W',z4:'N',z5:'P',z6:'F',z7:'C'}[dc.slice(0,2)]):(dc[1]==='0'?'5'+dc[0]+'r':dc[1]+dc[0]);
+        TenhouApp.humanDiscard(tile, dc.endsWith('_')?'d':0);
+      })()`);
+    }
+  }
+  const doneCheck = await evaluate(`({
+    activeCleared: !localStorage.getItem('mj-tenhou-active-v1'),
+    matches: TenhouApp.stats.all.matches,
+    eastMatches: TenhouApp.stats.east.matches,
+    histLen: TenhouApp.history.length,
+    modalText: document.getElementById('th-modal-box')?.textContent || ''
+  })`);
+  assert.equal(doneCheck.activeCleared, true, '终局后未清除断点存档');
+  assert.equal(doneCheck.matches, 1);
+  assert.equal(doneCheck.eastMatches, 1);
+  assert.equal(doneCheck.histLen, 1);
+  assert.ok(doneCheck.modalText.includes('終局'), '未弹出终局结算框');
+
+  // 给历史对局注入模拟 Miai 评分并验证复盘一致率、概率柱、下一恶手和暗手明暗切换
+  const reviewOk = await evaluate(`(()=>{
+    const h=TenhouApp.history[0];
+    const k=h.kyokus[0];
+    let matched=0, blunders=0;
+    k.decisions.forEach((d, i)=>{
+      const isOk=(i%2===0);
+      if(isOk) matched++; else blunders++;
+      const bestKey=isOk?d.chosenKey:(d.phase==='call'?'pon:P,P':'d:9s');
+      d.miai={
+        bot:'C', bestKey, bestTxt:isOk?d.chosenTxt:'打9索',
+        bestProb:isOk?0.8:0.75, bestPt:0.5,
+        chosenProb:isOk?0.8:0.01, chosenPt:isOk?0.5:0.1,
+        ptLoss:isOk?0:0.4, isMatch:isOk, isClose:isOk, isBlunder:!isOk, dealProb:0.02,
+        top:[
+          {key:bestKey,type:d.phase==='call'?'pon':'dahai',pai:d.chosenTile||'9s',txt:isOk?d.chosenTxt:'打9索',prob:isOk?0.8:0.75,pt:0.5,deal:0.02},
+          ...(!isOk?[{key:d.chosenKey,type:d.phase==='call'?'none':'dahai',pai:d.chosenTile||'1m',txt:d.chosenTxt,prob:0.01,pt:0.1,deal:0.05}]:[])
+        ]
+      };
+    });
+    TenhouApp.enterReview(h, 0, 0);
+    const meta=document.getElementById('rv-meta').textContent;
+    const hasBars=document.querySelectorAll('.th-pbar,.th-act.rv-best,.th-act.rv-pick-ok,.th-act.rv-pick-bad').length>0;
+    document.getElementById('rv-blunder').click();
+    const afterJumpPos=document.getElementById('rv-pos').textContent;
+    document.getElementById('rv-hands').click();
+    const openTiles=document.querySelectorAll('.th-opp .th-tile:not(.back)').length;
+    return {meta, hasBars, afterJumpPos, openTiles, matched, blunders, total:k.decisions.length};
+  })()`);
+  assert.ok(reviewOk.meta.includes('一致率'), '复盘栏未显示一致率: ' + reviewOk.meta);
+  assert.ok(reviewOk.meta.includes('Rating'), '复盘栏未显示 Rating: ' + reviewOk.meta);
+  assert.ok(reviewOk.hasBars, '复盘模式未显示概率柱或动作角标');
+  assert.ok(reviewOk.openTiles >= 20, '切换明牌后未摊开三家暗手: ' + reviewOk.openTiles);
+  assert.deepEqual(errors, [], '存在控制台报错: ' + errors.join(' | '));
+});
+
+test('天凤页面：断网离线加载并继续对局', { timeout: 45000 }, async t => {
+  let online = true;
+  const { base, send, evaluate, errors } = await openPage(t, (req, res, respond) => {
+    if (!online) { req.socket.destroy(); return true; }
+    return false;
+  });
+  await send('Page.navigate', { url: base + '/tenhou.html' });
+  for (let i = 0; i < 120; i++) {
+    const ready = await evaluate(`(async()=>!!navigator.serviceWorker?.controller && (await caches.keys()).length>0 && !!window.TenhouApp?.active?.game)()`);
+    if (ready) break;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const activeId = await evaluate(`window.TenhouApp.active.id`);
+  assert.ok(activeId);
+
+  // 切断网络后重载 /tenhou.html
+  online = false;
+  await send('Page.reload');
+  for (let i = 0; i < 120; i++) {
+    try {
+      const ok = await evaluate(`document.readyState==='complete' && !!window.TenhouApp?.active?.game`);
+      if (ok) break;
+    } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  const restoredId = await evaluate(`window.TenhouApp.active.id`);
+  assert.equal(restoredId, activeId, '断网重载后未恢复原对局');
+  assert.ok(await evaluate(`document.querySelectorAll('.th-hand .th-tile').length>=10`));
+  assert.deepEqual(errors, [], '离线模式存在报错: ' + errors.join(' | '));
+});

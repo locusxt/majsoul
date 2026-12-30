@@ -89,13 +89,13 @@ button,a{font:inherit;color:inherit}
   display:flex;align-items:center;gap:4px;flex-wrap:nowrap;
 }
 .th-status{
-  position:absolute;left:8px;top:32px;z-index:14;
+  position:absolute;left:8px;top:30px;z-index:14;
   max-width:min(26cqw, 220px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   font-size:10px;line-height:1.3;color:rgba(202,222,232,.78);
-  background:rgba(6,13,19,.46);padding:2px 6px;border-radius:2px;
+  background:rgba(6,13,19,.46);padding:1px 6px;border-radius:2px;
   pointer-events:none;
 }
-.th-main:has(.th-review-bar:not([hidden])) .th-status{top:32px;left:8px}
+.th-main:has(.th-review-bar:not([hidden])) .th-status{top:30px;left:8px}
 
 /* 全屏 2D 天凤牌桌（对手贴边、牌河放大、默认横宽同时适配旋转横屏） */
 .th-board{
@@ -103,29 +103,33 @@ button,a{font:inherit;color:inherit}
   container-type:size;user-select:none;-webkit-user-select:none;touch-action:manipulation;
   background:radial-gradient(ellipse at 50% 44%, var(--felt-hi) 0%, var(--felt) 62%, var(--felt-lo) 100%);
   --u:min(1cqw, 1cqh);
-  --cy:44.5cqh;
-  --cs:calc(var(--u) * 28.0);
-  --rw:calc(var(--u) * 4.60);
+  --cy:45.8cqh;
+  --cs:calc(var(--u) * 27.2);
+  --rw:calc(var(--u) * 4.48);
   --rh:calc(var(--rw) * 1.34);
-  --bw:calc(var(--u) * 3.55);
-  --mw:calc(var(--u) * 3.30);
-  --hw:min(4.80cqw, 11.4cqh);
+  --bw:calc(var(--u) * 4.75);
+  --mw:calc(var(--u) * 4.35);
+  --hw:min(4.75cqw, 11.0cqh);
   --hh:calc(var(--hw) * 1.34);
-  --opp-top:max(5px, calc(var(--u) * 1.2));
+  --opp-top:max(4px, calc(var(--u) * 1.0));
   --opp-side:max(8px, 1.4cqw);
+  --opp-cy:50.5cqh;
 }
 .th-board.reviewing{
-  --cy:43.8cqh;
-  --cs:calc(var(--u) * 26.6);
-  --rw:calc(var(--u) * 4.25);
-  --bw:calc(var(--u) * 3.30);
-  --mw:calc(var(--u) * 3.05);
-  --hw:min(4.60cqw, 10.4cqh);
+  --cy:45.2cqh;
+  --cs:calc(var(--u) * 25.4);
+  --rw:calc(var(--u) * 4.12);
+  --bw:calc(var(--u) * 4.55);
+  --mw:calc(var(--u) * 4.15);
+  --hw:min(4.55cqw, 10.2cqh);
+  --opp-cy:52.5cqh;
 }
 .th-board.reviewing .th-self{bottom:max(14px, calc(var(--u) * 2.2))}
 
 @container (max-width: 720px) and (aspect-ratio >= 1.05){
-  .th-hud-tr .th-btn{padding:2px 6px;font-size:10.5px;min-height:23px}
+  .th-hud-tr .th-btn{padding:2px 5px;font-size:10px;min-height:22px}
+  .th-hud-tl .th-rule,.th-hud-tl .th-ai-pill{font-size:10px;padding:1px 5px}
+  .th-sw{padding:1.5px 5px;font-size:10px;gap:4px}
 }
 
 /* 牌面（扁平象牙白树脂厚度 + 天凤琥珀棕背配白边） */
@@ -243,8 +247,8 @@ button,a{font:inherit;color:inherit}
   transform-origin:50% 100%;
 }
 .th-opp.s2{left:50%;top:var(--opp-top);transform:translate(-50%,-100%) rotate(180deg)}
-.th-opp.s3{left:var(--opp-side);top:var(--cy);transform:translate(-50%,-100%) rotate(90deg)}
-.th-opp.s1{left:calc(100% - var(--opp-side));top:var(--cy);transform:translate(-50%,-100%) rotate(-90deg)}
+.th-opp.s3{left:var(--opp-side);top:var(--opp-cy);transform:translate(-50%,-100%) rotate(90deg)}
+.th-opp.s1{left:calc(100% - var(--opp-side));top:var(--opp-cy);transform:translate(-50%,-100%) rotate(-90deg)}
 .th-opp .bks{display:flex;align-items:flex-end;gap:max(1px, calc(var(--u) * .14))}
 .th-opp .draw-gap{display:inline-block;width:calc(var(--bw) * .25);flex:none}
 .th-tile.draw-ph{visibility:hidden;pointer-events:none}
@@ -260,7 +264,7 @@ button,a{font:inherit;color:inherit}
 /* 自家手牌（固定左起点 + 固定 14 张摸牌占位槽，摸出牌绝不左右平移） */
 .th-self{
   position:absolute;
-  left:max(84px, calc(50% - var(--hw) * 7.16));
+  left:max(calc(var(--opp-side) + var(--bw) * 1.45 + 88px), calc(50% - var(--hw) * 7.16));
   right:max(8px, calc(var(--u) * 1.5));
   bottom:max(5px, calc(var(--u) * 1.1));
   display:flex;align-items:flex-end;justify-content:space-between;gap:calc(var(--u) * 1.0);
@@ -274,7 +278,7 @@ button,a{font:inherit;color:inherit}
 .th-hand button.th-tile.riichi-hint{box-shadow:0 0 0 2px #f2c85b, 0 max(1.5px, calc(var(--w) * .07)) 0 var(--tile-side)}
 .th-hand button.th-tile.call-hint{outline:2px solid var(--cyan);outline-offset:-1px}
 .th-hand button.th-tile.dim{opacity:.42;cursor:not-allowed}
-.th-mymelds{display:flex;align-items:flex-end;gap:calc(var(--u) * .55);pointer-events:auto}
+.th-mymelds{--mw:calc(var(--hw) * .78);display:flex;align-items:flex-end;gap:calc(var(--u) * .55);pointer-events:auto}
 
 /* 复盘手牌 Miai 概率柱 */
 .th-hslot{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-end}
@@ -332,7 +336,7 @@ button,a{font:inherit;color:inherit}
 
 /* 左下天凤式小方灯开关（不吃碰等放左侧） */
 .th-switches{
-  position:absolute;left:8px;right:auto;bottom:8px;
+  position:absolute;left:calc(var(--opp-side) + var(--bw) * 1.45 + 6px);right:auto;bottom:6px;
   display:flex;flex-direction:column;align-items:stretch;gap:3px;z-index:10;
   width:auto;
 }
@@ -523,21 +527,24 @@ button,a{font:inherit;color:inherit}
   .th-status{left:6px;bottom:auto;top:64px;max-width:calc(100% - 12px)}
   .th-board{
     --cy:49cqh;
-    --cs:calc(var(--u) * 32.0);
-    --rw:calc(var(--u) * 5.25);
-    --bw:calc(var(--u) * 3.80);
-    --mw:calc(var(--u) * 3.50);
+    --cs:calc(var(--u) * 30.6);
+    --rw:calc(var(--u) * 5.00);
+    --bw:calc(var(--u) * 4.80);
+    --mw:calc(var(--u) * 4.35);
     --hw:min(6.15cqw, 8.0cqh);
     --opp-top:max(84px, 13.5cqh);
-    --opp-side:4px;
+    --opp-side:3px;
+    --opp-cy:49cqh;
   }
   .th-board.reviewing{
     --cy:49.5cqh;
-    --cs:calc(var(--u) * 30.0);
-    --rw:calc(var(--u) * 4.90);
-    --bw:calc(var(--u) * 3.55);
+    --cs:calc(var(--u) * 28.8);
+    --rw:calc(var(--u) * 4.68);
+    --bw:calc(var(--u) * 4.50);
+    --mw:calc(var(--u) * 4.10);
     --hw:min(5.75cqw, 6.8cqh);
     --opp-top:78px;
+    --opp-cy:49.5cqh;
   }
   .th-self{left:max(6px, calc(50% - var(--hw) * 7.18));right:6px}
   .th-board.reviewing .th-self{bottom:16px}

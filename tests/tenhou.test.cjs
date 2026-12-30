@@ -156,7 +156,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.equal(pCheck.profile.pt, 0, '初始pt应为0');
   assert.equal(pCheck.profile.rate, 1500, '初始R值应为1500');
   assert.equal(pCheck.profile.matches, 0, '初始场数应为0');
-  assert.equal(pCheck.rule, '四般南', '初始左上角应显示四般南');
+  assert.equal(pCheck.rule, '四麻东南', '初始左上角应显示四麻东南');
   assert.equal(pCheck.count, 4, '牌桌应显示4名玩家方印');
   assert.equal(pCheck.allStructOk, true, '未满R1800时玩家方印应仅显示段位与昵称两行');
   assert.equal(pCheck.hasBrackets, false, '玩家方印不应包含方括号');
@@ -187,7 +187,40 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     const l3 = T.bestLobbyForProfile({ danIdx:16, rate:2000 });
     // 6) R1800以上显示 .rt 的三行结构检查（特上桌逻辑）
     const rLow = T.calcRateDelta(1, 1500, 0, eq(1400)); // 卓平均R<1500按1500计 -> +30
-    return { p1, d1, p2, d2, p3, d3, p4, d4, l0, l1, l2, l3, rLow };
+    // 7) Miai 受控温度曲线与护栏校验
+    const temps = [0, 8, 9, 12, 13, 15, 16, 20].map(d => T.aiTempConfig(d).temp);
+    const monoOk = temps.every((t, i) => i === 0 || t <= temps[i - 1]) && T.aiTempConfig(16).temp === 0 && T.aiTempConfig(20).temp === 0;
+    const blunderRes = {
+      acted: true,
+      reply: { type: 'dahai', pai: '9s' },
+      top_k: [
+        { mjai: { type: 'dahai', pai: '9s' }, logit: 5.0, prob: 0.78 },
+        { mjai: { type: 'dahai', pai: '1m' }, logit: 3.4, prob: 0.16 },
+        { mjai: { type: 'dahai', pai: '2m' }, logit: 2.2, prob: 0.05 },
+        { mjai: { type: 'dahai', pai: 'C' }, logit: -4.0, prob: 0.0001 }
+      ]
+    };
+    const horaRes = {
+      acted: true,
+      reply: { type: 'dahai', pai: '9s' },
+      top_k: [
+        { mjai: { type: 'dahai', pai: '9s' }, logit: 1.0, prob: 0.48 },
+        { mjai: { type: 'hora' }, logit: 0.95, prob: 0.46 }
+      ]
+    };
+    let s = 1234567;
+    const rng = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
+    let blunders = 0, argmaxMatches = 0, horaHits = 0, lowDiffs = 0;
+    for (let i = 0; i < 200; i++) {
+      const a0 = T.pickMiaiCandidate(blunderRes, 0, rng);
+      if (a0?.pai === 'C') blunders++;
+      if (a0?.pai !== '9s') lowDiffs++;
+      const a17 = T.pickMiaiCandidate(blunderRes, 17, rng);
+      if (a17?.pai === '9s') argmaxMatches++;
+      const ah = T.pickMiaiCandidate(horaRes, 0, rng);
+      if (ah?.type === 'hora') horaHits++;
+    }
+    return { p1, d1, p2, d2, p3, d3, p4, d4, l0, l1, l2, l3, rLow, temps, monoOk, blunders, argmaxMatches, horaHits, lowDiffs };
   })()`);
   assert.equal(ruleCheck.p1.danIdx, 1); assert.equal(ruleCheck.p1.pt, 0); assert.equal(ruleCheck.d1.ptDelta, 30); assert.equal(ruleCheck.d1.rateDelta, 30);
   assert.equal(ruleCheck.p2.danIdx, 10); assert.equal(ruleCheck.p2.pt, 200); assert.equal(ruleCheck.d2.ptDelta, 60); assert.equal(ruleCheck.d2.promoted, true);
@@ -195,12 +228,20 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.equal(ruleCheck.p4.danIdx, 9); assert.equal(ruleCheck.p4.pt, 0); assert.equal(ruleCheck.d4.ptDelta, -30); assert.equal(ruleCheck.d4.demoted, false);
   assert.equal(ruleCheck.l0, 'ippan'); assert.equal(ruleCheck.l1, 'joukyu'); assert.equal(ruleCheck.l2, 'tokujou'); assert.equal(ruleCheck.l3, 'houou');
   assert.equal(ruleCheck.rLow, 30, '卓平均R未满1500应按1500计');
+  assert.equal(ruleCheck.monoOk, true, 'AI 温度曲线应随段位单调不增且七段及以上为0: ' + JSON.stringify(ruleCheck.temps));
+  assert.equal(ruleCheck.blunders, 0, '低段 AI 温度采样不应选出离谱恶手');
+  assert.ok(ruleCheck.lowDiffs > 0, '低段 AI 温度采样应具备适度波动');
+  assert.equal(ruleCheck.argmaxMatches, 200, '七段及以上 AI 必须 100% 走 argmax');
+  assert.equal(ruleCheck.horaHits, 200, '有明显和牌候选时绝不应漏和');
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
   assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
   assert.equal(await evaluate(`!!document.querySelector('a[href="./"]')`), false, '不应保留错题本跳转链接');
   assert.ok(await evaluate(`!/[ぁ-んァ-ヶ]/.test(document.body.innerText)`), '界面存在日文假名残留');
 
-  // 确认未完赛时「复盘」与「战绩」打开的是完全不同的独立弹窗
+  // 确认未完赛时「复盘」与「战绩」打开的是完全不同的独立弹窗，且「新对局」不显式暴露段位桌别
+  await evaluate(`document.getElementById('btn-new').click()`);
+  assert.equal(await evaluate(`document.getElementById('th-modal-box').textContent.includes('段位桌别')`), false, '新对局不应显式提供段位桌别选择');
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
   await evaluate(`document.getElementById('btn-review').click()`);
   assert.equal(await evaluate(`document.getElementById('th-modal-box').dataset.kind`), 'replays');
   assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('牌谱复盘')`));
@@ -289,6 +330,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   }
   assert.equal(played, 2);
   assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-river .th-tile.rv');return t&&t.getBoundingClientRect().width>=30})()`), '1280x720 牌河单张宽度未放大至 >=30px');
+  assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-opp .th-tile.om');return t&&t.getBoundingClientRect().width>=32})()`), '1280x720 对手牌宽度未放大至 >=32px');
 
   // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关绝不拉成横条
   const checkLayout = async (label, expectColSwitches) => {
@@ -444,7 +486,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.ptDelta === 'number', '缺少段位PT结算');
   assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.rateDelta === 'number', '缺少R值变动结算');
   assert.ok(doneCheck.hist0.players?.length === 4 && doneCheck.hist0.players[0].name === 'Yuzu', '历史对局缺少4名玩家信息');
-  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('一般桌') && doneCheck.modalText.includes('R变动'), '终局结算框缺少玩家/桌别/R变动');
+  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('R变动') && !doneCheck.modalText.includes('一般桌'), '终局结算框应显示玩家/R变动且不显式展示一般桌');
   assert.ok(!/Miai-\d/.test(doneCheck.modalText), '终局结算框不应出现 Miai-1/2/3');
   assert.ok(!/\[[级段新人天凤]/.test(doneCheck.modalText), '终局结算框不应残留 [段位] 方括号');
   await evaluate(`document.getElementById('btn-stats').click()`);

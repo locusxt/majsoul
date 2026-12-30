@@ -487,7 +487,70 @@
     if (ev.type === 'chi') return `吃${tname(ev.pai)}(${(ev.consumed || []).map(tname).join('')})`;
     return ev.type;
   }
-  function mjaiActionToKobaReply(res, g, l) {
+  function aiTempConfig(danIdx = 16) {
+    const d = Math.max(0, Math.min(20, Math.floor(Number(danIdx) || 0)));
+    if (d >= 16) return { temp: 0, maxDrop: 0, minProb: 1, maxCands: 1 };
+    if (d >= 13) return { temp: 0.85, maxDrop: 2.5, minProb: 0.03, maxCands: 3 };
+    if (d >= 9) return { temp: 1.30, maxDrop: 3.5, minProb: 0.015, maxCands: 4 };
+    return { temp: Number((1.85 - d * 0.03).toFixed(2)), maxDrop: 4.4, minProb: 0.008, maxCands: 5 };
+  }
+  function pickMiaiCandidate(res, danIdx = 16, rng = Math.random) {
+    if (!res?.acted) return null;
+    const rawBest = res.reply?.type === 'reach' && res.top_k?.[0]?.mjai
+      ? res.top_k[0].mjai
+      : (res.reply || res.top_k?.[0]?.mjai || null);
+    const cfg = aiTempConfig(danIdx);
+    const top = Array.isArray(res.top_k) ? res.top_k : [];
+    if (cfg.temp <= 0 || !top.length) return rawBest;
+
+    // 永远不错过明显和牌（避免低段 AI 离谱放过自摸/荣和）
+    if (rawBest?.type === 'hora') return rawBest;
+    const horaCand = top.find(c => c?.mjai?.type === 'hora' && (c.prob ?? 0) >= 0.45);
+    if (horaCand) return horaCand.mjai;
+
+    // 按动作语义去重，保留每种动作最高 logit 与合并概率
+    const byKey = new Map();
+    for (const c of top) {
+      const ev = c?.mjai;
+      if (!ev || ev.type === 'reach') continue;
+      const key = mjaiActionKey(ev);
+      const prev = byKey.get(key);
+      const logit = Number.isFinite(c.logit) ? c.logit : -Infinity;
+      const prob = Number.isFinite(c.prob) ? c.prob : 0;
+      if (!prev) {
+        byKey.set(key, { mjai: ev, logit, prob });
+      } else {
+        if (logit > prev.logit) { prev.logit = logit; prev.mjai = ev; }
+        prev.prob += prob;
+      }
+    }
+    const cands = [...byKey.values()].sort((a, b) => (b.logit - a.logit) || (b.prob - a.prob));
+    if (!cands.length) return rawBest;
+    const best = cands[0];
+    if (cands.length === 1 || !Number.isFinite(best.logit)) return best.mjai;
+
+    // 副露/跳过决策收紧阈值，防止低段 AI 乱碰乱吃成无役牌
+    const isCallDecision = cands.some(c => c.mjai.type === 'none' || c.mjai.type === 'chi' || c.mjai.type === 'pon' || c.mjai.type === 'daiminkan');
+    const allowDrop = isCallDecision ? cfg.maxDrop * 0.68 : cfg.maxDrop;
+    const minP = isCallDecision ? Math.max(cfg.minProb, 0.025) : cfg.minProb;
+
+    const pool = cands
+      .filter((c, i) => i === 0 || (best.logit - c.logit <= allowDrop && c.prob >= minP))
+      .slice(0, cfg.maxCands);
+    if (pool.length <= 1) return best.mjai;
+
+    const weights = pool.map(c => Math.exp((c.logit - best.logit) / cfg.temp));
+    let sum = 0;
+    for (const w of weights) sum += w;
+    if (!(sum > 0) || !Number.isFinite(sum)) return best.mjai;
+    let r = (typeof rng === 'function' ? rng() : Math.random()) * sum;
+    for (let i = 0; i < pool.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return pool[i].mjai;
+    }
+    return pool[pool.length - 1].mjai;
+  }
+  function mjaiActionToKobaReply(res, g, l, danIdx = 16) {
     if (!res || !res.acted) return {};
     const m = g._model, actorPid = m.player_id[l];
     const st = g._status, isZimo = (st === 'zimo' || st === 'gangzimo');
@@ -517,7 +580,7 @@
       if (ev.type === 'ankan' || ev.type === 'kakan') { const mc = matchKobaMeld(ev, g.get_gang_mianzi() || [], actorPid, m); return mc ? { gang: mc } : {}; }
       return {};
     };
-    let ev = res.reply;
+    let ev = pickMiaiCandidate(res, danIdx) || res.reply;
     if (ev?.type === 'reach' && res.top_k?.[0]?.mjai) ev = res.top_k[0].mjai;
     let rep = mapEv(ev);
     if (!Object.keys(rep).length && (isZimo || (st === 'fulou' && !g._gang))) {
@@ -792,7 +855,7 @@
     if (miaiRuntime.status === 'ready') {
       el.className = 'th-ai-pill ready';
       el.textContent = `Miai·${bInfo.short} (${miaiRuntime.backend === 'webgpu' ? 'GPU' : 'WASM'})`;
-      el.title = `Miai v2613 就绪 · ${bInfo.label}（${bInfo.desc}）· OPFS 已缓存`;
+      el.title = `Miai v2613 就绪 · ${bInfo.label}（${bInfo.desc}）· 对手强度随段位自适应 · OPFS 已缓存`;
     } else if (miaiRuntime.status === 'loading') {
       el.className = 'th-ai-pill loading';
       el.textContent = `Miai ${miaiRuntime.progress}%`;
@@ -809,9 +872,8 @@
     const rEl = $('th-rule');
     if (rEl) {
       const mMode = activeRun?.mode || prefs.mode;
-      const mLob = TENHOU_LOBBIES[activeRun?.lobby] || TENHOU_LOBBIES[bestLobbyForProfile(stats.profile)];
-      rEl.textContent = `四${mLob.short}${mMode === 'east' ? '东' : '南'}`;
-      rEl.title = `四麻 ${mLob.name} ${mMode === 'east' ? '东风战' : '东南战'}`;
+      rEl.textContent = `四麻${mMode === 'east' ? '东风' : '东南'}`;
+      rEl.title = `四麻 ${mMode === 'east' ? '东风战' : '东南战'}（按段位自动匹配对手）`;
     }
   }
 
@@ -1518,7 +1580,7 @@
             if (ok) {
               const out = await stepMiaiSeat(S, aiPid, false);
               if (stale()) return;
-              rep = mjaiActionToKobaReply(out?.raw, g, aiL);
+              rep = mjaiActionToKobaReply(out?.raw, g, aiL, getPlayerInfo(S.players, aiPid, S.lobby).danIdx);
               g._reply[aiPid] = rep;
             }
           }
@@ -1543,7 +1605,7 @@
             if (ok) {
               const out = await stepMiaiSeat(S, aiPid, false);
               if (stale()) return;
-              g._reply[aiPid] = mjaiActionToKobaReply(out?.raw, g, aiL);
+              g._reply[aiPid] = mjaiActionToKobaReply(out?.raw, g, aiL, getPlayerInfo(S.players, aiPid, S.lobby).danIdx);
             }
           }
           await pauseMs(aiStepDelay());
@@ -1566,7 +1628,7 @@
               if (ok) {
                 const out = await stepMiaiSeat(S, pid, false);
                 if (stale()) return;
-                g._reply[pid] = mjaiActionToKobaReply(out?.raw, g, l);
+                g._reply[pid] = mjaiActionToKobaReply(out?.raw, g, l, getPlayerInfo(S.players, pid, S.lobby).danIdx);
               }
             }
           }
@@ -1612,7 +1674,7 @@
               if (ok) {
                 const out = await stepMiaiSeat(S, pid, false);
                 if (stale()) return;
-                g._reply[pid] = mjaiActionToKobaReply(out?.raw, g, l);
+                g._reply[pid] = mjaiActionToKobaReply(out?.raw, g, l, getPlayerInfo(S.players, pid, S.lobby).danIdx);
               }
             }
           }
@@ -2649,16 +2711,13 @@
     const pf = stats.profile || defaultProfile();
     let pickMode = prefs.mode;
     let pickBot = prefs.bot;
-    let pickLobby = bestLobbyForProfile(pf);
+    const autoLobby = bestLobbyForProfile(pf);
     openModal('new', box => {
       const head = h('div', 'th-m-head');
       head.append(h('span', 'th-m-title', '新对局'));
       const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
-      const lRow = h('div', 'th-opt-row');
-      lRow.append(h('span', 'th-opt-label', '段位桌别'));
-      const lBtns = h('div', 'th-opt-btns');
       const mRow = h('div', 'th-opt-row');
       mRow.append(h('span', 'th-opt-label', '对局场数'));
       const mBtns = h('div', 'th-opt-btns');
@@ -2668,17 +2727,6 @@
       const infoNote = h('p', 'th-note', '');
 
       const renderOptBtns = () => {
-        lBtns.replaceChildren();
-        LOBBY_ORDER.forEach(id => {
-          const lob = TENHOU_LOBBIES[id];
-          const ok = lob.canEnter(pf);
-          const b = h('button', 'th-btn', ok ? lob.name : `${lob.name}（${lob.reqText}）`);
-          b.type = 'button';
-          b.disabled = !ok;
-          b.setAttribute('aria-pressed', String(pickLobby === id));
-          b.onclick = () => { pickLobby = id; renderOptBtns(); };
-          lBtns.append(b);
-        });
         mBtns.replaceChildren();
         [['east', '四麻 东风战'], ['south', '四麻 东南战（半庄）']].forEach(([v, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
@@ -2693,16 +2741,15 @@
           b.onclick = () => { pickBot = k; renderOptBtns(); };
           bBtns.append(b);
         });
-        const curLob = TENHOU_LOBBIES[pickLobby] || TENHOU_LOBBIES.ippan;
-        const pts = [0, 1, 2, 3].map(r => calcDanDelta(pickMode, pickLobby, r + 1, pf.danIdx));
+        const pts = [0, 1, 2, 3].map(r => calcDanDelta(pickMode, autoLobby, r + 1, pf.danIdx));
         const need = danNeedPt(pf.danIdx);
         const ptStr = need > 0 ? `${pf.pt}/${need}pt` : '满段';
-        infoNote.textContent = `当前：${pf.name} ${danName(pf.danIdx)}（${ptStr} · ${fmtRate(pf.rate)}） · ${curLob.name}pt：1位${fmtSigned(pts[0])} / 2位${fmtSigned(pts[1])} / 3位${fmtSigned(pts[2])} / 4位${fmtSigned(pts[3])}`;
+        infoNote.textContent = `当前：${pf.name} ${danName(pf.danIdx)}（${ptStr} · ${fmtRate(pf.rate)}） · 当前段位 pt：1位${fmtSigned(pts[0])} / 2位${fmtSigned(pts[1])} / 3位${fmtSigned(pts[2])} / 4位${fmtSigned(pts[3])}`;
       };
-      lRow.append(lBtns); mRow.append(mBtns); bRow.append(bBtns);
+      mRow.append(mBtns); bRow.append(bBtns);
       renderOptBtns();
-      box.append(lRow, mRow, bRow, infoNote);
-      box.append(h('p', 'th-note', '按官方天凤规则从新人 0pt / R1500 起步晋级，R1800 起牌桌显示 R 值。同桌三家 AI 均由 Miai 模型驱动（实际棋力接近凤凰高段），所展示段位仅用于模拟对应桌别与 R 值补正。'));
+      box.append(mRow, bRow, infoNote);
+      box.append(h('p', 'th-note', '自动按当前段位与 R 值匹配同级对手并计分（新人 0pt / R1500 起步，R1800 起牌桌显示 R 值）。三家 AI 均由 Miai 驱动，随段位通过受控温度平滑调节棋力；复盘分析始终为满血 Miai。'));
 
       const foot = h('div', 'th-m-foot');
       if (activeRun && !activeRun.ended) {
@@ -2710,7 +2757,7 @@
         foot.append(cont);
       }
       const go = h('button', 'th-btn primary', activeRun && !activeRun.ended ? '放弃并新开一局' : '开始对局');
-      go.type = 'button'; go.onclick = () => startNewMatch(pickMode, pickBot, pickLobby);
+      go.type = 'button'; go.onclick = () => startNewMatch(pickMode, pickBot);
       foot.append(go); box.append(foot);
     });
   }
@@ -2766,7 +2813,7 @@
     const lob = TENHOU_LOBBIES[match.lobby] || TENHOU_LOBBIES.ippan;
     openModal('match_end', box => {
       const head = h('div', 'th-m-head');
-      head.append(h('span', 'th-m-title', `对局结束 · ${lob.name}${match.mode === 'east' ? '东风' : '东南'} 第${match.rank}位`));
+      head.append(h('span', 'th-m-title', `对局结束 · ${match.mode === 'east' ? '东风战' : '东南战'} 第${match.rank}位`));
       const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
@@ -2853,14 +2900,13 @@
         head.append(cls); box.append(head);
 
         const pf = stats.profile || defaultProfile();
-        const curLob = TENHOU_LOBBIES[bestLobbyForProfile(pf)];
         const pfBar = h('div', 'th-profile-bar');
         const pfMain = h('div', 'th-profile-main');
         pfMain.append(
           h('span', 'th-profile-name', pf.name),
           h('span', 'th-profile-dan', danName(pf.danIdx)),
           h('span', 'th-profile-rate', fmtRate(pf.rate)),
-          h('span', 'th-note', `当前桌别：${curLob.name} · ${nextLobbyHint(pf)} · 最高 ${danName(pf.maxDanIdx ?? pf.danIdx)} / ${fmtRate(pf.maxRate ?? pf.rate)}`)
+          h('span', 'th-note', `最高 ${danName(pf.maxDanIdx ?? pf.danIdx)} · ${fmtRate(pf.maxRate ?? pf.rate)}`)
         );
         pfBar.append(pfMain);
         const need = danNeedPt(pf.danIdx);
@@ -2915,7 +2961,7 @@
         addCard(avgLoss != null ? String(fmtRating(avgLoss)) : '—', '平均评分');
         addCard(fmtPct(bk.evalBlunders, bk.evalDecisions), '恶手率');
         box.append(grid);
-        box.append(h('p', 'th-note', '生涯数据按全部已完赛对局永久累计（不含进行中的小局）。段位与 R 值严格按官方天凤规则计算；三家 AI 均由 Miai 模型驱动，所显示段位为拟真同桌档案。'));
+        box.append(h('p', 'th-note', '生涯数据按全部已完赛对局永久累计（不含进行中的小局）。段位与 R 值自动按当前段位对应规则计算；三家 AI 均由 Miai 驱动并随段位通过受控温度调节棋力。'));
 
         const foot = h('div', 'th-m-foot');
         const exp = h('button', 'th-btn', '导出数据 JSON'); exp.type = 'button';
@@ -3039,6 +3085,7 @@
     advanceNextKyoku, saveActiveState, computeMatchReviewStats, analyzeMatchWithMiai,
     openStatsModal, openNewMatchModal, openSettingsModal, openReplaysModal, jumpNextBlunder, renderAll,
     calcDanDelta, calcRateDelta, applyProfileProgression, bestLobbyForProfile,
+    aiTempConfig, pickMiaiCandidate,
     setFast(on) { prefs.fast = !!on; writeJson(KEYS.prefs, prefs); }
   };
 

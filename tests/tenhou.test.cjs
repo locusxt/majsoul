@@ -142,19 +142,59 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     const p3=bs.find(b=>b.cls.includes('p3'));
     return {
       count:bs.length,
-      allStructOk:bs.every(b=>b.children[0]==='rt'&&b.children[1]==='dan'&&b.children[2]==='nm'),
+      rule:document.getElementById('th-rule')?.textContent||'',
+      profile:{...TenhouApp.profile},
+      allStructOk:bs.every(b=>b.children[0]==='dan'&&b.children[1]==='nm'),
       hasBrackets:bs.some(b=>/[\\[\\]]/.test(b.text)),
       p0Text:p0?.text||'',
       all:bs.map(b=>b.text).join('|'),
       quadrantsOk:!!(p0&&p1&&p2&&p3 && p0.dx>0&&p0.dy>0 && p1.dx>0&&p1.dy<0 && p2.dx<0&&p2.dy<0 && p3.dx<0&&p3.dy>0)
     };
   })()`);
+  assert.equal(pCheck.profile.name, 'Yuzu');
+  assert.equal(pCheck.profile.danIdx, 0, '初始段位应从新人(0)起步');
+  assert.equal(pCheck.profile.pt, 0, '初始pt应为0');
+  assert.equal(pCheck.profile.rate, 1500, '初始R值应为1500');
+  assert.equal(pCheck.profile.matches, 0, '初始场数应为0');
+  assert.equal(pCheck.rule, '四般南', '初始左上角应显示四般南');
   assert.equal(pCheck.count, 4, '牌桌应显示4名玩家方印');
-  assert.equal(pCheck.allStructOk, true, '玩家方印应按上R值/中段位/下昵称三行排列');
+  assert.equal(pCheck.allStructOk, true, '未满R1800时玩家方印应仅显示段位与昵称两行');
   assert.equal(pCheck.hasBrackets, false, '玩家方印不应包含方括号');
   assert.equal(pCheck.quadrantsOk, true, '四家方印未处于天凤原版逆时针四角象限(p0右下/p1右上/p2左上/p3左下)');
-  assert.ok(pCheck.p0Text.includes('Yuzu') && /[级段]|新人|天凤/.test(pCheck.p0Text) && /R\d{4}/.test(pCheck.p0Text), '自家方印缺少 Yuzu/段位/R值: ' + pCheck.p0Text);
+  assert.ok(pCheck.p0Text.includes('Yuzu') && pCheck.p0Text.includes('新人') && !/R\d{4}/.test(pCheck.p0Text), '未满R1800时自家方印不应显示R值: ' + pCheck.p0Text);
   assert.ok(!/Miai-\d/.test(pCheck.all), '不应出现旧 Miai-1/2/3 编号: ' + pCheck.all);
+
+  // 直接校验官方天凤晋级/降级、四级桌别准入与 R 值公式边界
+  const ruleCheck = await evaluate(`(()=>{
+    const T = window.TenhouApp;
+    const eq = (rate) => [{rate},{rate},{rate},{rate}];
+    // 1) 新人(0pt, R1500) 一般桌东南1位 (+30pt) -> 9级(0/20pt), R+30
+    const p1 = { name:'Yuzu', danIdx:0, pt:0, rate:1500, matches:0, maxDanIdx:0, maxRate:1500 };
+    const d1 = T.applyProfileProgression(p1, 'south', 'ippan', 1, eq(1500));
+    // 2) 1级(90pt) 上级桌东南1位 (+60pt) -> 初段(200/400pt)
+    const p2 = { name:'Yuzu', danIdx:9, pt:90, rate:1650, matches:50, maxDanIdx:9, maxRate:1650 };
+    const d2 = T.applyProfileProgression(p2, 'south', 'joukyu', 1, eq(1650));
+    // 3) 初段(10pt) 上级桌东南4位 (-45pt) -> 降回1级(0/100pt)
+    const p3 = { name:'Yuzu', danIdx:10, pt:10, rate:1650, matches:50, maxDanIdx:10, maxRate:1650 };
+    const d3 = T.applyProfileProgression(p3, 'south', 'joukyu', 4, eq(1650));
+    // 4) 1级(10pt) 上级桌东南4位 (-30pt) -> 保底1级(0/100pt)不降级
+    const p4 = { name:'Yuzu', danIdx:9, pt:10, rate:1650, matches:50, maxDanIdx:9, maxRate:1650 };
+    const d4 = T.applyProfileProgression(p4, 'south', 'joukyu', 4, eq(1650));
+    // 5) 桌别解锁判断
+    const l0 = T.bestLobbyForProfile({ danIdx:0, rate:1500 });
+    const l1 = T.bestLobbyForProfile({ danIdx:9, rate:1500 });
+    const l2 = T.bestLobbyForProfile({ danIdx:13, rate:1800 });
+    const l3 = T.bestLobbyForProfile({ danIdx:16, rate:2000 });
+    // 6) R1800以上显示 .rt 的三行结构检查（特上桌逻辑）
+    const rLow = T.calcRateDelta(1, 1500, 0, eq(1400)); // 卓平均R<1500按1500计 -> +30
+    return { p1, d1, p2, d2, p3, d3, p4, d4, l0, l1, l2, l3, rLow };
+  })()`);
+  assert.equal(ruleCheck.p1.danIdx, 1); assert.equal(ruleCheck.p1.pt, 0); assert.equal(ruleCheck.d1.ptDelta, 30); assert.equal(ruleCheck.d1.rateDelta, 30);
+  assert.equal(ruleCheck.p2.danIdx, 10); assert.equal(ruleCheck.p2.pt, 200); assert.equal(ruleCheck.d2.ptDelta, 60); assert.equal(ruleCheck.d2.promoted, true);
+  assert.equal(ruleCheck.p3.danIdx, 9); assert.equal(ruleCheck.p3.pt, 0); assert.equal(ruleCheck.d3.ptDelta, -45); assert.equal(ruleCheck.d3.demoted, true);
+  assert.equal(ruleCheck.p4.danIdx, 9); assert.equal(ruleCheck.p4.pt, 0); assert.equal(ruleCheck.d4.ptDelta, -30); assert.equal(ruleCheck.d4.demoted, false);
+  assert.equal(ruleCheck.l0, 'ippan'); assert.equal(ruleCheck.l1, 'joukyu'); assert.equal(ruleCheck.l2, 'tokujou'); assert.equal(ruleCheck.l3, 'houou');
+  assert.equal(ruleCheck.rLow, 30, '卓平均R未满1500应按1500计');
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
   assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
   assert.equal(await evaluate(`!!document.querySelector('a[href="./"]')`), false, '不应保留错题本跳转链接');
@@ -337,10 +377,12 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.equal(doneCheck.eastMatches, 1);
   assert.equal(doneCheck.histLen, 1);
   assert.equal(doneCheck.profile.name, 'Yuzu');
+  assert.equal(doneCheck.profile.matches, 1, '完赛后档案场数应为1');
+  assert.equal(doneCheck.hist0.lobby, 'ippan', '初始对局桌别应记录为ippan');
   assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.ptDelta === 'number', '缺少段位PT结算');
   assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.rateDelta === 'number', '缺少R值变动结算');
   assert.ok(doneCheck.hist0.players?.length === 4 && doneCheck.hist0.players[0].name === 'Yuzu', '历史对局缺少4名玩家信息');
-  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('R变动'), '终局结算框缺少玩家/R变动');
+  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('一般桌') && doneCheck.modalText.includes('R变动'), '终局结算框缺少玩家/桌别/R变动');
   assert.ok(!/Miai-\d/.test(doneCheck.modalText), '终局结算框不应出现 Miai-1/2/3');
   assert.ok(!/\[[级段新人天凤]/.test(doneCheck.modalText), '终局结算框不应残留 [段位] 方括号');
   await evaluate(`document.getElementById('btn-stats').click()`);

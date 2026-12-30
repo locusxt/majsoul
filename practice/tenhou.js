@@ -44,85 +44,182 @@
     './miai/mikiri_v1.wgsl', './miai/mikiri.json'
   ];
 
-  // 天凤段位体系与 16 名拟真 AI 玩家名册
+  // 官方天凤四麻 21 级段级位、四级段位桌别与 R 值体系（对齐 tenhou.net/man/#DAN, #LOBBY, #RATING）
   const DAN_LIST = [
     '新人', '9级', '8级', '7级', '6级', '5级', '4级', '3级', '2级', '1级',
     '初段', '二段', '三段', '四段', '五段', '六段', '七段', '八段', '九段', '十段', '天凤'
   ];
-  const DAN_LOSS_4P = [
-    0, 0, 0, -15, -15, -15, -30, -30, -30, -30,
-    -30, -45, -60, -75, -90, -105, -120, -135, -150, -165, 0
+  const DAN_NEED_PT = [
+    20, 20, 20, 20, 40, 60, 80, 100, 100, 100,
+    400, 800, 1200, 1600, 2000, 2400, 2800, 3200, 3600, 4000, 0
   ];
-  const AI_ROSTER = [
-    { name: '牌河读书人', danIdx: 17, rate: 2162 },
-    { name: '南风知我意', danIdx: 16, rate: 2084 },
-    { name: '清一色研究', danIdx: 15, rate: 2015 },
-    { name: '立直即安牌', danIdx: 16, rate: 2110 },
-    { name: '门清默听派', danIdx: 14, rate: 1948 },
-    { name: '海底摸月', danIdx: 17, rate: 2195 },
-    { name: '断幺九仙人', danIdx: 15, rate: 1986 },
-    { name: '岭上开花', danIdx: 18, rate: 2246 },
-    { name: 'Kaze', danIdx: 16, rate: 2072 },
-    { name: 'Akira', danIdx: 17, rate: 2150 },
-    { name: 'Rin', danIdx: 15, rate: 2028 },
-    { name: 'Sora', danIdx: 18, rate: 2268 },
-    { name: '白发中', danIdx: 14, rate: 1925 },
-    { name: '七对子大师', danIdx: 15, rate: 1994 },
-    { name: '一发入魂', danIdx: 16, rate: 2096 },
-    { name: '东场速攻', danIdx: 14, rate: 1955 }
-  ];
-  const danName = idx => DAN_LIST[Math.max(0, Math.min(DAN_LIST.length - 1, idx | 0))] || '四段';
-  const danNeedPt = idx => idx >= 20 ? 0 : idx >= 10 ? (idx - 9) * 400 : 200;
+  const LOBBY_ORDER = ['ippan', 'joukyu', 'tokujou', 'houou'];
+  const TENHOU_LOBBIES = {
+    ippan: {
+      id: 'ippan', name: '一般桌', short: '般',
+      eastPt: [20, 10, 0], southPt: [30, 15, 0],
+      reqText: '四段且R1800以下',
+      canEnter: pf => !(pf.danIdx >= 13 && pf.rate >= 1800)
+    },
+    joukyu: {
+      id: 'joukyu', name: '上级桌', short: '上',
+      eastPt: [40, 10, 0], southPt: [60, 15, 0],
+      reqText: '1级以上（七段R2000以下）',
+      canEnter: pf => pf.danIdx >= 9 && !(pf.danIdx >= 16 && pf.rate >= 2000)
+    },
+    tokujou: {
+      id: 'tokujou', name: '特上桌', short: '特',
+      eastPt: [50, 20, 0], southPt: [75, 30, 0],
+      reqText: '四段且R1800以上',
+      canEnter: pf => pf.danIdx >= 13 && pf.rate >= 1800
+    },
+    houou: {
+      id: 'houou', name: '凤凰桌', short: '凤',
+      eastPt: [60, 30, 0], southPt: [90, 45, 0],
+      reqText: '七段且R2000以上',
+      canEnter: pf => pf.danIdx >= 16 && pf.rate >= 2000
+    }
+  };
+  const AI_ROSTER_BY_LOBBY = {
+    ippan: [
+      { name: '东场新手', danIdx: 0, rate: 1482, matches: 6 },
+      { name: '小顺子', danIdx: 1, rate: 1495, matches: 14 },
+      { name: '断幺练习', danIdx: 2, rate: 1518, matches: 22 },
+      { name: '南风小卒', danIdx: 3, rate: 1540, matches: 35 },
+      { name: '摸听学徒', danIdx: 4, rate: 1562, matches: 48 },
+      { name: '白发中', danIdx: 5, rate: 1585, matches: 64 },
+      { name: 'Kaze', danIdx: 6, rate: 1612, matches: 86 },
+      { name: '碰碰和', danIdx: 7, rate: 1638, matches: 110 },
+      { name: 'Rin', danIdx: 8, rate: 1665, matches: 142 },
+      { name: '平胡小子', danIdx: 11, rate: 1732, matches: 215 }
+    ],
+    joukyu: [
+      { name: '一步之遥', danIdx: 9, rate: 1625, matches: 120 },
+      { name: '东场速攻', danIdx: 10, rate: 1658, matches: 165 },
+      { name: '门清默听派', danIdx: 11, rate: 1692, matches: 210 },
+      { name: '七对子大师', danIdx: 12, rate: 1742, matches: 268 },
+      { name: '断幺九仙人', danIdx: 12, rate: 1818, matches: 295 },
+      { name: 'Mina', danIdx: 13, rate: 1768, matches: 320 },
+      { name: '清一色研究', danIdx: 14, rate: 1785, matches: 380 },
+      { name: 'Ren', danIdx: 11, rate: 1715, matches: 235 },
+      { name: '西入常客', danIdx: 13, rate: 1756, matches: 310 },
+      { name: '立直即安牌', danIdx: 15, rate: 1892, matches: 420 }
+    ],
+    tokujou: [
+      { name: '牌河读书人', danIdx: 13, rate: 1836, matches: 410 },
+      { name: '南风知我意', danIdx: 14, rate: 1884, matches: 460 },
+      { name: '一发入魂', danIdx: 14, rate: 1922, matches: 520 },
+      { name: 'Hana', danIdx: 15, rate: 1948, matches: 580 },
+      { name: '守备至上', danIdx: 15, rate: 1986, matches: 640 },
+      { name: '避四研习', danIdx: 16, rate: 1974, matches: 710 },
+      { name: 'Sato', danIdx: 16, rate: 2012, matches: 780 },
+      { name: '清一色研究', danIdx: 15, rate: 1915, matches: 505 },
+      { name: 'Taki', danIdx: 17, rate: 1988, matches: 860 },
+      { name: '岭上听牌', danIdx: 14, rate: 1862, matches: 440 }
+    ],
+    houou: [
+      { name: '海底摸月', danIdx: 16, rate: 2038, matches: 920 },
+      { name: 'Kaze', danIdx: 17, rate: 2112, matches: 1180 },
+      { name: 'Akira', danIdx: 17, rate: 2158, matches: 1340 },
+      { name: '岭上开花', danIdx: 18, rate: 2216, matches: 1650 },
+      { name: 'Sora', danIdx: 18, rate: 2248, matches: 1820 },
+      { name: '牌效鬼才', danIdx: 17, rate: 2096, matches: 1090 },
+      { name: '铁壁兜牌', danIdx: 18, rate: 2184, matches: 1520 },
+      { name: 'Kai', danIdx: 19, rate: 2296, matches: 2300 },
+      { name: '静水深流', danIdx: 16, rate: 2065, matches: 980 },
+      { name: '终盘读取', danIdx: 17, rate: 2134, matches: 1260 }
+    ]
+  };
+  const danName = idx => DAN_LIST[Math.max(0, Math.min(DAN_LIST.length - 1, idx | 0))] || '新人';
+  const danNeedPt = idx => DAN_NEED_PT[Math.max(0, Math.min(DAN_NEED_PT.length - 1, idx | 0))] || 0;
+  const danInitPt = idx => (idx < 10 || idx >= 20) ? 0 : (idx - 9) * 200;
+  const danLoss4th = (mode, danIdx) => {
+    if (danIdx <= 7 || danIdx >= 20) return 0;
+    return (mode === 'east' ? -10 : -15) * (danIdx - 7);
+  };
+  const fmtRate = r => {
+    const v = Number(r ?? 1500);
+    return Number.isInteger(v) ? `R${v}` : `R${v.toFixed(2).replace(/0$/, '')}`;
+  };
+  const fmtRateDelta = d => {
+    const v = Number(d || 0);
+    const s = Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '');
+    return v > 0 ? '+' + s : s;
+  };
   function defaultProfile() {
-    return { name: 'Yuzu', danIdx: 13, pt: 800, rate: 1800, maxDanIdx: 13, maxRate: 1800 };
+    return { ver: 2, name: 'Yuzu', danIdx: 0, pt: 0, rate: 1500, matches: 0, maxDanIdx: 0, maxRate: 1500 };
   }
-  function pickMatchPlayers(profile) {
-    const pool = AI_ROSTER.slice();
+  function bestLobbyForProfile(pf) {
+    const p = pf || defaultProfile();
+    for (let i = LOBBY_ORDER.length - 1; i >= 0; i--) {
+      const id = LOBBY_ORDER[i];
+      if (TENHOU_LOBBIES[id].canEnter(p)) return id;
+    }
+    return 'ippan';
+  }
+  function resolveLobby(pf, wanted) {
+    if (wanted && TENHOU_LOBBIES[wanted]?.canEnter(pf)) return wanted;
+    return bestLobbyForProfile(pf);
+  }
+  function nextLobbyHint(pf) {
+    if (pf.danIdx >= 16 && pf.rate >= 2000) return '已解锁最高级凤凰桌';
+    if (pf.danIdx >= 13 && pf.rate >= 1800) return '七段且R2000解锁凤凰桌';
+    if (pf.danIdx >= 9) return '四段且R1800解锁特上桌';
+    return '升至1级解锁上级桌';
+  }
+  function pickMatchPlayers(profile, lobby = 'ippan') {
+    const pool = (AI_ROSTER_BY_LOBBY[lobby] || AI_ROSTER_BY_LOBBY.ippan).slice();
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    const me = { name: profile?.name || 'Yuzu', danIdx: profile?.danIdx ?? 13, rate: profile?.rate ?? 1800 };
+    const pf = profile || defaultProfile();
+    const me = { name: pf.name || 'Yuzu', danIdx: pf.danIdx ?? 0, rate: pf.rate ?? 1500, matches: pf.matches ?? 0 };
     return [me, ...pool.slice(0, 3).map(p => ({ ...p }))];
   }
-  function fallbackPlayers() {
-    const pf = stats?.profile || defaultProfile();
-    return [{ name: pf.name, danIdx: pf.danIdx, rate: pf.rate }, { ...AI_ROSTER[0] }, { ...AI_ROSTER[1] }, { ...AI_ROSTER[2] }];
+  function fallbackPlayers(lobby = 'ippan', pfOverride = null) {
+    const pf = pfOverride || stats?.profile || defaultProfile();
+    const pool = AI_ROSTER_BY_LOBBY[lobby] || AI_ROSTER_BY_LOBBY.ippan;
+    return [{ name: pf.name, danIdx: pf.danIdx, rate: pf.rate, matches: pf.matches || 0 }, { ...pool[0] }, { ...pool[1] }, { ...pool[2] }];
   }
-  function getPlayerInfo(list, pid) {
-    const src = (Array.isArray(list) && list.length === 4) ? list : fallbackPlayers();
-    return src[pid] || fallbackPlayers()[pid] || { name: 'Yuzu', danIdx: 13, rate: 1800 };
+  function getPlayerInfo(list, pid, lobby = 'ippan') {
+    const src = (Array.isArray(list) && list.length === 4) ? list : fallbackPlayers(lobby);
+    return src[pid] || fallbackPlayers(lobby)[pid] || { name: 'Yuzu', danIdx: 0, rate: 1500, matches: 0 };
   }
-  function calcRateDelta(mode, rank, myR, players) {
-    const avgR = players.reduce((s, p) => s + (p.rate || 1800), 0) / 4;
-    const baseR = [30, 10, -10, -30][Math.max(0, Math.min(3, (rank || 1) - 1))];
-    const k = mode === 'east' ? 0.16 : 0.24;
-    return Math.round(k * (baseR + (avgR - myR) / 40));
+  function calcRateDelta(rank, myRate, myMatches, players) {
+    const avgR = Math.max(1500, players.reduce((s, p) => s + (p.rate ?? 1500), 0) / 4);
+    const n = Math.max(0, myMatches | 0);
+    const gameFactor = n < 400 ? (1 - n * 0.002) : 0.2;
+    const baseRes = [30, 10, -10, -30][Math.max(0, Math.min(3, (rank || 1) - 1))];
+    const rawDelta = gameFactor * (baseRes + (avgR - myRate) / 40);
+    const newRate = Math.max(1000, Math.ceil((myRate + rawDelta) * 100 - 1e-9) / 100);
+    return Number((newRate - myRate).toFixed(2));
   }
-  function calcDanDelta(mode, rank, danIdx) {
+  function calcDanDelta(mode, lobby, rank, danIdx) {
     if (danIdx >= 20) return 0;
-    const k4 = DAN_LOSS_4P[Math.max(0, Math.min(19, danIdx | 0))] || 0;
-    const southTable = [75, 30, 0, k4];
     const r = Math.max(0, Math.min(3, (rank || 1) - 1));
-    return mode === 'east' ? Math.round(southTable[r] * 2 / 3) : southTable[r];
+    if (r === 3) return danLoss4th(mode, danIdx);
+    const lob = TENHOU_LOBBIES[lobby] || TENHOU_LOBBIES.ippan;
+    return (mode === 'east' ? lob.eastPt : lob.southPt)[r];
   }
-  function applyProfileProgression(profile, mode, rank, players) {
-    const oldDanIdx = profile.danIdx;
-    const oldPt = profile.pt;
-    const oldRate = profile.rate;
-    const ptDelta = calcDanDelta(mode, rank, oldDanIdx);
-    const rateDelta = calcRateDelta(mode, rank, oldRate, players);
+  function applyProfileProgression(profile, mode, lobby, rank, players) {
+    const oldDanIdx = profile.danIdx | 0;
+    const oldPt = profile.pt | 0;
+    const oldRate = Number(profile.rate ?? 1500);
+    const useLobby = TENHOU_LOBBIES[lobby] ? lobby : 'ippan';
+    const ptDelta = calcDanDelta(mode, useLobby, rank, oldDanIdx);
+    const rateDelta = calcRateDelta(rank, oldRate, profile.matches || 0, players);
     let danIdx = oldDanIdx;
     let pt = oldPt + ptDelta;
     if (danIdx < 20) {
       const need = danNeedPt(danIdx);
       if (pt >= need) {
         danIdx++;
-        pt = danIdx >= 20 ? 0 : Math.floor(danNeedPt(danIdx) / 2);
+        pt = danInitPt(danIdx);
       } else if (pt < 0) {
         if (danIdx >= 10) {
           danIdx--;
-          pt = Math.floor(danNeedPt(danIdx) / 2);
+          pt = danInitPt(danIdx);
         } else {
           pt = 0;
         }
@@ -130,13 +227,20 @@
     } else {
       pt = 0;
     }
-    const rate = Math.max(1000, oldRate + rateDelta);
+    const rate = Number(Math.max(1000, oldRate + rateDelta).toFixed(2));
+    profile.ver = 2;
     profile.danIdx = danIdx;
     profile.pt = pt;
     profile.rate = rate;
+    profile.matches = (profile.matches || 0) + 1;
     profile.maxDanIdx = Math.max(profile.maxDanIdx ?? oldDanIdx, danIdx);
     profile.maxRate = Math.max(profile.maxRate ?? oldRate, rate);
-    return { oldDanIdx, newDanIdx: danIdx, oldPt, newPt: pt, ptDelta, oldRate, newRate: rate, rateDelta, promoted: danIdx > oldDanIdx, demoted: danIdx < oldDanIdx };
+    return {
+      lobby: useLobby,
+      oldDanIdx, newDanIdx: danIdx, oldPt, newPt: pt, ptDelta,
+      oldRate, newRate: rate, rateDelta,
+      promoted: danIdx > oldDanIdx, demoted: danIdx < oldDanIdx
+    };
   }
 
   const KEYS = {
@@ -220,21 +324,22 @@
     const raw = readJson(KEYS.stats, null);
     if (!raw || !raw.all) return { all: emptyBucket(), east: emptyBucket(), south: emptyBucket(), profile: defaultProfile() };
     const all = { ...emptyBucket(), ...raw.all };
-    let profile = raw.profile ? { ...defaultProfile(), ...raw.profile, name: 'Yuzu' } : defaultProfile();
-    if (!raw.profile && all.matches > 0) {
-      const rks = all.ranks || [0, 0, 0, 0];
-      const estPt = (rks[0] || 0) * 75 + (rks[1] || 0) * 30 - (rks[3] || 0) * 75;
-      const estR = Math.round(((rks[0] || 0) * 30 + (rks[1] || 0) * 10 - (rks[2] || 0) * 10 - (rks[3] || 0) * 30) * 0.24);
-      profile.pt = Math.max(0, Math.min(danNeedPt(profile.danIdx) - 1, profile.pt + estPt));
-      profile.rate = Math.max(1000, profile.rate + estR);
-      profile.maxRate = Math.max(profile.maxRate, profile.rate);
+    const east = { ...emptyBucket(), ...raw.east };
+    const south = { ...emptyBucket(), ...raw.south };
+    if (raw.profile && raw.profile.ver === 2) {
+      return { all, east, south, profile: { ...defaultProfile(), ...raw.profile, ver: 2, name: 'Yuzu' } };
     }
-    return {
-      all,
-      east: { ...emptyBucket(), ...raw.east },
-      south: { ...emptyBucket(), ...raw.south },
-      profile
-    };
+    // 旧版档案（无 ver:2）平滑迁移：从新人 0pt R1500 起步，按时间正序重放已完成历史对局
+    const profile = defaultProfile();
+    const hist = loadHistory().slice().sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0));
+    for (const m of hist) {
+      const lob = TENHOU_LOBBIES[m.lobby] ? m.lobby : 'ippan';
+      const pl = (Array.isArray(m.players) && m.players.length === 4) ? m.players : fallbackPlayers(lob, profile);
+      applyProfileProgression(profile, m.mode === 'east' ? 'east' : 'south', lob, m.rank || 1, pl);
+    }
+    const nextStats = { all, east, south, profile };
+    writeJson(KEYS.stats, nextStats);
+    return nextStats;
   }
   function loadPrefs() {
     const raw = readJson(KEYS.prefs, {}) || {};
@@ -679,7 +784,12 @@
       el.title = '加载本地 Miai 模型';
     }
     const rEl = $('th-rule');
-    if (rEl) rEl.textContent = (activeRun?.mode || prefs.mode) === 'east' ? '四麻东风' : '四麻东南';
+    if (rEl) {
+      const mMode = activeRun?.mode || prefs.mode;
+      const mLob = TENHOU_LOBBIES[activeRun?.lobby] || TENHOU_LOBBIES[bestLobbyForProfile(stats.profile)];
+      rEl.textContent = `四${mLob.short}${mMode === 'east' ? '东' : '南'}`;
+      rEl.title = `四麻 ${mLob.name} ${mMode === 'east' ? '东风战' : '东南战'}`;
+    }
   }
 
   // ---------- KobalabMajiang 游戏引擎 + MJAI 同步钩子 ----------
@@ -866,15 +976,16 @@
     }
   }
 
-  function makeRunBase(mode, bot, qijia, players) {
+  function makeRunBase(mode, bot, qijia, players, lobby) {
+    const useLobby = TENHOU_LOBBIES[lobby] ? lobby : bestLobbyForProfile(stats.profile);
     return {
       version: 1,
       id: 'th_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       startedAt: Date.now(),
       updatedAt: Date.now(),
-      mode, bot,
+      mode, bot, lobby: useLobby,
       qijia: qijia ?? Math.floor(Math.random() * 4),
-      players: (Array.isArray(players) && players.length === 4) ? clone(players) : pickMatchPlayers(stats.profile),
+      players: (Array.isArray(players) && players.length === 4) ? clone(players) : pickMatchPlayers(stats.profile, useLobby),
       completedKyokus: [],
       currentSeed: null,
       preScores: [25000, 25000, 25000, 25000],
@@ -908,7 +1019,7 @@
     S.updatedAt = Date.now();
     const payload = {
       version: 1, id: S.id, startedAt: S.startedAt, updatedAt: S.updatedAt,
-      mode: S.mode, bot: S.bot, qijia: S.qijia, players: S.players,
+      mode: S.mode, bot: S.bot, lobby: S.lobby || 'ippan', qijia: S.qijia, players: S.players,
       completedKyokus: S.completedKyokus,
       currentKyoku: {
         seed: S.currentSeed,
@@ -925,7 +1036,11 @@
     const saved = readJson(KEYS.active, null);
     if (!saved || !saved.currentKyoku?.seed) return null;
     try {
-      const S = makeRunBase(saved.mode === 'east' ? 'east' : 'south', MIAI_BOTS[saved.bot] ? saved.bot : 'C', saved.qijia ?? 0, saved.players);
+      const hasLobby = !!(saved.lobby && TENHOU_LOBBIES[saved.lobby]);
+      const useLobby = hasLobby ? saved.lobby : bestLobbyForProfile(stats.profile);
+      const usePlayers = hasLobby ? saved.players : pickMatchPlayers(stats.profile, useLobby);
+      const S = makeRunBase(saved.mode === 'east' ? 'east' : 'south', MIAI_BOTS[saved.bot] ? saved.bot : 'C', saved.qijia ?? 0, usePlayers, useLobby);
+      S._migratedPlayers = !hasLobby;
       S.id = saved.id || S.id;
       S.startedAt = saved.startedAt || Date.now();
       S.updatedAt = saved.updatedAt || Date.now();
@@ -995,11 +1110,15 @@
     };
     applyBucket(stats.all);
     applyBucket(stats[match.mode]);
-    if (!stats.profile) stats.profile = defaultProfile();
-    const pl = (Array.isArray(match.players) && match.players.length === 4) ? match.players : fallbackPlayers();
+    if (!stats.profile || stats.profile.ver !== 2) stats.profile = defaultProfile();
+    const useLobby = TENHOU_LOBBIES[match.lobby] ? match.lobby : 'ippan';
+    match.lobby = useLobby;
+    const pl = (Array.isArray(match.players) && match.players.length === 4) ? match.players : fallbackPlayers(useLobby);
     match.players = clone(pl);
-    match.finalRateDeltas = [0, 1, 2, 3].map(pid => calcRateDelta(match.mode, match.finalRank?.[pid] || 1, pl[pid].rate || 1800, pl));
-    match.profileDelta = applyProfileProgression(stats.profile, match.mode, match.rank || 1, pl);
+    match.finalRateDeltas = [0, 1, 2, 3].map(pid =>
+      calcRateDelta(match.finalRank?.[pid] || 1, pl[pid].rate ?? 1500, pid === 0 ? (stats.profile.matches || 0) : (pl[pid].matches ?? 100), pl)
+    );
+    match.profileDelta = applyProfileProgression(stats.profile, match.mode, useLobby, match.rank || 1, pl);
     writeJson(KEYS.stats, stats);
     const hist = loadHistory();
     hist.unshift(match);
@@ -1239,7 +1358,8 @@
             finishedAt: Date.now(),
             mode: S.mode,
             bot: S.bot,
-            players: clone(S.players || fallbackPlayers()),
+            lobby: S.lobby || 'ippan',
+            players: clone(S.players || fallbackPlayers(S.lobby || 'ippan')),
             rank,
             defen: g._paipu.defen[0],
             point: pt,
@@ -1583,7 +1703,7 @@
     commitStep(S, {});
     kickPump(S);
   }
-  function startNewMatch(mode = prefs.mode, bot = prefs.bot) {
+  function startNewMatch(mode = prefs.mode, bot = prefs.bot, lobby = null) {
     clearStepTimer();
     aiEpoch++;
     reviewState = null;
@@ -1591,7 +1711,8 @@
     writeJson(KEYS.prefs, prefs);
     noCall = false; autoWin = true; autoTsumogiri = false;
     hlKey = null; selKey = null; diffMode = false;
-    const S = makeRunBase(mode, bot, Math.floor(Math.random() * 4));
+    const useLobby = resolveLobby(stats.profile || defaultProfile(), lobby);
+    const S = makeRunBase(mode, bot, Math.floor(Math.random() * 4), null, useLobby);
     const rule = Majiang.rule({ '場数': mode === 'east' ? 1 : 2 });
     createEngine(S, rule, null);
     S.game.qipai();
@@ -1800,13 +1921,15 @@
       boardEl.append(anc);
     });
 
-    // 4) 四家牌河角位天凤式桌布方印（上 R值 / 中 大楷体段位 / 下 昵称，随座位旋转）
+    // 4) 四家牌河角位天凤式桌布方印（满 R1800 才显示 R 值；否则居中显示大楷体段位 + 昵称）
     seats.forEach(s => {
-      const info = getPlayerInfo(ctx.players, s.pid);
+      const info = getPlayerInfo(ctx.players, s.pid, activeRun?.lobby || reviewState?.match?.lobby || 'ippan');
       const anc = h('div', `th-pbadge-anchor s${s.r}`);
       const badge = h('div', `th-pbadge p${s.r}`);
+      if (Math.floor(info.rate ?? 1500) >= 1800) {
+        badge.append(h('span', 'rt', `R${Math.floor(info.rate)}`));
+      }
       badge.append(
-        h('span', 'rt', `R${info.rate}`),
         h('span', 'dan' + (info.danIdx >= 18 ? ' high' : ''), danName(info.danIdx)),
         h('span', 'nm', info.name)
       );
@@ -2247,18 +2370,39 @@
   }
 
   function openNewMatchModal() {
+    const pf = stats.profile || defaultProfile();
     let pickMode = prefs.mode;
     let pickBot = prefs.bot;
+    let pickLobby = bestLobbyForProfile(pf);
     openModal('new', box => {
       const head = h('div', 'th-m-head');
       head.append(h('span', 'th-m-title', '新对局'));
       const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
+      const lRow = h('div', 'th-opt-row');
+      lRow.append(h('span', 'th-opt-label', '段位桌别'));
+      const lBtns = h('div', 'th-opt-btns');
       const mRow = h('div', 'th-opt-row');
       mRow.append(h('span', 'th-opt-label', '对局场数'));
       const mBtns = h('div', 'th-opt-btns');
+      const bRow = h('div', 'th-opt-row');
+      bRow.append(h('span', 'th-opt-label', 'Miai 顺位风格'));
+      const bBtns = h('div', 'th-opt-btns');
+      const infoNote = h('p', 'th-note', '');
+
       const renderOptBtns = () => {
+        lBtns.replaceChildren();
+        LOBBY_ORDER.forEach(id => {
+          const lob = TENHOU_LOBBIES[id];
+          const ok = lob.canEnter(pf);
+          const b = h('button', 'th-btn', ok ? lob.name : `${lob.name}（${lob.reqText}）`);
+          b.type = 'button';
+          b.disabled = !ok;
+          b.setAttribute('aria-pressed', String(pickLobby === id));
+          b.onclick = () => { pickLobby = id; renderOptBtns(); };
+          lBtns.append(b);
+        });
         mBtns.replaceChildren();
         [['east', '四麻 东风战'], ['south', '四麻 东南战（半庄）']].forEach(([v, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
@@ -2273,14 +2417,16 @@
           b.onclick = () => { pickBot = k; renderOptBtns(); };
           bBtns.append(b);
         });
+        const curLob = TENHOU_LOBBIES[pickLobby] || TENHOU_LOBBIES.ippan;
+        const pts = [0, 1, 2, 3].map(r => calcDanDelta(pickMode, pickLobby, r + 1, pf.danIdx));
+        const need = danNeedPt(pf.danIdx);
+        const ptStr = need > 0 ? `${pf.pt}/${need}pt` : '满段';
+        infoNote.textContent = `当前：${pf.name} ${danName(pf.danIdx)}（${ptStr} · ${fmtRate(pf.rate)}） · ${curLob.name}pt：1位${fmtSigned(pts[0])} / 2位${fmtSigned(pts[1])} / 3位${fmtSigned(pts[2])} / 4位${fmtSigned(pts[3])}`;
       };
-      const bRow = h('div', 'th-opt-row');
-      bRow.append(h('span', 'th-opt-label', 'Miai 顺位风格'));
-      const bBtns = h('div', 'th-opt-btns');
-      mRow.append(mBtns); bRow.append(bBtns);
+      lRow.append(lBtns); mRow.append(mBtns); bRow.append(bBtns);
       renderOptBtns();
-      box.append(mRow, bRow);
-      box.append(h('p', 'th-note', '各色赤宝牌1张、有食断与后付、击飞结束。对局实时自动存档，中途离开后下次打开可原位继续。'));
+      box.append(lRow, mRow, bRow, infoNote);
+      box.append(h('p', 'th-note', '按官方天凤规则从新人 0pt / R1500 起步晋级，R1800 起牌桌显示 R 值。同桌三家 AI 均由 Miai 模型驱动（实际棋力接近凤凰高段），所展示段位仅用于模拟对应桌别与 R 值补正。'));
 
       const foot = h('div', 'th-m-foot');
       if (activeRun && !activeRun.ended) {
@@ -2288,7 +2434,7 @@
         foot.append(cont);
       }
       const go = h('button', 'th-btn primary', activeRun && !activeRun.ended ? '放弃并新开一局' : '开始对局');
-      go.type = 'button'; go.onclick = () => startNewMatch(pickMode, pickBot);
+      go.type = 'button'; go.onclick = () => startNewMatch(pickMode, pickBot, pickLobby);
       foot.append(go); box.append(foot);
     });
   }
@@ -2341,13 +2487,14 @@
 
   function openMatchEndModal(match) {
     const ev = computeMatchReviewStats(match);
+    const lob = TENHOU_LOBBIES[match.lobby] || TENHOU_LOBBIES.ippan;
     openModal('match_end', box => {
       const head = h('div', 'th-m-head');
-      head.append(h('span', 'th-m-title', `对局结束 · ${match.mode === 'east' ? '东风战' : '东南战'} 第${match.rank}位`));
+      head.append(h('span', 'th-m-title', `对局结束 · ${lob.name}${match.mode === 'east' ? '东风' : '东南'} 第${match.rank}位`));
       const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
-      const plList = match.players || fallbackPlayers();
+      const plList = match.players || fallbackPlayers(lob.id);
       const pd = match.profileDelta;
       if (pd) {
         const pf = stats.profile || defaultProfile();
@@ -2359,7 +2506,7 @@
           : danName(pd.newDanIdx);
         main.append(h('span', 'th-profile-dan', dTxt));
         const ptSpan = h('span', pd.ptDelta >= 0 ? 'th-delta-up' : 'th-delta-dn', `${fmtSigned(pd.ptDelta)}pt`);
-        const rSpan = h('span', 'th-profile-rate', `R${pd.oldRate} → R${pd.newRate} (${fmtSigned(pd.rateDelta)})`);
+        const rSpan = h('span', 'th-profile-rate', `${fmtRate(pd.oldRate)} → ${fmtRate(pd.newRate)} (${fmtRateDelta(pd.rateDelta)})`);
         main.append(ptSpan, rSpan);
         bar.append(main);
         const need = danNeedPt(pd.newDanIdx);
@@ -2380,15 +2527,15 @@
       [0, 1, 2, 3].map(pid => ({ pid, rk: match.finalRank[pid], sc: match.finalDefen[pid], pt: match.finalPoint[pid] }))
         .sort((a, b) => a.rk - b.rk)
         .forEach(x => {
-          const info = getPlayerInfo(plList, x.pid);
+          const info = getPlayerInfo(plList, x.pid, lob.id);
           const rd = match.finalRateDeltas?.[x.pid];
           const tr = h('tr', x.pid === 0 ? 'me' : '');
           tr.append(
             h('td', null, `${x.rk}位`),
-            h('td', null, `${danName(info.danIdx)} R${info.rate}　${info.name}`),
+            h('td', null, `${danName(info.danIdx)} R${Math.floor(info.rate ?? 1500)}　${info.name}`),
             h('td', null, String(x.sc)),
             h('td', null, fmtSigned(x.pt)),
-            h('td', rd == null ? '' : (rd >= 0 ? 'th-delta-up' : 'th-delta-dn'), rd == null ? '—' : fmtSigned(rd))
+            h('td', rd == null ? '' : (rd >= 0 ? 'th-delta-up' : 'th-delta-dn'), rd == null ? '—' : fmtRateDelta(rd))
           );
           tb.append(tr);
         });
@@ -2430,13 +2577,14 @@
         head.append(cls); box.append(head);
 
         const pf = stats.profile || defaultProfile();
+        const curLob = TENHOU_LOBBIES[bestLobbyForProfile(pf)];
         const pfBar = h('div', 'th-profile-bar');
         const pfMain = h('div', 'th-profile-main');
         pfMain.append(
           h('span', 'th-profile-name', pf.name),
           h('span', 'th-profile-dan', danName(pf.danIdx)),
-          h('span', 'th-profile-rate', `R${pf.rate}`),
-          h('span', 'th-note', `最高 ${danName(pf.maxDanIdx ?? pf.danIdx)} · R${pf.maxRate ?? pf.rate}`)
+          h('span', 'th-profile-rate', fmtRate(pf.rate)),
+          h('span', 'th-note', `当前桌别：${curLob.name} · ${nextLobbyHint(pf)} · 最高 ${danName(pf.maxDanIdx ?? pf.danIdx)} / ${fmtRate(pf.maxRate ?? pf.rate)}`)
         );
         pfBar.append(pfMain);
         const need = danNeedPt(pf.danIdx);
@@ -2491,7 +2639,7 @@
         addCard(avgLoss != null ? String(fmtRating(avgLoss)) : '—', '平均评分');
         addCard(fmtPct(bk.evalBlunders, bk.evalDecisions), '恶手率');
         box.append(grid);
-        box.append(h('p', 'th-note', '生涯数据按全部已完赛对局永久累计（不含进行中的小局）。逐手回放请点右上角「复盘」。'));
+        box.append(h('p', 'th-note', '生涯数据按全部已完赛对局永久累计（不含进行中的小局）。段位与 R 值严格按官方天凤规则计算；三家 AI 均由 Miai 模型驱动，所显示段位为拟真同桌档案。'));
 
         const foot = h('div', 'th-m-foot');
         const exp = h('button', 'th-btn', '导出数据 JSON'); exp.type = 'button';
@@ -2607,6 +2755,7 @@
     startNewMatch, enterReview, exitReview, humanDiscard, humanZimoAction, humanCallAction,
     advanceNextKyoku, saveActiveState, computeMatchReviewStats, analyzeMatchWithMiai,
     openStatsModal, openNewMatchModal, openSettingsModal, openReplaysModal, jumpNextBlunder, renderAll,
+    calcDanDelta, calcRateDelta, applyProfileProgression, bestLobbyForProfile,
     setFast(on) { prefs.fast = !!on; writeJson(KEYS.prefs, prefs); }
   };
 
@@ -2618,6 +2767,7 @@
   const resumed = restoreActiveState();
   if (resumed) {
     activeRun = resumed;
+    if (resumed._migratedPlayers) saveActiveState();
     renderAll();
     showToast('已恢复上次未完对局（点「新对局」可重开）', 3200);
     kickPump(resumed);

@@ -1800,12 +1800,18 @@
       boardEl.append(anc);
     });
 
-    // 4) 四家玩家铭牌（段位 + 昵称 + R值）
+    // 4) 四家牌河角位天凤式桌布方印（上 R值 / 中 大楷体段位 / 下 昵称，随座位旋转）
     seats.forEach(s => {
       const info = getPlayerInfo(ctx.players, s.pid);
+      const anc = h('div', `th-pbadge-anchor s${s.r}`);
       const badge = h('div', `th-pbadge p${s.r}`);
-      badge.append(h('span', 'dan', danName(info.danIdx)), h('span', 'nm', info.name), h('span', 'rt', `R${info.rate}`));
-      boardEl.append(badge);
+      badge.append(
+        h('span', 'rt', `R${info.rate}`),
+        h('span', 'dan' + (info.danIdx >= 18 ? ' high' : ''), danName(info.danIdx)),
+        h('span', 'nm', info.name)
+      );
+      anc.append(badge);
+      boardEl.append(anc);
     });
 
     // 5) 自家手牌（含复盘概率柱）
@@ -2320,7 +2326,7 @@
       [0, 1, 2, 3].forEach(r => {
         const l = (myL + r) % 4, pid = m.player_id[l], info = getPlayerInfo(S.players, pid), b = seatBalance(S, l);
         const tr = h('tr', r === 0 ? 'me' : '');
-        const tdN = h('td', null, `[${danName(info.danIdx)}] ${info.name}`);
+        const tdN = h('td', null, `${danName(info.danIdx)}　${info.name}`);
         tr.append(tdN, h('td', null, WIND_CHAR[l]), h('td', null, String(b.score)), h('td', null, fmtSigned(b.delta)));
         tb.append(tr);
       });
@@ -2379,7 +2385,7 @@
           const tr = h('tr', x.pid === 0 ? 'me' : '');
           tr.append(
             h('td', null, `${x.rk}位`),
-            h('td', null, `[${danName(info.danIdx)}] ${info.name}`),
+            h('td', null, `${danName(info.danIdx)} R${info.rate}　${info.name}`),
             h('td', null, String(x.sc)),
             h('td', null, fmtSigned(x.pt)),
             h('td', rd == null ? '' : (rd >= 0 ? 'th-delta-up' : 'th-delta-dn'), rd == null ? '—' : fmtSigned(rd))

@@ -18,6 +18,7 @@
   --back-a:#d99534;
   --back-b:#a86819;
   --font:"Hiragino Sans","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --kaiti:"Kaiti SC","STKaiti","KaiTi","BiauKai","DFKai-SB","Songti SC",serif;
   --mono:ui-monospace,"SFMono-Regular",Menlo,monospace;
 }
 .th-app.mat-green{
@@ -172,7 +173,7 @@ button,a{font:inherit;color:inherit}
   text-align:center;
 }
 .th-rd-line{display:flex;align-items:baseline;justify-content:center;gap:max(3px, calc(var(--cs) * .03));white-space:nowrap}
-.th-rd{font-weight:700;font-size:max(7.5px, calc(var(--cs) * .092));color:#f5dda0;letter-spacing:.03em;line-height:1.05;white-space:nowrap}
+.th-rd{font-family:var(--kaiti);font-weight:700;font-size:max(7.5px, calc(var(--cs) * .092));color:#f5dda0;letter-spacing:.03em;line-height:1.05;white-space:nowrap}
 .th-left{font-weight:600;font-size:max(7px, calc(var(--cs) * .076));color:#cfe4ee;font-variant-numeric:tabular-nums;line-height:1.05;white-space:nowrap}
 .th-dora-wall{
   display:flex;align-items:center;justify-content:center;gap:max(1px, calc(var(--cs) * .008));
@@ -198,9 +199,9 @@ button,a{font:inherit;color:inherit}
   display:flex;align-items:center;gap:max(2px, calc(var(--cs) * .02));white-space:nowrap;
   font-variant-numeric:tabular-nums;line-height:1.1;padding:1px calc(var(--cs) * .02);border-radius:2px;
 }
-.th-seat.s1{left:auto;right:calc(var(--cs) * .016);top:50%;bottom:auto;transform:translate(50%,-50%) rotate(-90deg) translateY(calc(var(--cs) * -.062))}
-.th-seat.s2{top:calc(var(--cs) * .016);bottom:auto;transform:translateX(-50%) rotate(180deg)}
-.th-seat.s3{right:auto;left:calc(var(--cs) * .016);top:50%;bottom:auto;transform:translate(-50%,-50%) rotate(90deg) translateY(calc(var(--cs) * -.062))}
+.th-seat.s1{left:auto;right:calc(var(--cs) * .02);top:50%;bottom:auto;transform:translate(50%,-50%) rotate(-90deg) translateY(calc(var(--cs) * -.095))}
+.th-seat.s2{top:calc(var(--cs) * .02);bottom:auto;transform:translateX(-50%) rotate(180deg)}
+.th-seat.s3{right:auto;left:calc(var(--cs) * .02);top:50%;bottom:auto;transform:translate(-50%,-50%) rotate(90deg) translateY(calc(var(--cs) * -.095))}
 .th-seat .wd{font-weight:700;font-size:max(6.5px, calc(var(--cs) * .072));padding:0 max(2px, calc(var(--cs) * .012));border-radius:2px;color:#d6e4eb;background:rgba(255,255,255,.1)}
 .th-seat.oya .wd{background:var(--oya);color:#fff}
 .th-seat .sc{font-weight:600;font-size:max(6.5px, calc(var(--cs) * .078));color:#f1f6f9}
@@ -291,7 +292,7 @@ button,a{font:inherit;color:inherit}
 /* 天凤式扁平彩边操作按钮 */
 .th-actions{
   position:absolute;right:max(8px, calc(var(--u) * 2.0));
-  bottom:calc(var(--hh) + max(10px, calc(var(--u) * 2.4)));
+  bottom:max(calc(var(--hh) + max(10px, calc(var(--u) * 2.4))), 98px);
   display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;z-index:12;
 }
 .th-act{
@@ -312,7 +313,7 @@ button,a{font:inherit;color:inherit}
 
 .th-combo{
   position:absolute;right:max(8px, calc(var(--u) * 2.0));
-  bottom:calc(var(--hh) + max(10px, calc(var(--u) * 2.4)));
+  bottom:max(calc(var(--hh) + max(10px, calc(var(--u) * 2.4))), 98px);
   display:flex;flex-wrap:wrap;gap:5px;z-index:13;
   background:rgba(7,14,20,.94);border:1px solid #487996;padding:6px;border-radius:4px;
 }
@@ -338,35 +339,31 @@ button,a{font:inherit;color:inherit}
 .th-sw[aria-pressed="true"]{background:rgba(16,52,66,.88);border-color:#53c2e6;color:#f3fbff;font-weight:600}
 .th-sw[aria-pressed="true"]::before{background:#4fd992;border-color:#4fd992;box-shadow:0 0 5px #4fd992}
 
-/* 四家玩家铭牌（天凤风格：段位 + 昵称 + R值） */
+/* 四家牌河角位天凤式桌布方印（上 R值 · 中 大楷体段位 · 下 昵称） */
+.th-pbadge-anchor{position:absolute;left:50%;top:var(--cy);width:0;height:0;z-index:0;pointer-events:none}
+.th-pbadge-anchor.s1{transform:rotate(-90deg)}
+.th-pbadge-anchor.s2{transform:rotate(180deg)}
+.th-pbadge-anchor.s3{transform:rotate(90deg)}
 .th-pbadge{
-  position:absolute;z-index:9;pointer-events:none;
-  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
-  background:rgba(6,13,19,.74);border:1px solid rgba(118,162,186,.34);
-  border-radius:2px;padding:1px 6px;
-  font-size:max(9.5px, min(11.5px, calc(var(--u) * 2.3)));line-height:1.35;
-  color:#e2edf3;font-variant-numeric:tabular-nums;
-  max-width:44cqw;overflow:hidden;
+  --pbox:calc(var(--rh) * 3 + var(--u) * .56);
+  position:absolute;
+  left:calc(var(--cs) * .5 + var(--u) * .75);
+  top:calc(var(--cs) * .5 + var(--u) * .75);
+  width:var(--pbox);height:var(--pbox);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:max(1px, calc(var(--pbox) * .016));
+  background:rgba(0,0,0,.18);
+  border-radius:max(3px, calc(var(--u) * .85));
+  padding:2px;text-align:center;overflow:hidden;
+  color:rgba(255,255,255,.82);
+  text-shadow:0 1px 2px rgba(0,0,0,.58);
+  font-variant-numeric:tabular-nums;
 }
-.th-pbadge .dan{color:#f2cb66;font-weight:700;flex:none}
-.th-pbadge .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;max-width:8.5em}
-.th-pbadge .rt{font:500 .9em/1 var(--mono);color:#8fd3e8;flex:none}
-.th-pbadge.p0{
-  left:8px;bottom:calc(var(--hh) + max(8px, calc(var(--u) * 1.8)));
-  border-color:rgba(108,212,236,.6);background:rgba(10,30,42,.84);
-}
-.th-board.reviewing .th-pbadge.p0{bottom:calc(var(--hh) + max(16px, calc(var(--u) * 2.8)))}
-.th-pbadge.p1{
-  left:calc(50% + var(--opp-dist) + max(8px, calc(var(--u) * 1.8)));
-  top:var(--cy);transform:translateY(-50%);
-}
-.th-pbadge.p2{
-  left:50%;top:5px;transform:translateX(-50%);
-}
-.th-pbadge.p3{
-  right:calc(50% + var(--opp-dist) + max(8px, calc(var(--u) * 1.8)));
-  top:var(--cy);transform:translateY(-50%);
-}
+.th-pbadge.p1,.th-pbadge.p2{color:rgba(214,224,232,.75)}
+.th-pbadge .rt{font:500 max(7px, calc(var(--pbox) * .145))/1.05 var(--font);letter-spacing:.01em;white-space:nowrap}
+.th-pbadge .dan{font:400 max(13px, calc(var(--pbox) * .38))/1.02 var(--kaiti);letter-spacing:.02em;white-space:nowrap}
+.th-pbadge .dan.high{font-weight:700}
+.th-pbadge .nm{font:500 max(7px, calc(var(--pbox) * .138))/1.12 var(--font);max-width:96%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* 轻提示条 */
 .th-toast{
@@ -470,27 +467,6 @@ button,a{font:inherit;color:inherit}
     --opp-dist:calc(var(--cs) * .5 + var(--u) * .95 + var(--rh) * 3 + var(--u) * 1.4 + var(--bw) * 1.34);
   }
   .th-board.reviewing .th-self{bottom:16px}
-  .th-pbadge{font-size:9.5px;padding:1px 5px;gap:3px;max-width:46cqw}
-  .th-pbadge .nm{max-width:6.5em}
-  .th-pbadge.p2{
-    left:50%;right:auto;transform:translateX(-50%);
-    top:calc(var(--cy) - var(--opp-dist) - 44px);
-  }
-  .th-pbadge.p3{
-    left:6px;right:auto;transform:none;
-    top:calc(var(--cy) - var(--opp-dist) - 22px);
-  }
-  .th-pbadge.p1{
-    right:6px;left:auto;transform:none;
-    top:calc(var(--cy) - var(--opp-dist) - 22px);
-  }
-  .th-pbadge.p0{
-    left:50%;right:auto;bottom:auto;transform:translateX(-50%);
-    top:calc(var(--cy) + var(--opp-dist) + max(6px, calc(var(--u) * 1.8)));
-  }
-  .th-board.reviewing .th-pbadge.p0{
-    top:auto;bottom:calc(var(--hh) + 20px);left:6px;transform:none;
-  }
   .th-switches{
     flex-direction:row;left:6px;right:6px;justify-content:center;
     bottom:calc(var(--hh) + max(8px, calc(var(--u) * 1.6)));

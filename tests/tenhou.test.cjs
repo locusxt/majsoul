@@ -123,12 +123,37 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-sticks .th-stick-item').length===2`), '中央方盘未常驻本场与立直棒');
   assert.ok(await evaluate(`document.querySelectorAll('.th-river').length===4`));
   const pCheck = await evaluate(`(()=>{
-    const bs=[...document.querySelectorAll('.th-pbadge')].map(el=>el.textContent);
-    const p0=document.querySelector('.th-pbadge.p0')?.textContent||'';
-    return {count:bs.length, p0, all:bs.join('|')};
+    const center=document.querySelector('.th-center').getBoundingClientRect();
+    const cx=center.left+center.width/2, cy=center.top+center.height/2;
+    const bs=[...document.querySelectorAll('.th-pbadge')].map(el=>{
+      const r=el.getBoundingClientRect();
+      const children=[...el.children].map(c=>c.className.split(' ')[0]);
+      return {
+        cls:el.className,
+        children,
+        text:el.textContent,
+        dx:(r.left+r.width/2)-cx,
+        dy:(r.top+r.height/2)-cy
+      };
+    });
+    const p0=bs.find(b=>b.cls.includes('p0'));
+    const p1=bs.find(b=>b.cls.includes('p1'));
+    const p2=bs.find(b=>b.cls.includes('p2'));
+    const p3=bs.find(b=>b.cls.includes('p3'));
+    return {
+      count:bs.length,
+      allStructOk:bs.every(b=>b.children[0]==='rt'&&b.children[1]==='dan'&&b.children[2]==='nm'),
+      hasBrackets:bs.some(b=>/[\\[\\]]/.test(b.text)),
+      p0Text:p0?.text||'',
+      all:bs.map(b=>b.text).join('|'),
+      quadrantsOk:!!(p0&&p1&&p2&&p3 && p0.dx>0&&p0.dy>0 && p1.dx>0&&p1.dy<0 && p2.dx<0&&p2.dy<0 && p3.dx<0&&p3.dy>0)
+    };
   })()`);
-  assert.equal(pCheck.count, 4, '牌桌应显示4名玩家铭牌');
-  assert.ok(pCheck.p0.includes('Yuzu') && /[级段]|新人|天凤/.test(pCheck.p0) && /R\d{4}/.test(pCheck.p0), '自家铭牌缺少 Yuzu/段位/R值: ' + pCheck.p0);
+  assert.equal(pCheck.count, 4, '牌桌应显示4名玩家方印');
+  assert.equal(pCheck.allStructOk, true, '玩家方印应按上R值/中段位/下昵称三行排列');
+  assert.equal(pCheck.hasBrackets, false, '玩家方印不应包含方括号');
+  assert.equal(pCheck.quadrantsOk, true, '四家方印未处于天凤原版逆时针四角象限(p0右下/p1右上/p2左上/p3左下)');
+  assert.ok(pCheck.p0Text.includes('Yuzu') && /[级段]|新人|天凤/.test(pCheck.p0Text) && /R\d{4}/.test(pCheck.p0Text), '自家方印缺少 Yuzu/段位/R值: ' + pCheck.p0Text);
   assert.ok(!/Miai-\d/.test(pCheck.all), '不应出现旧 Miai-1/2/3 编号: ' + pCheck.all);
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
   assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
@@ -317,6 +342,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(doneCheck.hist0.players?.length === 4 && doneCheck.hist0.players[0].name === 'Yuzu', '历史对局缺少4名玩家信息');
   assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('R变动'), '终局结算框缺少玩家/R变动');
   assert.ok(!/Miai-\d/.test(doneCheck.modalText), '终局结算框不应出现 Miai-1/2/3');
+  assert.ok(!/\[[级段新人天凤]/.test(doneCheck.modalText), '终局结算框不应残留 [段位] 方括号');
   await evaluate(`document.getElementById('btn-stats').click()`);
   const statsModalText = await evaluate(`document.getElementById('th-modal-box')?.textContent || ''`);
   assert.ok(statsModalText.includes('Yuzu') && /[级段]|新人|天凤/.test(statsModalText) && /R\d{4}/.test(statsModalText), '战绩统计缺少 Yuzu 段位/R值栏');

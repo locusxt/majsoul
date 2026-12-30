@@ -209,14 +209,32 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('战绩统计')`));
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
-  // 通过设置弹窗切换摸切区分与快速出牌
+  // 防双击放大与新布局断言
+  const layoutMeta = await evaluate(`(()=>{
+    const vp=document.querySelector('meta[name="viewport"]')?.content||'';
+    const board=document.querySelector('.th-board').getBoundingClientRect();
+    const sw=document.querySelector('.th-switches').getBoundingClientRect();
+    const rvTile=document.querySelector('.th-river .th-tile.rv');
+    const ta=getComputedStyle(document.querySelector('.th-board')).touchAction;
+    return {
+      vp, ta,
+      swLeftRatio:(sw.left-board.left)/board.width,
+      rvW:rvTile?rvTile.getBoundingClientRect().width:0
+    };
+  })()`);
+  assert.ok(layoutMeta.vp.includes('user-scalable=no'), 'viewport 未禁用双击缩放');
+  assert.equal(layoutMeta.ta, 'manipulation', '.th-board 未设置 touch-action: manipulation');
+  assert.ok(layoutMeta.swLeftRatio < 0.3, '横屏开关未移至左侧: ' + layoutMeta.swLeftRatio);
+
+  // 通过设置弹窗切换摸切区分与快速出牌（默认全部同色，与原版天凤一致）
+  assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), false, '默认应关闭摸切变暗');
   await evaluate(`document.getElementById('btn-settings').click()`);
   assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('摸切') && document.getElementById('th-modal-box').textContent.includes('AI 出牌速度')`));
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('快速')).click()`);
-  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('关闭（全部同色）')).click()`);
-  assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), false);
-  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('开启（摸切略暗）')).click()`);
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('开启（摸切略暗')).click()`);
   assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), true);
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('关闭（全部同色')).click()`);
+  assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), false);
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
   // 验证中央点差切换
@@ -236,15 +254,32 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     throw new Error('等待回合超时');
   };
   let played = 0;
+  let handLeftBefore = null;
+  let handShiftChecked = false;
   for (let step = 0; step < 30 && played < 2; step++) {
     const wt = await waitTurn();
     if (wt === 'zimo' || wt === 'fulou') {
+      if (handLeftBefore == null) {
+        handLeftBefore = await evaluate(`document.querySelector('.th-hand .th-tile')?.getBoundingClientRect().left ?? null`);
+      }
       await evaluate(`(()=>{
         const w=TenhouApp.active.wait;
         const dc=w.legalDapai[w.legalDapai.length-1];
         const tile=dc.startsWith('z')?({z1:'E',z2:'S',z3:'W',z4:'N',z5:'P',z6:'F',z7:'C'}[dc.slice(0,2)]):(dc[1]==='0'?'5'+dc[0]+'r':dc[1]+dc[0]);
         TenhouApp.humanDiscard(tile, dc.endsWith('_')?'d':0);
       })()`);
+      if (!handShiftChecked && handLeftBefore != null) {
+        const postCheck = await evaluate(`({
+          left: document.querySelector('.th-hand .th-tile')?.getBoundingClientRect().left ?? null,
+          hasDrawPh: !!document.querySelector('.th-hand .draw-ph'),
+          oppSlots: [1,2,3].every(r=>!!document.querySelector('.th-opp.s'+r+' .draw-ph, .th-opp.s'+r+' .draw-tile'))
+        })`);
+        if (postCheck.hasDrawPh) {
+          assert.ok(Math.abs(postCheck.left - handLeftBefore) <= 1, `手牌左右平移! before=${handLeftBefore} after=${postCheck.left}`);
+          assert.equal(postCheck.oppSlots, true, '三家对手缺少固定摸牌占位槽');
+          handShiftChecked = true;
+        }
+      }
       played++;
     } else if (wt === 'call') {
       await evaluate(`TenhouApp.humanCallAction('skip')`);
@@ -253,6 +288,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     } else break;
   }
   assert.equal(played, 2);
+  assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-river .th-tile.rv');return t&&t.getBoundingClientRect().width>=30})()`), '1280x720 牌河单张宽度未放大至 >=30px');
 
   // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关绝不拉成横条
   const checkLayout = async (label, expectColSwitches) => {
@@ -281,7 +317,10 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
       }
       const badges=[...document.querySelectorAll('.th-pbadge')];
       if(badges.length!==4) return {ok:false, msg:'badge count '+badges.length};
-      const opps=[...document.querySelectorAll('.th-opp .th-tile')].map(el=>el.getBoundingClientRect());
+      const opps=[...document.querySelectorAll('.th-opp .th-tile:not(.draw-ph)')].map(el=>el.getBoundingClientRect());
+      const rivers=[...document.querySelectorAll('.th-river .th-tile.rv')].map(el=>el.getBoundingClientRect());
+      const hudTl=document.querySelector('.th-hud-tl').getBoundingClientRect();
+      const hudTr=document.querySelector('.th-hud-tr').getBoundingClientRect();
       for(const bEl of badges){
         const br=bEl.getBoundingClientRect();
         if(br.width<=0||br.left<board.left-1||br.right>board.right+1||br.top<board.top-1||br.bottom>board.bottom+1){
@@ -290,6 +329,13 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
         if(hits(br, center)) return {ok:false, msg:'badge overlaps center: '+bEl.className};
         for(const tr of tiles.map(el=>el.getBoundingClientRect())) if(hits(br, tr)) return {ok:false, msg:'badge overlaps hand: '+bEl.className};
         for(const or of opps) if(hits(br, or)) return {ok:false, msg:'badge overlaps opp: '+bEl.className};
+      }
+      for(const or of opps){
+        if(hits(or, hudTl)) return {ok:false, msg:'opp overlaps hudTl'};
+        if(hits(or, hudTr)) return {ok:false, msg:'opp overlaps hudTr'};
+        if(hits(or, swBox)) return {ok:false, msg:'opp overlaps switches'};
+        if(hits(or, center)) return {ok:false, msg:'opp overlaps center'};
+        for(const rr of rivers) if(hits(or, rr)) return {ok:false, msg:'opp overlaps river'};
       }
       return {ok:true, count:tiles.length, swW:Math.round(swBox.width)};
     })()`);
@@ -345,11 +391,27 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(snapAfter.decisions >= snapBefore.decisions);
   assert.ok(snapAfter.toast.includes('已恢复'), '未显示断点恢复提示: ' + snapAfter.toast);
 
-  // 快速打完当前东风战至终局
+  // 快速打完当前东风战至终局，并验证小局结算使用中央悬浮盘不遮挡手牌
+  let checkedRoundOverlay = false;
   for (let loop = 0; loop < 600; loop++) {
     const wt = await waitTurn();
     if (wt === 'match_end') break;
     if (wt === 'round_end') {
+      if (!checkedRoundOverlay) {
+        const ro = await evaluate(`(()=>{
+          const mHidden=document.getElementById('th-modal').hidden;
+          const ov=document.querySelector('.th-round-overlay');
+          const hand=document.querySelector('.th-hand')?.getBoundingClientRect();
+          const ovR=ov?.getBoundingClientRect();
+          const hits=ovR&&hand?(ovR.left<hand.right-1&&ovR.right>hand.left+1&&ovR.top<hand.bottom-1&&ovR.bottom>hand.top+1):false;
+          return {mHidden, hasOv:!!ov, hitsHand:hits, hasNext:!!ov?.querySelector('button.primary')};
+        })()`);
+        assert.equal(ro.mHidden, true, '小局结算不应打开全屏模态框遮挡牌局');
+        assert.equal(ro.hasOv, true, '小局结算缺少中央悬浮盘 .th-round-overlay');
+        assert.equal(ro.hitsHand, false, '小局结算悬浮盘不应遮挡自家手牌');
+        assert.equal(ro.hasNext, true, '小局结算悬浮盘缺少下一局按钮');
+        checkedRoundOverlay = true;
+      }
       await evaluate(`TenhouApp.advanceNextKyoku()`);
     } else if (wt === 'call') {
       await evaluate(`TenhouApp.active.wait.canRon?TenhouApp.humanCallAction('ron'):TenhouApp.humanCallAction('skip')`);

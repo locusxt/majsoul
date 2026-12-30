@@ -299,6 +299,23 @@
     const nm = YAKU_ZH[x.name] || x.name;
     return (x.name === 'ドラ' || x.name === '赤ドラ' || x.name === '裏ドラ') ? `${nm}${x.fanshu}` : nm;
   };
+  const limitTitle = hu => {
+    if (hu.damanguan >= 2) return '双倍役满';
+    if (hu.damanguan === 1) return '役满';
+    const fan = hu.fanshu || 0, fu = hu.fu || 0;
+    if (fan >= 13) return '累计役满';
+    if (fan >= 11) return '三倍满';
+    if (fan >= 8) return '倍满';
+    if (fan >= 6) return '跳满';
+    if (fan >= 5 || (fan === 4 && fu >= 40) || (fan === 3 && fu >= 70)) return '满贯';
+    return `${fu ? fu + '符' : ''}${fan}番`;
+  };
+  const parseYakuEntry = x => {
+    const nm = YAKU_ZH[x.name] || x.name;
+    const isYk = typeof x.fanshu === 'string' && x.fanshu.includes('*');
+    const fanTxt = isYk ? (x.fanshu.length >= 2 ? '双倍役满' : '役满') : `${x.fanshu}番`;
+    return { name: nm, fanTxt };
+  };
   const roundLabel = (zf, jushu, cb) => `${WIND_CHAR[zf] || '西'}${jushu + 1}局${cb ? cb + '本場' : ''}`;
   const clone = v => JSON.parse(JSON.stringify(v));
   const readJson = (k, fb) => {
@@ -346,7 +363,7 @@
     return {
       mode: raw.mode === 'east' ? 'east' : 'south',
       bot: MIAI_BOTS[raw.bot] ? raw.bot : 'C',
-      showTg: raw.showTg !== false,
+      showTg: raw.showTg === true,
       fast: !!raw.fast,
       mat: raw.mat === 'green' ? 'green' : 'navy',
       landscape: !!raw.landscape
@@ -741,6 +758,12 @@
   let autoWin = true;
   let autoTsumogiri = false;
   let analyzingPromise = null;
+  let discardAnimSeq = 0;
+  let roundRevealState = { key: '', step: 0, done: false, peek: false, timers: [] };
+  function clearRoundRevealTimers() {
+    for (const tid of roundRevealState.timers) clearTimeout(tid);
+    roundRevealState.timers = [];
+  }
 
   const $ = id => document.getElementById(id);
   const vpEl = $('th-viewport');
@@ -942,9 +965,36 @@
     const origDapai = game.dapai.bind(game);
     game.dapai = function (p) {
       const dl = this._model.lunban, pid = this._model.player_id[dl];
+      let preSp = null;
+      if (!S.replaying && !reviewState) {
+        try { preSp = parseKobaShoupai(this._model.shoupai[dl]); } catch {}
+      }
       S.inDapai = true; S.deferredKanDora = null;
       let res;
       try { res = origDapai(p); } finally { S.inDapai = false; }
+      if (!S.replaying && !reviewState && preSp) {
+        const isTg = p.includes('_');
+        const r = (dl - S.myL() + 4) % 4;
+        const cutTile = fromKoba(p.slice(0, 2));
+        let cutIdx = -1;
+        if (!isTg && preSp.hand.length) {
+          if (r === 0 && S.lastHumanCutIdx >= 0 && S.lastHumanCutIdx < preSp.hand.length) {
+            cutIdx = S.lastHumanCutIdx;
+          } else if (r === 0) {
+            cutIdx = preSp.hand.indexOf(cutTile);
+            if (cutIdx < 0) cutIdx = preSp.hand.findIndex(x => base(x) === base(cutTile));
+          } else {
+            const span = Math.max(1, preSp.hand.length - 2);
+            cutIdx = Math.min(preSp.hand.length - 1, Math.max(0, 1 + ((this._model.shan.paishu * 7 + dl * 3) % span)));
+          }
+          if (cutIdx < 0) cutIdx = Math.floor(preSp.hand.length / 2);
+        }
+        if (r === 0) S.lastHumanCutIdx = -1;
+        S.lastDiscard = {
+          id: ++discardAnimSeq, shownId: 0, r, isTsumogiri: isTg,
+          cutIdx, hadDraw: !!preSp.draw, at: performance.now()
+        };
+      }
       if (S.deferredKanDora) {
         S.mjaiLog.push({ type: 'dora', dora_marker: S.deferredKanDora });
         S.deferredKanDora = null;
@@ -1005,6 +1055,8 @@
       miaiHandConfigured: false,
       miaiSyncPromise: null,
       seat0PrefetchMap: new Map(),
+      lastDiscard: null,
+      lastHumanCutIdx: -1,
       replaying: false
     };
   }
@@ -1338,7 +1390,18 @@
       stepTimer = setTimeout(() => { stepTimer = null; skipWaitResolve = null; resolve(); }, ms);
     });
   }
-  function aiStepDelay() { return prefs.fast ? 55 : 290; }
+  function aiStepDelay() { return prefs.fast ? 45 : 360; }
+  function aiThinkDelay(rep, isRiichiLocked) {
+    if (prefs.fast) return 45;
+    if (isRiichiLocked) return 380;
+    if (rep && (rep.hule || rep.gang || rep.fulou || (rep.dapai && rep.dapai.endsWith('*')))) {
+      return 950 + Math.floor(Math.random() * 380);
+    }
+    if (rep && rep.dapai && rep.dapai.includes('_')) {
+      return 480 + Math.floor(Math.random() * 240);
+    }
+    return 740 + Math.floor(Math.random() * 420);
+  }
 
   async function pumpGame(S, tok) {
     const stale = () => tok !== aiEpoch || activeRun !== S || !!reviewState;
@@ -1393,7 +1456,6 @@
           }
           S.wait = { type: 'round_end', kind: st };
           renderBoard();
-          openRoundEndModal(S);
           return;
         }
 
@@ -1441,7 +1503,7 @@
           const legalDapai = g.get_dapai() || [];
           if (m.shoupai[aiL].lizhi && !canTsumo && !gangList.length) {
             renderBoard();
-            await pauseMs(prefs.fast ? 35 : 150);
+            await pauseMs(aiThinkDelay(null, true));
             if (stale()) return;
             g._reply[aiPid] = { dapai: legalDapai[legalDapai.length - 1] };
             commitStep(S, {});
@@ -1460,7 +1522,7 @@
               g._reply[aiPid] = rep;
             }
           }
-          await pauseMs(aiStepDelay());
+          await pauseMs(aiThinkDelay(rep, false));
           if (stale()) return;
           commitStep(S, {});
           continue;
@@ -1529,6 +1591,11 @@
               renderBoard();
               return;
             }
+          }
+          if (!prefs.fast && S.lastDiscard && S.lastDiscard.shownId !== S.lastDiscard.id) {
+            renderBoard();
+            await pauseMs(250);
+            if (stale()) return;
           }
           commitStep(S, {});
           continue;
@@ -1619,6 +1686,7 @@
     const dc = resolveDapaiCode(tileStr, key, S.wait.legalDapai || []);
     if (!dc) return;
     const withRiichi = !!(S.riichiArmed && S.wait.type === 'zimo' && (S.wait.lizhiList || []).includes(dc));
+    S.lastHumanCutIdx = key === 'd' ? -1 : Number(key);
     pushDecision(S, {
       phase: 'discard',
       chosenKey: (withRiichi ? 'r:' : 'd:') + tileStr,
@@ -1697,6 +1765,8 @@
   function advanceNextKyoku() {
     const S = activeRun;
     if (!S || !S.roundEnded || S.ended) return;
+    clearRoundRevealTimers();
+    roundRevealState = { key: '', step: 0, done: false, peek: false, timers: [] };
     closeModal();
     S.completedKyokus.push(snapshotCurrentKyoku(S));
     S.roundEnded = false; S.roundKind = null; S.wait = null;
@@ -1705,6 +1775,8 @@
   }
   function startNewMatch(mode = prefs.mode, bot = prefs.bot, lobby = null) {
     clearStepTimer();
+    clearRoundRevealTimers();
+    roundRevealState = { key: '', step: 0, done: false, peek: false, timers: [] };
     aiEpoch++;
     reviewState = null;
     prefs.mode = mode; prefs.bot = bot;
@@ -1897,19 +1969,21 @@
       boardEl.append(anc);
     });
 
-    // 3) 三家暗手与副露
+    // 3) 三家暗手与副露（贴近上/左/右边缘；固定 14 张摸牌占位槽）
     seats.forEach(s => {
       if (s.r === 0) return;
-      const anc = h('div', `th-opp-anchor s${s.r}`);
-      const opp = h('div', 'th-opp');
+      const opp = h('div', `th-opp s${s.r}`);
       const bks = h('div', 'bks');
       const showOpen = revealAll || (isReview && reviewState.revealHands);
       if (showOpen) {
         s.hand.forEach(t => bks.append(tileEl(t, 'om')));
-        if (s.draw) { bks.append(h('span', 'draw-gap')); bks.append(tileEl(s.draw, 'om')); }
+        bks.append(h('span', 'draw-gap'));
+        bks.append(s.draw ? tileEl(s.draw, 'om draw-tile') : tileEl('back', 'om draw-ph'));
       } else {
         const cnt = Math.max(0, 13 - 3 * s.melds.length);
         for (let i = 0; i < cnt; i++) bks.append(tileEl('back', 'om'));
+        bks.append(h('span', 'draw-gap'));
+        bks.append(s.draw ? tileEl('back', 'om draw-tile') : tileEl('back', 'om draw-ph'));
       }
       opp.append(bks);
       if (s.melds.length) {
@@ -1917,8 +1991,7 @@
         s.melds.forEach(ml => mz.append(renderMeld(ml)));
         opp.append(mz);
       }
-      anc.append(opp);
-      boardEl.append(anc);
+      boardEl.append(opp);
     });
 
     // 4) 四家牌河角位天凤式桌布方印（满 R1800 才显示 R 值；否则居中显示大楷体段位 + 昵称）
@@ -2018,6 +2091,12 @@
       }
     });
     selfRow.append(handEl);
+    if (!me.draw) {
+      handEl.append(h('span', 'gap'));
+      const ph = tileEl('back', 'draw-ph');
+      ph.setAttribute('aria-hidden', 'true');
+      handEl.append(ph);
+    }
     if (me.melds.length) {
       const mz = h('div', 'th-mymelds');
       me.melds.forEach(ml => mz.append(renderMeld(ml)));
@@ -2109,6 +2188,203 @@
     }
 
     renderToastOnly();
+
+    // 7) 小局结算：中央半透明悬浮盘逐项「报菜名」（不遮挡四周摊牌）
+    if (!isReview && activeRun?.roundEnded && !activeRun.ended) {
+      boardEl.append(buildRoundOverlay(activeRun));
+    }
+
+    // 8) 原版天凤式手切/摸切飞牌与理牌动画
+    playDiscardAnimation(isReview);
+  }
+
+  function playDiscardAnimation(isReview) {
+    if (prefs.fast || isReview || !activeRun?.lastDiscard) return;
+    const ld = activeRun.lastDiscard;
+    if (ld.shownId === ld.id || performance.now() - ld.at > 500) return;
+    ld.shownId = ld.id;
+    const rvRows = boardEl.querySelectorAll(`.th-rv-anchor.s${ld.r} .th-rv-row .th-tile.rv`);
+    const dstEl = rvRows[rvRows.length - 1];
+    if (!dstEl || typeof dstEl.animate !== 'function') return;
+    const handTiles = ld.r === 0
+      ? [...boardEl.querySelectorAll('.th-hand .th-tile:not(.draw-ph)')]
+      : [...boardEl.querySelectorAll(`.th-opp.s${ld.r} .bks .th-tile:not(.draw-ph)`)];
+    const drawSlot = ld.r === 0
+      ? boardEl.querySelector('.th-hand .draw-ph, .th-hand .gap + .th-tile, .th-hand .gap + .th-hslot .th-tile')
+      : boardEl.querySelector(`.th-opp.s${ld.r} .bks .draw-tile, .th-opp.s${ld.r} .bks .draw-ph`);
+    const srcEl = ld.isTsumogiri ? (drawSlot || handTiles[handTiles.length - 1])
+      : (handTiles[Math.min(Math.max(0, ld.cutIdx), Math.max(0, handTiles.length - 1))] || drawSlot);
+    if (srcEl) {
+      const sr = srcEl.getBoundingClientRect(), dr = dstEl.getBoundingClientRect();
+      const vx = (sr.left + sr.width / 2) - (dr.left + dr.width / 2);
+      const vy = (sr.top + sr.height / 2) - (dr.top + dr.height / 2);
+      const isRot = vpEl.classList.contains('table-view') && window.innerHeight > window.innerWidth;
+      const isRiichiTile = !!dstEl.closest('.rv-riichi-wrap');
+      const deg = -90 * ld.r + (isRiichiTile ? -90 : 0) + (isRot ? 90 : 0);
+      const rad = -deg * Math.PI / 180;
+      const lx = vx * Math.cos(rad) - vy * Math.sin(rad);
+      const ly = vx * Math.sin(rad) + vy * Math.cos(rad);
+      dstEl.animate([
+        { transform: `${isRiichiTile ? 'rotate(-90deg) ' : ''}translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px) scale(0.92)`, opacity: 0.72 },
+        { transform: isRiichiTile ? 'rotate(-90deg)' : 'none', opacity: 1 }
+      ], { duration: 155, easing: 'cubic-bezier(.22,.78,.28,1)' });
+    }
+    if (!ld.isTsumogiri && ld.hadDraw && handTiles.length) {
+      const start = Math.max(0, Math.min(ld.cutIdx, handTiles.length - 1));
+      for (let i = start; i < handTiles.length; i++) {
+        handTiles[i].animate([
+          { transform: 'translateX(calc(var(--w) * 1.05))' },
+          { transform: 'translateX(0)' }
+        ], { duration: 220, delay: 55, easing: 'ease-out' });
+      }
+    }
+  }
+
+  function applyRevealStep(ovEl, totalYakus) {
+    const items = ovEl.querySelectorAll('.th-ro-yaku');
+    items.forEach((el, i) => el.classList.toggle('on', roundRevealState.done || i < roundRevealState.step));
+    const showEnd = roundRevealState.done;
+    ovEl.querySelectorAll('.th-ro-total, .th-ro-compass').forEach(el => el.classList.toggle('on', showEnd));
+    const uraRow = ovEl.querySelector('.th-ro-ura');
+    if (uraRow) {
+      uraRow.querySelectorAll('.th-tile').forEach(t => {
+        if (showEnd && t.dataset.ura) {
+          const real = tileEl(t.dataset.ura, 'in');
+          t.replaceWith(real);
+        }
+      });
+    }
+  }
+  function revealAllRoundOverlay(ovEl) {
+    clearRoundRevealTimers();
+    roundRevealState.done = true;
+    roundRevealState.step = 999;
+    const target = ovEl || boardEl.querySelector('.th-round-overlay');
+    if (target) applyRevealStep(target, 999);
+  }
+  function buildRoundOverlay(S) {
+    const g = S.game, m = g._model, myL = S.myL();
+    const kLog = g._paipu.log[g._paipu.log.length - 1] || [];
+    const hules = kLog.filter(e => e.hule).map(e => e.hule);
+    const ping = kLog.find(e => e.pingju)?.pingju || null;
+    const key = `${S.id}:${S.completedKyokus.length}:${hules.length}:${ping?.name || ''}`;
+    if (roundRevealState.key !== key) {
+      clearRoundRevealTimers();
+      roundRevealState = { key, step: 0, done: !!prefs.fast || !hules.length, peek: false, timers: [] };
+    }
+    const ov = h('div', 'th-round-overlay' + (roundRevealState.peek ? ' peek' : ''));
+    const head = h('div', 'th-ro-head');
+    head.append(h('span', 'th-ro-title', roundLabel(m.zhuangfeng, m.jushu, m.changbang) + (hules.length ? ' 和牌' : ' 流局')));
+    if (hules.length) {
+      const desc = hules.map(hu => {
+        const who = getPlayerInfo(S.players, m.player_id[hu.l]).name;
+        const how = hu.baojia == null ? '自摸' : `荣和 ${getPlayerInfo(S.players, m.player_id[hu.baojia]).name}`;
+        return `${who} ${how}`;
+      }).join(' / ');
+      head.append(h('span', 'th-ro-who', desc));
+    }
+    ov.append(head);
+
+    let totalYakus = 0;
+    if (hules.length) {
+      const doraRow = h('div', 'th-ro-doras');
+      const dGrp = h('div', 'th-ro-dora-grp');
+      dGrp.append(h('span', null, '表宝:'));
+      m.shan.baopai.map(fromKoba).forEach(t => dGrp.append(tileEl(t, 'in')));
+      doraRow.append(dGrp);
+      const uras = hules.find(hu => hu.fubaopai?.length)?.fubaopai || [];
+      if (uras.length) {
+        const uGrp = h('div', 'th-ro-dora-grp th-ro-ura');
+        uGrp.append(h('span', null, '里宝:'));
+        uras.forEach(k => {
+          const code = fromKoba(k);
+          if (roundRevealState.done) {
+            uGrp.append(tileEl(code, 'in'));
+          } else {
+            const bk = tileEl('back', 'in');
+            bk.dataset.ura = code;
+            uGrp.append(bk);
+          }
+        });
+        doraRow.append(uGrp);
+      }
+      ov.append(doraRow);
+
+      hules.forEach((hu, hi) => {
+        if (hi > 0) ov.append(h('div', 'th-ro-sep'));
+        const entries = (hu.hupai || []).map(parseYakuEntry);
+        totalYakus += entries.length;
+        const grid = h('div', 'th-ro-yakus' + (entries.length < 4 ? ' single' : ''));
+        entries.forEach(en => {
+          const row = h('div', 'th-ro-yaku');
+          row.append(h('span', null, en.name), h('span', 'fn', en.fanTxt));
+          grid.append(row);
+        });
+        ov.append(grid);
+        ov.append(h('div', 'th-ro-total', `${limitTitle(hu)}　${hu.defen}点`));
+      });
+    } else {
+      ov.append(h('div', 'th-ro-total on', PINGJU_ZH[ping?.name] || ping?.name || '荒牌流局'));
+    }
+
+    const compass = h('div', 'th-ro-compass' + (roundRevealState.done ? ' on' : ''));
+    [0, 1, 2, 3].forEach(r => {
+      const l = (myL + r) % 4, pid = m.player_id[l], info = getPlayerInfo(S.players, pid), b = seatBalance(S, l);
+      const cell = h('div', `th-ro-seat s${r}` + (r === 0 ? ' me' : ''));
+      cell.append(h('div', 'sn', `${WIND_CHAR[l]} ${info.name}`));
+      const scLine = h('div', null);
+      scLine.append(h('span', 'sp', String(b.score)));
+      if (b.delta) scLine.append(h('span', 'sd ' + (b.delta > 0 ? 'up' : 'dn'), fmtSigned(b.delta)));
+      cell.append(scLine);
+      compass.append(cell);
+    });
+    ov.append(compass);
+
+    const foot = h('div', 'th-ro-foot');
+    if (!roundRevealState.done) foot.append(h('span', 'th-ro-hint', '点击展开全部'));
+    const btns = h('div', 'th-ro-btns');
+    const peekBtn = h('button', 'th-btn', roundRevealState.peek ? '显示结算' : '看牌河');
+    peekBtn.type = 'button';
+    peekBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      roundRevealState.peek = !roundRevealState.peek;
+      ov.classList.toggle('peek', roundRevealState.peek);
+      peekBtn.textContent = roundRevealState.peek ? '显示结算' : '看牌河';
+    });
+    const nextBtn = h('button', 'th-btn primary', '下一局');
+    nextBtn.type = 'button';
+    nextBtn.addEventListener('click', e => { e.stopPropagation(); advanceNextKyoku(); });
+    btns.append(peekBtn, nextBtn);
+    foot.append(btns);
+    ov.append(foot);
+
+    ov.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!roundRevealState.done) revealAllRoundOverlay(ov);
+    });
+
+    applyRevealStep(ov, totalYakus);
+    if (!roundRevealState.done && !roundRevealState.timers.length) {
+      for (let i = 1; i <= totalYakus; i++) {
+        const tid = setTimeout(() => {
+          roundRevealState.step = i;
+          const cur = boardEl.querySelector('.th-round-overlay');
+          if (cur) applyRevealStep(cur, totalYakus);
+        }, i * 340);
+        roundRevealState.timers.push(tid);
+      }
+      const fin = setTimeout(() => {
+        roundRevealState.done = true;
+        roundRevealState.step = totalYakus;
+        const cur = boardEl.querySelector('.th-round-overlay');
+        if (cur) {
+          applyRevealStep(cur, totalYakus);
+          cur.querySelector('.th-ro-hint')?.remove();
+        }
+      }, totalYakus * 340 + 240);
+      roundRevealState.timers.push(fin);
+    }
+    return ov;
   }
 
   // ---------- 复盘界面控制 ----------
@@ -2257,20 +2533,20 @@
         const tgRow = h('div', 'th-opt-row');
         tgRow.append(h('span', 'th-opt-label', '牌河区分摸切与手切'));
         const tgBtns = h('div', 'th-opt-btns');
-        [[true, '开启（摸切略暗）'], [false, '关闭（全部同色）']].forEach(([v, lbl]) => {
+        [[false, '关闭（全部同色 · 天凤原版）'], [true, '开启（摸切略暗 · 辅助读牌）']].forEach(([v, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
           b.setAttribute('aria-pressed', String(prefs.showTg === v));
           b.onclick = () => { prefs.showTg = v; writeJson(KEYS.prefs, prefs); renderBoard(); render(); };
           tgBtns.append(b);
         });
         tgRow.append(tgBtns);
-        tgRow.append(h('p', 'th-note', '刚摸到直接打出的牌（摸切）颜色略微变暗，从手牌选出打的牌（手切）保持亮白，方便读牌。'));
+        tgRow.append(h('p', 'th-note', '原版天凤牌河全部同色，靠手牌飞出与理牌动画区分手切/摸切；也可开启摸切略暗辅助读牌。'));
         box.append(tgRow);
 
         const spRow = h('div', 'th-opt-row');
         spRow.append(h('span', 'th-opt-label', 'AI 出牌速度'));
         const spBtns = h('div', 'th-opt-btns');
-        [[false, '标准（拟真停顿）'], [true, '快速（减少等待）']].forEach(([v, lbl]) => {
+        [[false, '拟真（真人思考节奏）'], [true, '快速（减少等待）']].forEach(([v, lbl]) => {
           const b = h('button', 'th-btn', lbl); b.type = 'button';
           b.setAttribute('aria-pressed', String(!!prefs.fast === v));
           b.onclick = () => { prefs.fast = v; writeJson(KEYS.prefs, prefs); render(); };
@@ -2713,6 +2989,7 @@
   $('rv-reanalyze').onclick = () => runReviewAnalysis(true);
   $('rv-exit').onclick = exitReview;
 
+  boardEl.addEventListener('dblclick', e => e.preventDefault());
   boardEl.addEventListener('click', () => {
     if (skipWaitResolve) { clearStepTimer(); return; }
     if (hlKey != null) { clearHl(); return; }
@@ -2731,6 +3008,12 @@
       else if (e.key === 'ArrowRight') { e.preventDefault(); stepReview(1); }
       else if (e.key === 'e' || e.key === 'E') { e.preventDefault(); jumpNextBlunder(); }
       else if (e.key === 'Escape') { exitReview(); }
+      return;
+    }
+    if (activeRun?.roundEnded && !activeRun.ended && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      if (!roundRevealState.done) revealAllRoundOverlay();
+      else advanceNextKyoku();
       return;
     }
     if (e.key === 'Escape') {

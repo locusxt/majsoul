@@ -118,7 +118,18 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     await new Promise(r => setTimeout(r, 80));
   }
   assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-seat').length===4`));
+  assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-dora-wall .th-tile').length===5`), '中央方盘缺少5槽宝牌指示牌');
+  assert.equal(await evaluate(`!!document.getElementById('th-hud-dora')`), false, '左上角不应残留旧宝牌指示条');
+  assert.ok(await evaluate(`document.querySelectorAll('.th-center .th-sticks .th-stick-item').length===2`), '中央方盘未常驻本场与立直棒');
   assert.ok(await evaluate(`document.querySelectorAll('.th-river').length===4`));
+  const pCheck = await evaluate(`(()=>{
+    const bs=[...document.querySelectorAll('.th-pbadge')].map(el=>el.textContent);
+    const p0=document.querySelector('.th-pbadge.p0')?.textContent||'';
+    return {count:bs.length, p0, all:bs.join('|')};
+  })()`);
+  assert.equal(pCheck.count, 4, '牌桌应显示4名玩家铭牌');
+  assert.ok(pCheck.p0.includes('Yuzu') && /[级段]|新人|天凤/.test(pCheck.p0) && /R\d{4}/.test(pCheck.p0), '自家铭牌缺少 Yuzu/段位/R值: ' + pCheck.p0);
+  assert.ok(!/Miai-\d/.test(pCheck.all), '不应出现旧 Miai-1/2/3 编号: ' + pCheck.all);
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
   assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
   assert.equal(await evaluate(`!!document.querySelector('a[href="./"]')`), false, '不应保留错题本跳转链接');
@@ -203,6 +214,18 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
           return {ok:false, msg:'board not full viewport '+JSON.stringify(board)};
         }
       }
+      const badges=[...document.querySelectorAll('.th-pbadge')];
+      if(badges.length!==4) return {ok:false, msg:'badge count '+badges.length};
+      const opps=[...document.querySelectorAll('.th-opp .th-tile')].map(el=>el.getBoundingClientRect());
+      for(const bEl of badges){
+        const br=bEl.getBoundingClientRect();
+        if(br.width<=0||br.left<board.left-1||br.right>board.right+1||br.top<board.top-1||br.bottom>board.bottom+1){
+          return {ok:false, msg:'badge overflow '+bEl.className+' '+JSON.stringify({board,br})};
+        }
+        if(hits(br, center)) return {ok:false, msg:'badge overlaps center: '+bEl.className};
+        for(const tr of tiles.map(el=>el.getBoundingClientRect())) if(hits(br, tr)) return {ok:false, msg:'badge overlaps hand: '+bEl.className};
+        for(const or of opps) if(hits(br, or)) return {ok:false, msg:'badge overlaps opp: '+bEl.className};
+      }
       return {ok:true, count:tiles.length, swW:Math.round(swBox.width)};
     })()`);
     assert.ok(res.ok, `${label}: ${res.msg}`);
@@ -280,13 +303,24 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     matches: TenhouApp.stats.all.matches,
     eastMatches: TenhouApp.stats.east.matches,
     histLen: TenhouApp.history.length,
+    profile: TenhouApp.profile,
+    hist0: TenhouApp.history[0],
     modalText: document.getElementById('th-modal-box')?.textContent || ''
   })`);
   assert.equal(doneCheck.activeCleared, true, '终局后未清除断点存档');
   assert.equal(doneCheck.matches, 1);
   assert.equal(doneCheck.eastMatches, 1);
   assert.equal(doneCheck.histLen, 1);
-  assert.ok(doneCheck.modalText.includes('对局结束'), '未弹出终局结算框');
+  assert.equal(doneCheck.profile.name, 'Yuzu');
+  assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.ptDelta === 'number', '缺少段位PT结算');
+  assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.rateDelta === 'number', '缺少R值变动结算');
+  assert.ok(doneCheck.hist0.players?.length === 4 && doneCheck.hist0.players[0].name === 'Yuzu', '历史对局缺少4名玩家信息');
+  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('R变动'), '终局结算框缺少玩家/R变动');
+  assert.ok(!/Miai-\d/.test(doneCheck.modalText), '终局结算框不应出现 Miai-1/2/3');
+  await evaluate(`document.getElementById('btn-stats').click()`);
+  const statsModalText = await evaluate(`document.getElementById('th-modal-box')?.textContent || ''`);
+  assert.ok(statsModalText.includes('Yuzu') && /[级段]|新人|天凤/.test(statsModalText) && /R\d{4}/.test(statsModalText), '战绩统计缺少 Yuzu 段位/R值栏');
+  await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
   // 给历史对局注入模拟 Miai 评分并验证复盘一致率、概率柱、下一恶手和暗手明暗切换
   const reviewOk = await evaluate(`(()=>{

@@ -44,6 +44,101 @@
     './miai/mikiri_v1.wgsl', './miai/mikiri.json'
   ];
 
+  // 天凤段位体系与 16 名拟真 AI 玩家名册
+  const DAN_LIST = [
+    '新人', '9级', '8级', '7级', '6级', '5级', '4级', '3级', '2级', '1级',
+    '初段', '二段', '三段', '四段', '五段', '六段', '七段', '八段', '九段', '十段', '天凤'
+  ];
+  const DAN_LOSS_4P = [
+    0, 0, 0, -15, -15, -15, -30, -30, -30, -30,
+    -30, -45, -60, -75, -90, -105, -120, -135, -150, -165, 0
+  ];
+  const AI_ROSTER = [
+    { name: '牌河读书人', danIdx: 17, rate: 2162 },
+    { name: '南风知我意', danIdx: 16, rate: 2084 },
+    { name: '清一色研究', danIdx: 15, rate: 2015 },
+    { name: '立直即安牌', danIdx: 16, rate: 2110 },
+    { name: '门清默听派', danIdx: 14, rate: 1948 },
+    { name: '海底摸月', danIdx: 17, rate: 2195 },
+    { name: '断幺九仙人', danIdx: 15, rate: 1986 },
+    { name: '岭上开花', danIdx: 18, rate: 2246 },
+    { name: 'Kaze', danIdx: 16, rate: 2072 },
+    { name: 'Akira', danIdx: 17, rate: 2150 },
+    { name: 'Rin', danIdx: 15, rate: 2028 },
+    { name: 'Sora', danIdx: 18, rate: 2268 },
+    { name: '白发中', danIdx: 14, rate: 1925 },
+    { name: '七对子大师', danIdx: 15, rate: 1994 },
+    { name: '一发入魂', danIdx: 16, rate: 2096 },
+    { name: '东场速攻', danIdx: 14, rate: 1955 }
+  ];
+  const danName = idx => DAN_LIST[Math.max(0, Math.min(DAN_LIST.length - 1, idx | 0))] || '四段';
+  const danNeedPt = idx => idx >= 20 ? 0 : idx >= 10 ? (idx - 9) * 400 : 200;
+  function defaultProfile() {
+    return { name: 'Yuzu', danIdx: 13, pt: 800, rate: 1800, maxDanIdx: 13, maxRate: 1800 };
+  }
+  function pickMatchPlayers(profile) {
+    const pool = AI_ROSTER.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const me = { name: profile?.name || 'Yuzu', danIdx: profile?.danIdx ?? 13, rate: profile?.rate ?? 1800 };
+    return [me, ...pool.slice(0, 3).map(p => ({ ...p }))];
+  }
+  function fallbackPlayers() {
+    const pf = stats?.profile || defaultProfile();
+    return [{ name: pf.name, danIdx: pf.danIdx, rate: pf.rate }, { ...AI_ROSTER[0] }, { ...AI_ROSTER[1] }, { ...AI_ROSTER[2] }];
+  }
+  function getPlayerInfo(list, pid) {
+    const src = (Array.isArray(list) && list.length === 4) ? list : fallbackPlayers();
+    return src[pid] || fallbackPlayers()[pid] || { name: 'Yuzu', danIdx: 13, rate: 1800 };
+  }
+  function calcRateDelta(mode, rank, myR, players) {
+    const avgR = players.reduce((s, p) => s + (p.rate || 1800), 0) / 4;
+    const baseR = [30, 10, -10, -30][Math.max(0, Math.min(3, (rank || 1) - 1))];
+    const k = mode === 'east' ? 0.16 : 0.24;
+    return Math.round(k * (baseR + (avgR - myR) / 40));
+  }
+  function calcDanDelta(mode, rank, danIdx) {
+    if (danIdx >= 20) return 0;
+    const k4 = DAN_LOSS_4P[Math.max(0, Math.min(19, danIdx | 0))] || 0;
+    const southTable = [75, 30, 0, k4];
+    const r = Math.max(0, Math.min(3, (rank || 1) - 1));
+    return mode === 'east' ? Math.round(southTable[r] * 2 / 3) : southTable[r];
+  }
+  function applyProfileProgression(profile, mode, rank, players) {
+    const oldDanIdx = profile.danIdx;
+    const oldPt = profile.pt;
+    const oldRate = profile.rate;
+    const ptDelta = calcDanDelta(mode, rank, oldDanIdx);
+    const rateDelta = calcRateDelta(mode, rank, oldRate, players);
+    let danIdx = oldDanIdx;
+    let pt = oldPt + ptDelta;
+    if (danIdx < 20) {
+      const need = danNeedPt(danIdx);
+      if (pt >= need) {
+        danIdx++;
+        pt = danIdx >= 20 ? 0 : Math.floor(danNeedPt(danIdx) / 2);
+      } else if (pt < 0) {
+        if (danIdx >= 10) {
+          danIdx--;
+          pt = Math.floor(danNeedPt(danIdx) / 2);
+        } else {
+          pt = 0;
+        }
+      }
+    } else {
+      pt = 0;
+    }
+    const rate = Math.max(1000, oldRate + rateDelta);
+    profile.danIdx = danIdx;
+    profile.pt = pt;
+    profile.rate = rate;
+    profile.maxDanIdx = Math.max(profile.maxDanIdx ?? oldDanIdx, danIdx);
+    profile.maxRate = Math.max(profile.maxRate ?? oldRate, rate);
+    return { oldDanIdx, newDanIdx: danIdx, oldPt, newPt: pt, ptDelta, oldRate, newRate: rate, rateDelta, promoted: danIdx > oldDanIdx, demoted: danIdx < oldDanIdx };
+  }
+
   const KEYS = {
     active: 'mj-tenhou-active-v1',
     stats: 'mj-tenhou-stats-v1',
@@ -123,11 +218,22 @@
   }
   function loadStats() {
     const raw = readJson(KEYS.stats, null);
-    if (!raw || !raw.all) return { all: emptyBucket(), east: emptyBucket(), south: emptyBucket() };
+    if (!raw || !raw.all) return { all: emptyBucket(), east: emptyBucket(), south: emptyBucket(), profile: defaultProfile() };
+    const all = { ...emptyBucket(), ...raw.all };
+    let profile = raw.profile ? { ...defaultProfile(), ...raw.profile, name: 'Yuzu' } : defaultProfile();
+    if (!raw.profile && all.matches > 0) {
+      const rks = all.ranks || [0, 0, 0, 0];
+      const estPt = (rks[0] || 0) * 75 + (rks[1] || 0) * 30 - (rks[3] || 0) * 75;
+      const estR = Math.round(((rks[0] || 0) * 30 + (rks[1] || 0) * 10 - (rks[2] || 0) * 10 - (rks[3] || 0) * 30) * 0.24);
+      profile.pt = Math.max(0, Math.min(danNeedPt(profile.danIdx) - 1, profile.pt + estPt));
+      profile.rate = Math.max(1000, profile.rate + estR);
+      profile.maxRate = Math.max(profile.maxRate, profile.rate);
+    }
     return {
-      all: { ...emptyBucket(), ...raw.all },
+      all,
       east: { ...emptyBucket(), ...raw.east },
-      south: { ...emptyBucket(), ...raw.south }
+      south: { ...emptyBucket(), ...raw.south },
+      profile
     };
   }
   function loadPrefs() {
@@ -760,7 +866,7 @@
     }
   }
 
-  function makeRunBase(mode, bot, qijia) {
+  function makeRunBase(mode, bot, qijia, players) {
     return {
       version: 1,
       id: 'th_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
@@ -768,6 +874,7 @@
       updatedAt: Date.now(),
       mode, bot,
       qijia: qijia ?? Math.floor(Math.random() * 4),
+      players: (Array.isArray(players) && players.length === 4) ? clone(players) : pickMatchPlayers(stats.profile),
       completedKyokus: [],
       currentSeed: null,
       preScores: [25000, 25000, 25000, 25000],
@@ -801,7 +908,7 @@
     S.updatedAt = Date.now();
     const payload = {
       version: 1, id: S.id, startedAt: S.startedAt, updatedAt: S.updatedAt,
-      mode: S.mode, bot: S.bot, qijia: S.qijia,
+      mode: S.mode, bot: S.bot, qijia: S.qijia, players: S.players,
       completedKyokus: S.completedKyokus,
       currentKyoku: {
         seed: S.currentSeed,
@@ -818,7 +925,7 @@
     const saved = readJson(KEYS.active, null);
     if (!saved || !saved.currentKyoku?.seed) return null;
     try {
-      const S = makeRunBase(saved.mode === 'east' ? 'east' : 'south', MIAI_BOTS[saved.bot] ? saved.bot : 'C', saved.qijia ?? 0);
+      const S = makeRunBase(saved.mode === 'east' ? 'east' : 'south', MIAI_BOTS[saved.bot] ? saved.bot : 'C', saved.qijia ?? 0, saved.players);
       S.id = saved.id || S.id;
       S.startedAt = saved.startedAt || Date.now();
       S.updatedAt = saved.updatedAt || Date.now();
@@ -888,6 +995,11 @@
     };
     applyBucket(stats.all);
     applyBucket(stats[match.mode]);
+    if (!stats.profile) stats.profile = defaultProfile();
+    const pl = (Array.isArray(match.players) && match.players.length === 4) ? match.players : fallbackPlayers();
+    match.players = clone(pl);
+    match.finalRateDeltas = [0, 1, 2, 3].map(pid => calcRateDelta(match.mode, match.finalRank?.[pid] || 1, pl[pid].rate || 1800, pl));
+    match.profileDelta = applyProfileProgression(stats.profile, match.mode, match.rank || 1, pl);
     writeJson(KEYS.stats, stats);
     const hist = loadHistory();
     hist.unshift(match);
@@ -1127,6 +1239,7 @@
             finishedAt: Date.now(),
             mode: S.mode,
             bot: S.bot,
+            players: clone(S.players || fallbackPlayers()),
             rank,
             defen: g._paipu.defen[0],
             point: pt,
@@ -1214,7 +1327,7 @@
             commitStep(S, {});
             continue;
           }
-          setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · ${REL_LABEL[(aiL - myL + 4) % 4]}思考中…`);
+          setStatus(`${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · ${getPlayerInfo(S.players, aiPid).name} 思考中…`);
           renderBoard();
           let rep = {};
           if (miaiRuntime.ready) {
@@ -1292,7 +1405,7 @@
               if (noCall && !canRon) {
                 humanCallAction('skip'); continue;
               }
-              setStatus(`${REL_LABEL[(dL - myL + 4) % 4]}打出 ${tname(fromKoba(g._dapai.slice(0, 2)))}，是否鸣牌/荣和？`);
+              setStatus(`${getPlayerInfo(S.players, m.player_id[dL]).name} 打出 ${tname(fromKoba(g._dapai.slice(0, 2)))}，是否鸣牌/荣和？`);
               renderBoard();
               return;
             }
@@ -1326,7 +1439,7 @@
               if (stale()) return;
               humanCallAction('ron'); return;
             }
-            setStatus(`${REL_LABEL[(m.lunban - myL + 4) % 4]}开杠 ${tname(fromKoba(robTile))}，可抢杠和`);
+            setStatus(`${getPlayerInfo(S.players, m.player_id[m.lunban]).name} 开杠 ${tname(fromKoba(robTile))}，可抢杠和`);
             renderBoard();
             return;
           }
@@ -1558,11 +1671,11 @@
         tmp.game._reply = k.stepReplies[i].map(r => ({ ...r }));
         tmp.game.next();
       }
-      return { game: tmp.game, myL: tmp.myL(), isReview: true, decision: d, kyoku: k, revealAll: !!reviewState.revealHands, wait: null };
+      return { game: tmp.game, myL: tmp.myL(), isReview: true, decision: d, kyoku: k, players: reviewState.match.players || fallbackPlayers(), revealAll: !!reviewState.revealHands, wait: null };
     }
     if (!activeRun?.game) return null;
     return {
-      game: activeRun.game, myL: activeRun.myL(), isReview: false,
+      game: activeRun.game, myL: activeRun.myL(), isReview: false, players: activeRun.players || fallbackPlayers(),
       decision: null, kyoku: null, revealAll: !!activeRun.roundEnded || !!activeRun.ended,
       wait: activeRun.wait
     };
@@ -1589,13 +1702,6 @@
     const doraInds = m.shan.baopai.map(fromKoba);
     const activeTurnL = m.lunban;
 
-    // 同步左上角天凤式宝牌指示条（5 槽位，未翻开显示琥珀背）
-    const hudDora = $('th-hud-dora');
-    if (hudDora) {
-      hudDora.replaceChildren();
-      for (let i = 0; i < 5; i++) hudDora.append(i < doraInds.length ? tileEl(doraInds[i], 'in') : tileEl('back', 'in'));
-    }
-
     // 计算四家分数（结算中加上待分配 _fenpei）
     const seats = [0, 1, 2, 3].map(r => {
       const l = (myL + r) % 4, pid = m.player_id[l];
@@ -1610,21 +1716,20 @@
     });
     const rankOf = sc => 1 + seats.filter(x => x.score > sc).length;
 
-    // 1) 中央黑盘（纯正天凤风格：局名 + 余牌 + 点棒 + 四边风位分数）
+    // 1) 中央黑盘（纯正天凤风格：局名/余牌 + 5槽宝牌指示牌 + 常驻点棒 + 四边风位分数）
     const center = h('div', 'th-center');
     center.title = '点击切换点差与顺位';
     const core = h('div', 'th-center-core');
-    core.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `余${Math.max(0, m.shan.paishu)}`));
-    if (m.changbang || m.lizhibang) {
-      const st = h('div', 'th-sticks');
-      if (m.changbang) {
-        const it = h('span', 'th-stick-item'); it.append(h('i', 'th-sb s100'), h('span', null, String(m.changbang))); st.append(it);
-      }
-      if (m.lizhibang) {
-        const it = h('span', 'th-stick-item'); it.append(h('i', 'th-sb s1000'), h('span', null, String(m.lizhibang))); st.append(it);
-      }
-      core.append(st);
-    }
+    const rdLine = h('div', 'th-rd-line');
+    rdLine.append(h('span', 'th-rd', `${WIND_CHAR[m.zhuangfeng] || '西'}${m.jushu + 1}局`), h('span', 'th-left', `余${Math.max(0, m.shan.paishu)}`));
+    const doraWall = h('div', 'th-dora-wall');
+    doraWall.setAttribute('aria-label', '宝牌指示牌');
+    for (let i = 0; i < 5; i++) doraWall.append(i < doraInds.length ? tileEl(doraInds[i], 'in') : tileEl('back', 'in'));
+    const st = h('div', 'th-sticks');
+    const st100 = h('span', 'th-stick-item'); st100.append(h('i', 'th-sb s100'), h('span', null, String(m.changbang || 0)));
+    const st1000 = h('span', 'th-stick-item'); st1000.append(h('i', 'th-sb s1000'), h('span', null, String(m.lizhibang || 0)));
+    st.append(st100, st1000);
+    core.append(rdLine, doraWall, st);
     center.append(core);
 
     const mySc = seats[0].score;
@@ -1695,7 +1800,15 @@
       boardEl.append(anc);
     });
 
-    // 4) 自家手牌（含复盘概率柱）
+    // 4) 四家玩家铭牌（段位 + 昵称 + R值）
+    seats.forEach(s => {
+      const info = getPlayerInfo(ctx.players, s.pid);
+      const badge = h('div', `th-pbadge p${s.r}`);
+      badge.append(h('span', 'dan', danName(info.danIdx)), h('span', 'nm', info.name), h('span', 'rt', `R${info.rate}`));
+      boardEl.append(badge);
+    });
+
+    // 5) 自家手牌（含复盘概率柱）
     const me = seats[0];
     const selfRow = h('div', 'th-self');
     const handEl = h('div', 'th-hand');
@@ -2092,6 +2205,7 @@
         btn.onclick = () => enterReview({
           id: activeRun.id + '_partial', _partial: true,
           finishedAt: Date.now(), mode: activeRun.mode, bot: activeRun.bot,
+          players: clone(activeRun.players || fallbackPlayers()),
           rank: '进行中', point: 0, kyokus: clone(activeRun.completedKyokus)
         }, activeRun.completedKyokus.length - 1, 0);
         pb.append(btn); box.append(pb);
@@ -2185,8 +2299,9 @@
 
       if (hules.length) {
         hules.forEach(hu => {
-          const who = REL_LABEL[(hu.l - myL + 4) % 4];
-          const how = hu.baojia == null ? '自摸' : `荣和(${REL_LABEL[(hu.baojia - myL + 4) % 4]})`;
+          const wPid = m.player_id[hu.l];
+          const who = getPlayerInfo(S.players, wPid).name;
+          const how = hu.baojia == null ? '自摸' : `荣和(${getPlayerInfo(S.players, m.player_id[hu.baojia]).name})`;
           const fan = hu.damanguan ? '役满' : `${hu.fu ? hu.fu + '符' : ''}${hu.fanshu}番`;
           box.append(h('div', 'th-yaku-line', `${who} ${how} ${hu.defen}点 · ${fan}（${(hu.hupai || []).map(fmtYaku).join(' · ')}）`));
           if (hu.fubaopai?.length) {
@@ -2201,11 +2316,12 @@
       }
 
       const tb = h('table', 'th-table');
-      tb.innerHTML = '<tr><th>座位</th><th>自风</th><th>点数</th><th>本局收支</th></tr>';
+      tb.innerHTML = '<tr><th>玩家</th><th>自风</th><th>点数</th><th>本局收支</th></tr>';
       [0, 1, 2, 3].forEach(r => {
-        const l = (myL + r) % 4, b = seatBalance(S, l);
+        const l = (myL + r) % 4, pid = m.player_id[l], info = getPlayerInfo(S.players, pid), b = seatBalance(S, l);
         const tr = h('tr', r === 0 ? 'me' : '');
-        tr.innerHTML = `<td>${REL_LABEL[r]}</td><td>${WIND_CHAR[l]}</td><td>${b.score}</td><td>${fmtSigned(b.delta)}</td>`;
+        const tdN = h('td', null, `[${danName(info.danIdx)}] ${info.name}`);
+        tr.append(tdN, h('td', null, WIND_CHAR[l]), h('td', null, String(b.score)), h('td', null, fmtSigned(b.delta)));
         tb.append(tr);
       });
       box.append(tb);
@@ -2225,13 +2341,49 @@
       const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
       head.append(cls); box.append(head);
 
+      const plList = match.players || fallbackPlayers();
+      const pd = match.profileDelta;
+      if (pd) {
+        const pf = stats.profile || defaultProfile();
+        const bar = h('div', 'th-profile-bar');
+        const main = h('div', 'th-profile-main');
+        main.append(h('span', 'th-profile-name', pf.name));
+        const dTxt = pd.promoted ? `${danName(pd.oldDanIdx)} → ${danName(pd.newDanIdx)} 升段`
+          : pd.demoted ? `${danName(pd.oldDanIdx)} → ${danName(pd.newDanIdx)} 降段`
+          : danName(pd.newDanIdx);
+        main.append(h('span', 'th-profile-dan', dTxt));
+        const ptSpan = h('span', pd.ptDelta >= 0 ? 'th-delta-up' : 'th-delta-dn', `${fmtSigned(pd.ptDelta)}pt`);
+        const rSpan = h('span', 'th-profile-rate', `R${pd.oldRate} → R${pd.newRate} (${fmtSigned(pd.rateDelta)})`);
+        main.append(ptSpan, rSpan);
+        bar.append(main);
+        const need = danNeedPt(pd.newDanIdx);
+        if (need > 0) {
+          const prog = h('div', 'th-profile-prog');
+          const track = h('div', 'th-profile-track');
+          const fill = h('i', 'th-profile-fill');
+          fill.style.width = Math.max(0, Math.min(100, (pd.newPt * 100 / need))).toFixed(1) + '%';
+          track.append(fill);
+          prog.append(track, h('span', 'th-profile-pt', `${pd.newPt}/${need}`));
+          bar.append(prog);
+        }
+        box.append(bar);
+      }
+
       const tb = h('table', 'th-table');
-      tb.innerHTML = '<tr><th>顺位</th><th>玩家</th><th>终局点数</th><th>PT</th></tr>';
+      tb.innerHTML = '<tr><th>顺位</th><th>玩家</th><th>终局点数</th><th>PT</th><th>R变动</th></tr>';
       [0, 1, 2, 3].map(pid => ({ pid, rk: match.finalRank[pid], sc: match.finalDefen[pid], pt: match.finalPoint[pid] }))
         .sort((a, b) => a.rk - b.rk)
         .forEach(x => {
+          const info = getPlayerInfo(plList, x.pid);
+          const rd = match.finalRateDeltas?.[x.pid];
           const tr = h('tr', x.pid === 0 ? 'me' : '');
-          tr.innerHTML = `<td>${x.rk}位</td><td>${x.pid === 0 ? '自家' : 'Miai-' + x.pid}</td><td>${x.sc}</td><td>${fmtSigned(x.pt)}</td>`;
+          tr.append(
+            h('td', null, `${x.rk}位`),
+            h('td', null, `[${danName(info.danIdx)}] ${info.name}`),
+            h('td', null, String(x.sc)),
+            h('td', null, fmtSigned(x.pt)),
+            h('td', rd == null ? '' : (rd >= 0 ? 'th-delta-up' : 'th-delta-dn'), rd == null ? '—' : fmtSigned(rd))
+          );
           tb.append(tr);
         });
       box.append(tb);
@@ -2270,6 +2422,28 @@
         head.append(h('span', 'th-m-title', '战绩统计'));
         const cls = h('button', 'th-btn', '关闭'); cls.type = 'button'; cls.onclick = closeModal;
         head.append(cls); box.append(head);
+
+        const pf = stats.profile || defaultProfile();
+        const pfBar = h('div', 'th-profile-bar');
+        const pfMain = h('div', 'th-profile-main');
+        pfMain.append(
+          h('span', 'th-profile-name', pf.name),
+          h('span', 'th-profile-dan', danName(pf.danIdx)),
+          h('span', 'th-profile-rate', `R${pf.rate}`),
+          h('span', 'th-note', `最高 ${danName(pf.maxDanIdx ?? pf.danIdx)} · R${pf.maxRate ?? pf.rate}`)
+        );
+        pfBar.append(pfMain);
+        const need = danNeedPt(pf.danIdx);
+        if (need > 0) {
+          const prog = h('div', 'th-profile-prog');
+          const track = h('div', 'th-profile-track');
+          const fill = h('i', 'th-profile-fill');
+          fill.style.width = Math.max(0, Math.min(100, (pf.pt * 100 / need))).toFixed(1) + '%';
+          track.append(fill);
+          prog.append(track, h('span', 'th-profile-pt', `${pf.pt}/${need}`));
+          pfBar.append(prog);
+        }
+        box.append(pfBar);
 
         const tabs = h('div', 'th-opt-btns');
         [['all', '全部'], ['east', '东风战'], ['south', '东南战']].forEach(([k, lbl]) => {
@@ -2325,8 +2499,8 @@
         };
         const clr = h('button', 'th-btn danger', '清空记录'); clr.type = 'button';
         clr.onclick = () => {
-          if (!confirm('确定要清空所有战绩与对局记录吗？')) return;
-          stats = { all: emptyBucket(), east: emptyBucket(), south: emptyBucket() };
+          if (!confirm('确定要清空所有战绩与对局记录吗？（段位与 R 值将重置为初始状态）')) return;
+          stats = { all: emptyBucket(), east: emptyBucket(), south: emptyBucket(), profile: defaultProfile() };
           writeJson(KEYS.stats, stats);
           writeJson(KEYS.history, []);
           render();
@@ -2422,6 +2596,7 @@
     get active() { return activeRun; },
     get review() { return reviewState; },
     get stats() { return stats; },
+    get profile() { return stats.profile; },
     get history() { return loadHistory(); },
     startNewMatch, enterReview, exitReview, humanDiscard, humanZimoAction, humanCallAction,
     advanceNextKyoku, saveActiveState, computeMatchReviewStats, analyzeMatchWithMiai,

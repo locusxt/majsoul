@@ -330,28 +330,35 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   }
   assert.equal(played, 2);
   assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-river .th-tile.rv');return t&&t.getBoundingClientRect().width>=30})()`), '1280x720 牌河单张宽度未放大至 >=30px');
-  assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-opp .th-tile.om');return t&&t.getBoundingClientRect().width>=32})()`), '1280x720 对手牌宽度未放大至 >=32px');
+  assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-opp .th-tile.om');return t&&t.getBoundingClientRect().width>=38})()`), '1280x720 对手牌宽度未放大至 >=38px');
 
-  // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关绝不拉成横条
+  // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关始终竖排靠左
   const checkLayout = async (label, expectColSwitches) => {
     const res = await evaluate(`(()=>{
       const board=document.querySelector('.th-board').getBoundingClientRect();
       const tiles=[...document.querySelectorAll('.th-hand .th-tile')];
       if(!tiles.length) return {ok:false, msg:'no tiles'};
       const sws=[...document.querySelectorAll('.th-switches .th-sw')];
-      const swBox=document.querySelector('.th-switches').getBoundingClientRect();
+      const swEl=document.querySelector('.th-switches');
+      const swBox=swEl.getBoundingClientRect();
       const center=document.querySelector('.th-center').getBoundingClientRect();
       const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+      if(sws.length!==3||!(sws[1].offsetTop>sws[0].offsetTop&&sws[2].offsetTop>sws[1].offsetTop&&Math.abs(sws[0].offsetLeft-sws[1].offsetLeft)<=2)){
+        return {ok:false, msg:'switches not vertical column'};
+      }
+      if(swEl.offsetLeft>=document.querySelector('.th-board').clientWidth*0.22){
+        return {ok:false, msg:'switches not on left edge: '+swEl.offsetLeft};
+      }
       for(const el of tiles){
         const r=el.getBoundingClientRect();
         if(r.width<=0||r.left<board.left-1||r.right>board.right+1||r.bottom>board.bottom+1){
           return {ok:false, msg:'tile overflow '+JSON.stringify({board,r})};
         }
-        if(${expectColSwitches} && hits(r, swBox)) return {ok:false, msg:'tile overlaps switches'};
+        if(hits(r, swBox)) return {ok:false, msg:'tile overlaps switches'};
       }
+      if(hits(swBox, center)) return {ok:false, msg:'switches overlap center'};
       if(${expectColSwitches}){
         if(Math.max(swBox.width, swBox.height) > 140) return {ok:false, msg:'switches stretched wide: '+JSON.stringify(swBox)};
-        if(hits(swBox, center)) return {ok:false, msg:'switches overlap center'};
         if(Math.max(board.width, board.height) < Math.max(innerWidth, innerHeight) - 6 ||
            Math.min(board.width, board.height) < Math.min(innerWidth, innerHeight) - 6){
           return {ok:false, msg:'board not full viewport '+JSON.stringify(board)};
@@ -399,7 +406,55 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
     await checkLayout(`${w}x${h} physical landscape`, true);
   }
+  // 横屏立直几何回归：无白底方块、横牌贴齐底边、四家立直棒不压点数/宝牌墙
+  const checkRiichiGeo = async (label) => {
+    const r = await evaluate(`(()=>{
+      const S=TenhouApp.active, g=S.game, m=g._model;
+      const savedLizhi=[...g._lizhi], savedHe=m.he.map(h=>[...h._pai]);
+      g._lizhi=[1,1,1,1];
+      m.he.forEach((h,i)=>{ if(!h._pai.length) h._pai.push('m1'); h._pai.push('p5*'); });
+      TenhouApp.renderAll();
+      const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+      const wraps=[...document.querySelectorAll('.rv-riichi-wrap')];
+      let wrapErr='';
+      if(wraps.length<4) wrapErr='missing wraps '+wraps.length;
+      for(const w of wraps){
+        if(w.classList.contains('th-tile')) wrapErr='wrap has th-tile class';
+        if(getComputedStyle(w).backgroundColor!=='rgba(0, 0, 0, 0)') wrapErr='wrap bg '+getComputedStyle(w).backgroundColor;
+      }
+      const row0=document.querySelector('.th-rv-anchor.s0 .th-rv-row');
+      let alignErr='';
+      if(row0){
+        const rTile=row0.querySelector('.rv-riichi-wrap .th-tile.rv')?.getBoundingClientRect();
+        const nTile=[...row0.children].find(c=>c.classList.contains('th-tile')&&c.classList.contains('rv'))?.getBoundingClientRect();
+        if(rTile&&nTile){
+          const rot=document.querySelector('.th-viewport').classList.contains('table-view')&&innerHeight>innerWidth;
+          const diff=rot?Math.abs(rTile.left-nTile.left):Math.abs(rTile.bottom-nTile.bottom);
+          if(diff>1.5) alignErr='riichi tile baseline diff '+diff.toFixed(2);
+        }
+      }
+      const rsticks=[...document.querySelectorAll('.th-rstick')];
+      const seats=[...document.querySelectorAll('.th-seat')].map(el=>el.getBoundingClientRect());
+      const dora=document.querySelector('.th-dora-wall')?.getBoundingClientRect();
+      let stickErr='';
+      if(rsticks.length!==4) stickErr='rstick count '+rsticks.length;
+      for(const st of rsticks){
+        const sr=st.getBoundingClientRect();
+        if(dora&&hits(sr,dora)) stickErr='rstick hits dora '+st.className;
+        for(const sRect of seats) if(hits(sr,sRect)) stickErr='rstick hits seat '+st.className;
+      }
+      g._lizhi=savedLizhi;
+      m.he.forEach((h,i)=>{ h._pai=savedHe[i]; });
+      TenhouApp.renderAll();
+      return {ok:!wrapErr&&!alignErr&&!stickErr, msg:[wrapErr,alignErr,stickErr].filter(Boolean).join('; ')};
+    })()`);
+    assert.ok(r.ok, `${label} riichi geo: ${r.msg}`);
+  };
+  await checkRiichiGeo('390x844 rotated landscape');
   await evaluate(`document.getElementById('btn-landscape').click()`);
+  await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, mobile: true, deviceScaleFactor: 1 });
+  await evaluate(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);
+  await checkRiichiGeo('844x390 physical landscape');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, mobile: false, deviceScaleFactor: 1 });
 
   // 记录离开前的局状态，刷新页面验证断点恢复
@@ -452,6 +507,32 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
         assert.equal(ro.hasOv, true, '小局结算缺少中央悬浮盘 .th-round-overlay');
         assert.equal(ro.hitsHand, false, '小局结算悬浮盘不应遮挡自家手牌');
         assert.equal(ro.hasNext, true, '小局结算悬浮盘缺少下一局按钮');
+        // 校验「看牌河」收起为不透明角落条且可通过按钮与点击桌面恢复
+        const peekCheck = await evaluate(`(()=>{
+          const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
+          const findBtn=t=>[...document.querySelectorAll('.th-round-overlay button')].find(b=>b.textContent===t);
+          findBtn('看牌河')?.click();
+          const ov=document.querySelector('.th-round-overlay');
+          const ovR=ov.getBoundingClientRect();
+          const centerR=document.querySelector('.th-center').getBoundingClientRect();
+          const riverHit=[...document.querySelectorAll('.th-river .th-tile.rv')].some(el=>hits(ovR,el.getBoundingClientRect()));
+          const opacity=getComputedStyle(ov).opacity;
+          const hasRestore=!!findBtn('恢复结算');
+          const peekActive=ov.classList.contains('peek');
+          findBtn('恢复结算')?.click();
+          const restoredByBtn=!document.querySelector('.th-round-overlay').classList.contains('peek');
+          findBtn('看牌河')?.click();
+          document.querySelector('.th-board').click();
+          const restoredByBoard=!document.querySelector('.th-round-overlay').classList.contains('peek');
+          return {peekActive, opacity, hitsCenter:hits(ovR,centerR), riverHit, hasRestore, restoredByBtn, restoredByBoard};
+        })()`);
+        assert.equal(peekCheck.peekActive, true, '点击看牌河未进入收起态');
+        assert.equal(peekCheck.opacity, '1', '看牌河收起态应保持完全不透明');
+        assert.equal(peekCheck.hitsCenter, false, '看牌河收起条不应遮挡中央黑盘');
+        assert.equal(peekCheck.riverHit, false, '看牌河收起条不应遮挡牌河');
+        assert.equal(peekCheck.hasRestore, true, '看牌河收起态缺少恢复结算按钮');
+        assert.equal(peekCheck.restoredByBtn, true, '点击恢复结算按钮未能恢复弹窗');
+        assert.equal(peekCheck.restoredByBoard, true, '点击牌桌空白处未能恢复结算弹窗');
         checkedRoundOverlay = true;
       }
       await evaluate(`TenhouApp.advanceNextKyoku()`);

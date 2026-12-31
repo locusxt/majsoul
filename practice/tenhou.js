@@ -1063,6 +1063,9 @@
       }
       if (p.endsWith('*')) {
         if (pid === 0) S.myRiichi = true;
+        if (!S.replaying && !reviewState) {
+          S.lastCallSay = { id: ++discardAnimSeq, r: (dl - S.myL() + 4) % 4, txt: '立直', until: performance.now() + 1100 };
+        }
         S.mjaiLog.push({ type: 'reach', actor: pid });
         S.pendingReachAcceptedPid = pid;
       }
@@ -1765,6 +1768,10 @@
     if (!S || reviewState || !S.wait || S.wait.type !== 'zimo') return;
     if (kind === 'riichi_toggle') {
       S.riichiArmed = !S.riichiArmed; S.comboPick = null; selKey = null;
+      const m = S.game._model;
+      setStatus(S.riichiArmed
+        ? '立直准备 · 请选择切出的宣言牌（点击「取消立直」返回）'
+        : `${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} · 轮到你出牌（余${Math.max(0, m.shan.paishu)}张）`);
       renderBoard(); return;
     }
     if (kind === 'tsumo') {
@@ -2020,7 +2027,7 @@
         const isTarget = s.r === claimRel && idx === s.river.length - 1;
         if (isTarget) cls += ' claim-target';
         if (d.r) {
-          const wrap = h('span', 'th-tile rv-riichi-wrap');
+          const wrap = h('span', 'rv-riichi-wrap');
           wrap.append(tileEl(d.t, cls));
           row.append(wrap);
         } else {
@@ -2189,7 +2196,7 @@
     } else if (!isReview && !activeRun?.roundEnded) {
       const acts = [];
       if (W.type === 'zimo') {
-        if (activeRun.riichiArmed) acts.push({ key: 'rcancel', label: '取消', cls: 'skip', fn: () => humanZimoAction('riichi_toggle') });
+        if (activeRun.riichiArmed) acts.push({ key: 'rcancel', label: '取消立直', cls: 'riichi', fn: () => humanZimoAction('riichi_toggle') });
         else {
           if (W.canTsumo) acts.push({ key: 'tsumo', label: '自摸', cls: 'win', fn: () => humanZimoAction('tsumo') });
           if (W.lizhiList?.length) acts.push({ key: 'riichi', label: '立直', cls: 'riichi', fn: () => humanZimoAction('riichi_toggle') });
@@ -2249,6 +2256,10 @@
       boardEl.append(sws);
     }
 
+    if (!isReview && !activeRun?.roundEnded && activeRun?.lastCallSay && performance.now() < activeRun.lastCallSay.until) {
+      boardEl.append(h('div', `th-call-say s${activeRun.lastCallSay.r}`, activeRun.lastCallSay.txt));
+    }
+
     renderToastOnly();
 
     // 7) 小局结算：中央半透明悬浮盘逐项「报菜名」（不遮挡四周摊牌）
@@ -2286,9 +2297,10 @@
       const rad = -deg * Math.PI / 180;
       const lx = vx * Math.cos(rad) - vy * Math.sin(rad);
       const ly = vx * Math.sin(rad) + vy * Math.cos(rad);
+      const baseTf = isRiichiTile ? 'translate(-50%, -50%) rotate(-90deg)' : '';
       dstEl.animate([
-        { transform: `${isRiichiTile ? 'rotate(-90deg) ' : ''}translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px) scale(0.92)`, opacity: 0.72 },
-        { transform: isRiichiTile ? 'rotate(-90deg)' : 'none', opacity: 1 }
+        { transform: `${baseTf ? baseTf + ' ' : ''}translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px) scale(0.92)`, opacity: 0.72 },
+        { transform: baseTf || 'none', opacity: 1 }
       ], { duration: 155, easing: 'cubic-bezier(.22,.78,.28,1)' });
     }
     if (!ld.isTsumogiri && ld.hadDraw && handTiles.length) {
@@ -2403,15 +2415,15 @@
     ov.append(compass);
 
     const foot = h('div', 'th-ro-foot');
+    foot.append(h('span', 'th-ro-peek-lbl', `${roundLabel(m.zhuangfeng, m.jushu, m.changbang)} 结算已收起`));
     if (!roundRevealState.done) foot.append(h('span', 'th-ro-hint', '点击展开全部'));
     const btns = h('div', 'th-ro-btns');
-    const peekBtn = h('button', 'th-btn', roundRevealState.peek ? '显示结算' : '看牌河');
+    const peekBtn = h('button', 'th-btn' + (roundRevealState.peek ? ' warn' : ''), roundRevealState.peek ? '恢复结算' : '看牌河');
     peekBtn.type = 'button';
     peekBtn.addEventListener('click', e => {
       e.stopPropagation();
       roundRevealState.peek = !roundRevealState.peek;
-      ov.classList.toggle('peek', roundRevealState.peek);
-      peekBtn.textContent = roundRevealState.peek ? '显示结算' : '看牌河';
+      renderBoard();
     });
     const nextBtn = h('button', 'th-btn primary', '下一局');
     nextBtn.type = 'button';
@@ -2422,6 +2434,11 @@
 
     ov.addEventListener('click', e => {
       e.stopPropagation();
+      if (roundRevealState.peek) {
+        roundRevealState.peek = false;
+        renderBoard();
+        return;
+      }
       if (!roundRevealState.done) revealAllRoundOverlay(ov);
     });
 
@@ -3037,6 +3054,11 @@
 
   boardEl.addEventListener('dblclick', e => e.preventDefault());
   boardEl.addEventListener('click', () => {
+    if (activeRun?.roundEnded && !activeRun.ended && roundRevealState.peek) {
+      roundRevealState.peek = false;
+      renderBoard();
+      return;
+    }
     if (skipWaitResolve) { clearStepTimer(); return; }
     if (hlKey != null) { clearHl(); return; }
     if (selKey != null) {
@@ -3064,6 +3086,7 @@
     }
     if (e.key === 'Escape') {
       if (!modalEl.hidden && modalBox.dataset.kind !== 'round_end') closeModal();
+      else if (activeRun?.roundEnded && !activeRun.ended && roundRevealState.peek) { roundRevealState.peek = false; renderBoard(); }
       else if (activeRun?.riichiArmed) { activeRun.riichiArmed = false; renderBoard(); }
       else if (activeRun?.comboPick) { activeRun.comboPick = null; renderBoard(); }
     } else if (e.key === ' ' && skipWaitResolve) {

@@ -203,7 +203,7 @@ class TableWorkerController {
     this.destroySeats();
 
     for (let s = 0; s < 4; s++) {
-      const topK = s === 0 ? 684 : 32;
+      const topK = s === 0 ? 684 : 8;
       const sessionPtr = this.withCString(bot, (botPtr) =>
         this.wasm._mikiri_session_create_v2(this.wasmModelPtr, s, eastOnly ? 1 : 0, botPtr, topK)
       );

@@ -140,137 +140,72 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
     const p1=bs.find(b=>b.cls.includes('p1'));
     const p2=bs.find(b=>b.cls.includes('p2'));
     const p3=bs.find(b=>b.cls.includes('p3'));
+    const doraTile=document.querySelector('.th-center .th-dora-wall .th-tile');
     return {
       count:bs.length,
       rule:document.getElementById('th-rule')?.textContent||'',
-      profile:{...TenhouApp.profile},
-      allStructOk:bs.every(b=>b.children[0]==='dan'&&b.children[1]==='nm'),
+      mode:TenhouApp.active?.mode||'',
+      bot:TenhouApp.active?.bot||'',
+      allStructOk:bs.every(b=>b.children[0]==='wd'&&b.children[1]==='nm'),
       hasBrackets:bs.some(b=>/[\\[\\]]/.test(b.text)),
+      hasRankOrRate:bs.some(b=>/(新人|\\d级|[初二三四五六七八九十]段|天凤|R\\d{4})/.test(b.text)),
+      hasTurnEdge:!!document.querySelector('.th-center .th-turn-edge'),
+      doraW:doraTile?doraTile.getBoundingClientRect().width:0,
       p0Text:p0?.text||'',
       all:bs.map(b=>b.text).join('|'),
       quadrantsOk:!!(p0&&p1&&p2&&p3 && p0.dx>0&&p0.dy>0 && p1.dx>0&&p1.dy<0 && p2.dx<0&&p2.dy<0 && p3.dx<0&&p3.dy>0)
     };
   })()`);
-  assert.equal(pCheck.profile.name, 'Yuzu');
-  assert.equal(pCheck.profile.danIdx, 0, '初始段位应从新人(0)起步');
-  assert.equal(pCheck.profile.pt, 0, '初始pt应为0');
-  assert.equal(pCheck.profile.rate, 1500, '初始R值应为1500');
-  assert.equal(pCheck.profile.matches, 0, '初始场数应为0');
   assert.equal(pCheck.rule, '四麻东南', '初始左上角应显示四麻东南');
+  assert.equal(pCheck.mode, 'south', '应锁定为东南战');
+  assert.equal(pCheck.bot, 'C', '应锁定为避四C');
   assert.equal(pCheck.count, 4, '牌桌应显示4名玩家方印');
-  assert.equal(pCheck.allStructOk, true, '未满R1800时玩家方印应仅显示段位与昵称两行');
+  assert.equal(pCheck.allStructOk, true, '硬核纯桌玩家方印应仅显示自风与昵称两行');
   assert.equal(pCheck.hasBrackets, false, '玩家方印不应包含方括号');
+  assert.equal(pCheck.hasRankOrRate, false, '玩家方印不应再显示段位或R值: ' + pCheck.all);
+  assert.equal(pCheck.hasTurnEdge, true, '中央方盘缺少醒目的回合边缘灯带 .th-turn-edge');
+  assert.ok(pCheck.doraW >= 21, '1280x720 中央宝牌指示牌宽度未放大至 >=21px: ' + pCheck.doraW);
   assert.equal(pCheck.quadrantsOk, true, '四家方印未处于天凤原版逆时针四角象限(p0右下/p1右上/p2左上/p3左下)');
-  assert.ok(pCheck.p0Text.includes('Yuzu') && pCheck.p0Text.includes('新人') && !/R\d{4}/.test(pCheck.p0Text), '未满R1800时自家方印不应显示R值: ' + pCheck.p0Text);
+  assert.ok(pCheck.p0Text.includes('Yuzu') && /[东南西北]/.test(pCheck.p0Text), '自家方印应包含自风与Yuzu: ' + pCheck.p0Text);
   assert.ok(!/Miai-\d/.test(pCheck.all), '不应出现旧 Miai-1/2/3 编号: ' + pCheck.all);
-
-  // 直接校验官方天凤晋级/降级、四级桌别准入与 R 值公式边界
-  const ruleCheck = await evaluate(`(()=>{
-    const T = window.TenhouApp;
-    const eq = (rate) => [{rate},{rate},{rate},{rate}];
-    // 1) 新人(0pt, R1500) 一般桌东南1位 (+30pt) -> 9级(0/20pt), R+30
-    const p1 = { name:'Yuzu', danIdx:0, pt:0, rate:1500, matches:0, maxDanIdx:0, maxRate:1500 };
-    const d1 = T.applyProfileProgression(p1, 'south', 'ippan', 1, eq(1500));
-    // 2) 1级(90pt) 上级桌东南1位 (+60pt) -> 初段(200/400pt)
-    const p2 = { name:'Yuzu', danIdx:9, pt:90, rate:1650, matches:50, maxDanIdx:9, maxRate:1650 };
-    const d2 = T.applyProfileProgression(p2, 'south', 'joukyu', 1, eq(1650));
-    // 3) 初段(10pt) 上级桌东南4位 (-45pt) -> 降回1级(0/100pt)
-    const p3 = { name:'Yuzu', danIdx:10, pt:10, rate:1650, matches:50, maxDanIdx:10, maxRate:1650 };
-    const d3 = T.applyProfileProgression(p3, 'south', 'joukyu', 4, eq(1650));
-    // 4) 1级(10pt) 上级桌东南4位 (-30pt) -> 保底1级(0/100pt)不降级
-    const p4 = { name:'Yuzu', danIdx:9, pt:10, rate:1650, matches:50, maxDanIdx:9, maxRate:1650 };
-    const d4 = T.applyProfileProgression(p4, 'south', 'joukyu', 4, eq(1650));
-    // 5) 桌别解锁判断
-    const l0 = T.bestLobbyForProfile({ danIdx:0, rate:1500 });
-    const l1 = T.bestLobbyForProfile({ danIdx:9, rate:1500 });
-    const l2 = T.bestLobbyForProfile({ danIdx:13, rate:1800 });
-    const l3 = T.bestLobbyForProfile({ danIdx:16, rate:2000 });
-    // 6) R1800以上显示 .rt 的三行结构检查（特上桌逻辑）
-    const rLow = T.calcRateDelta(1, 1500, 0, eq(1400)); // 卓平均R<1500按1500计 -> +30
-    // 7) Miai 受控温度曲线与护栏校验
-    const temps = [0, 8, 9, 12, 13, 15, 16, 20].map(d => T.aiTempConfig(d).temp);
-    const monoOk = temps.every((t, i) => i === 0 || t <= temps[i - 1]) && T.aiTempConfig(16).temp === 0 && T.aiTempConfig(20).temp === 0;
-    const blunderRes = {
-      acted: true,
-      reply: { type: 'dahai', pai: '9s' },
-      top_k: [
-        { mjai: { type: 'dahai', pai: '9s' }, logit: 5.0, prob: 0.78 },
-        { mjai: { type: 'dahai', pai: '1m' }, logit: 3.4, prob: 0.16 },
-        { mjai: { type: 'dahai', pai: '2m' }, logit: 2.2, prob: 0.05 },
-        { mjai: { type: 'dahai', pai: 'C' }, logit: -4.0, prob: 0.0001 }
-      ]
-    };
-    const horaRes = {
-      acted: true,
-      reply: { type: 'dahai', pai: '9s' },
-      top_k: [
-        { mjai: { type: 'dahai', pai: '9s' }, logit: 1.0, prob: 0.48 },
-        { mjai: { type: 'hora' }, logit: 0.95, prob: 0.46 }
-      ]
-    };
-    let s = 1234567;
-    const rng = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
-    let blunders = 0, argmaxMatches = 0, horaHits = 0, lowDiffs = 0;
-    for (let i = 0; i < 200; i++) {
-      const a0 = T.pickMiaiCandidate(blunderRes, 0, rng);
-      if (a0?.pai === 'C') blunders++;
-      if (a0?.pai !== '9s') lowDiffs++;
-      const a17 = T.pickMiaiCandidate(blunderRes, 17, rng);
-      if (a17?.pai === '9s') argmaxMatches++;
-      const ah = T.pickMiaiCandidate(horaRes, 0, rng);
-      if (ah?.type === 'hora') horaHits++;
-    }
-    return { p1, d1, p2, d2, p3, d3, p4, d4, l0, l1, l2, l3, rLow, temps, monoOk, blunders, argmaxMatches, horaHits, lowDiffs };
-  })()`);
-  assert.equal(ruleCheck.p1.danIdx, 1); assert.equal(ruleCheck.p1.pt, 0); assert.equal(ruleCheck.d1.ptDelta, 30); assert.equal(ruleCheck.d1.rateDelta, 30);
-  assert.equal(ruleCheck.p2.danIdx, 10); assert.equal(ruleCheck.p2.pt, 200); assert.equal(ruleCheck.d2.ptDelta, 60); assert.equal(ruleCheck.d2.promoted, true);
-  assert.equal(ruleCheck.p3.danIdx, 9); assert.equal(ruleCheck.p3.pt, 0); assert.equal(ruleCheck.d3.ptDelta, -45); assert.equal(ruleCheck.d3.demoted, true);
-  assert.equal(ruleCheck.p4.danIdx, 9); assert.equal(ruleCheck.p4.pt, 0); assert.equal(ruleCheck.d4.ptDelta, -30); assert.equal(ruleCheck.d4.demoted, false);
-  assert.equal(ruleCheck.l0, 'ippan'); assert.equal(ruleCheck.l1, 'joukyu'); assert.equal(ruleCheck.l2, 'tokujou'); assert.equal(ruleCheck.l3, 'houou');
-  assert.equal(ruleCheck.rLow, 30, '卓平均R未满1500应按1500计');
-  assert.equal(ruleCheck.monoOk, true, 'AI 温度曲线应随段位单调不增且七段及以上为0: ' + JSON.stringify(ruleCheck.temps));
-  assert.equal(ruleCheck.blunders, 0, '低段 AI 温度采样不应选出离谱恶手');
-  assert.ok(ruleCheck.lowDiffs > 0, '低段 AI 温度采样应具备适度波动');
-  assert.equal(ruleCheck.argmaxMatches, 200, '七段及以上 AI 必须 100% 走 argmax');
-  assert.equal(ruleCheck.horaHits, 200, '有明显和牌候选时绝不应漏和');
   assert.ok(await evaluate(`document.querySelector('#sw-nocall') && document.querySelector('#sw-autowin') && document.querySelector('#sw-tsumogiri') && !document.querySelector('#sw-tgcolor') && !document.querySelector('#sw-fast')`));
   assert.equal(await evaluate(`document.querySelector('#sw-autowin').getAttribute('aria-pressed')`), 'true', '自动和未默认打开');
   assert.equal(await evaluate(`!!document.querySelector('a[href="./"]')`), false, '不应保留错题本跳转链接');
   assert.ok(await evaluate(`!/[ぁ-んァ-ヶ]/.test(document.body.innerText)`), '界面存在日文假名残留');
 
-  // 确认未完赛时「复盘」与「战绩」打开的是完全不同的独立弹窗，且「新对局」不显式暴露段位桌别
+  // 确认「新对局」/「设置」纯净硬核（无东风战、段位、桌别、风格切换），且「复盘」与「战绩」独立
   await evaluate(`document.getElementById('btn-new').click()`);
-  assert.equal(await evaluate(`document.getElementById('th-modal-box').textContent.includes('段位桌别')`), false, '新对局不应显式提供段位桌别选择');
+  const newModalTxt = await evaluate(`document.getElementById('th-modal-box').textContent`);
+  assert.ok(!/东风战|段位桌别|争一|均衡/.test(newModalTxt), '新对局不应出现东风战/段位桌别/风格选项: ' + newModalTxt);
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
   await evaluate(`document.getElementById('btn-review').click()`);
   assert.equal(await evaluate(`document.getElementById('th-modal-box').dataset.kind`), 'replays');
   assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('牌谱复盘')`));
   await evaluate(`document.getElementById('btn-stats').click()`);
   assert.equal(await evaluate(`document.getElementById('th-modal-box').dataset.kind`), 'stats');
-  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('战绩统计')`));
+  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('牌谱屋')`));
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
-  // 防双击放大与新布局断言
+  // 防双击放大与顶部开关断言
   const layoutMeta = await evaluate(`(()=>{
     const vp=document.querySelector('meta[name="viewport"]')?.content||'';
     const board=document.querySelector('.th-board').getBoundingClientRect();
     const sw=document.querySelector('.th-switches').getBoundingClientRect();
-    const rvTile=document.querySelector('.th-river .th-tile.rv');
     const ta=getComputedStyle(document.querySelector('.th-board')).touchAction;
     return {
       vp, ta,
-      swLeftRatio:(sw.left-board.left)/board.width,
-      rvW:rvTile?rvTile.getBoundingClientRect().width:0
+      swTopRatio:(sw.top-board.top)/board.height
     };
   })()`);
   assert.ok(layoutMeta.vp.includes('user-scalable=no'), 'viewport 未禁用双击缩放');
   assert.equal(layoutMeta.ta, 'manipulation', '.th-board 未设置 touch-action: manipulation');
-  assert.ok(layoutMeta.swLeftRatio < 0.3, '横屏开关未移至左侧: ' + layoutMeta.swLeftRatio);
+  assert.ok(layoutMeta.swTopRatio < 0.22, '辅助开关未移至顶部: ' + layoutMeta.swTopRatio);
 
-  // 通过设置弹窗切换摸切区分与快速出牌（默认全部同色，与原版天凤一致）
+  // 通过设置弹窗切换摸切区分与快速出牌（默认全部同色，且不应再出现风格切换）
   assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), false, '默认应关闭摸切变暗');
   await evaluate(`document.getElementById('btn-settings').click()`);
-  assert.ok(await evaluate(`document.getElementById('th-modal-box').textContent.includes('摸切') && document.getElementById('th-modal-box').textContent.includes('AI 出牌速度')`));
+  const setTxt = await evaluate(`document.getElementById('th-modal-box').textContent`);
+  assert.ok(setTxt.includes('摸切') && setTxt.includes('AI 出牌速度') && !/争一|均衡|默认 Miai 风格/.test(setTxt), '设置弹窗异常: ' + setTxt);
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('快速')).click()`);
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent.includes('开启（摸切略暗')).click()`);
   assert.equal(await evaluate(`document.querySelector('.th-board').classList.contains('show-tg')`), true);
@@ -284,8 +219,8 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   await evaluate(`document.querySelector('.th-center').click()`);
   assert.ok(await evaluate(`/[东南西北]/.test(document.querySelector('.th-center').textContent)`));
 
-  // 开始一局全新的东风战，打 2 手后模拟关闭重开（断点续玩）
-  await evaluate(`window.TenhouApp.startNewMatch('east', 'C')`);
+  // 开始一局全新的东南战，打 2 手后模拟关闭重开（断点续玩）
+  await evaluate(`window.TenhouApp.startNewMatch()`);
   const waitTurn = async () => {
     for (let i = 0; i < 120; i++) {
       const w = await evaluate(`window.TenhouApp.active?.wait?.type || ''`);
@@ -332,8 +267,8 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-river .th-tile.rv');return t&&t.getBoundingClientRect().width>=30})()`), '1280x720 牌河单张宽度未放大至 >=30px');
   assert.ok(await evaluate(`(()=>{const t=document.querySelector('.th-opp .th-tile.om');return t&&t.getBoundingClientRect().width>=38})()`), '1280x720 对手牌宽度未放大至 >=38px');
 
-  // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关始终竖排靠左
-  const checkLayout = async (label, expectColSwitches) => {
+  // 检查竖屏、物理横屏及锁竖屏手动横屏下无裁切、无重叠、开关始终横排居顶
+  const checkLayout = async (label, expectFullLandscape) => {
     const res = await evaluate(`(()=>{
       const board=document.querySelector('.th-board').getBoundingClientRect();
       const tiles=[...document.querySelectorAll('.th-hand .th-tile')];
@@ -342,13 +277,17 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
       const swEl=document.querySelector('.th-switches');
       const swBox=swEl.getBoundingClientRect();
       const center=document.querySelector('.th-center').getBoundingClientRect();
+      const hudTl=document.querySelector('.th-hud-tl').getBoundingClientRect();
+      const hudTr=document.querySelector('.th-hud-tr').getBoundingClientRect();
       const hits=(a,b)=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1;
-      if(sws.length!==3||!(sws[1].offsetTop>sws[0].offsetTop&&sws[2].offsetTop>sws[1].offsetTop&&Math.abs(sws[0].offsetLeft-sws[1].offsetLeft)<=2)){
-        return {ok:false, msg:'switches not vertical column'};
+      if(sws.length!==3||!(sws[1].offsetLeft>sws[0].offsetLeft&&sws[2].offsetLeft>sws[1].offsetLeft&&Math.abs(sws[0].offsetTop-sws[1].offsetTop)<=2)){
+        return {ok:false, msg:'switches not horizontal row at top'};
       }
-      if(swEl.offsetLeft>=document.querySelector('.th-board').clientWidth*0.22){
-        return {ok:false, msg:'switches not on left edge: '+swEl.offsetLeft};
+      if(swEl.offsetTop>=document.querySelector('.th-board').clientHeight*0.22){
+        return {ok:false, msg:'switches not at top edge: '+swEl.offsetTop};
       }
+      if(hits(swBox, hudTl)) return {ok:false, msg:'switches overlap hudTl'};
+      if(hits(swBox, hudTr)) return {ok:false, msg:'switches overlap hudTr'};
       for(const el of tiles){
         const r=el.getBoundingClientRect();
         if(r.width<=0||r.left<board.left-1||r.right>board.right+1||r.bottom>board.bottom+1){
@@ -357,8 +296,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
         if(hits(r, swBox)) return {ok:false, msg:'tile overlaps switches'};
       }
       if(hits(swBox, center)) return {ok:false, msg:'switches overlap center'};
-      if(${expectColSwitches}){
-        if(Math.max(swBox.width, swBox.height) > 140) return {ok:false, msg:'switches stretched wide: '+JSON.stringify(swBox)};
+      if(${expectFullLandscape}){
         if(Math.max(board.width, board.height) < Math.max(innerWidth, innerHeight) - 6 ||
            Math.min(board.width, board.height) < Math.min(innerWidth, innerHeight) - 6){
           return {ok:false, msg:'board not full viewport '+JSON.stringify(board)};
@@ -368,8 +306,6 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
       if(badges.length!==4) return {ok:false, msg:'badge count '+badges.length};
       const opps=[...document.querySelectorAll('.th-opp .th-tile:not(.draw-ph)')].map(el=>el.getBoundingClientRect());
       const rivers=[...document.querySelectorAll('.th-river .th-tile.rv')].map(el=>el.getBoundingClientRect());
-      const hudTl=document.querySelector('.th-hud-tl').getBoundingClientRect();
-      const hudTr=document.querySelector('.th-hud-tr').getBoundingClientRect();
       for(const bEl of badges){
         const br=bEl.getBoundingClientRect();
         if(br.width<=0||br.left<board.left-1||br.right>board.right+1||br.top<board.top-1||br.bottom>board.bottom+1){
@@ -386,6 +322,7 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
         if(hits(or, center)) return {ok:false, msg:'opp overlaps center'};
         for(const rr of rivers) if(hits(or, rr)) return {ok:false, msg:'opp overlaps river'};
       }
+      for(const rr of rivers) if(hits(rr, swBox)) return {ok:false, msg:'river overlaps switches'};
       return {ok:true, count:tiles.length, swW:Math.round(swBox.width)};
     })()`);
     assert.ok(res.ok, `${label}: ${res.msg}`);
@@ -488,9 +425,9 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   assert.ok(snapAfter.decisions >= snapBefore.decisions);
   assert.ok(snapAfter.toast.includes('已恢复'), '未显示断点恢复提示: ' + snapAfter.toast);
 
-  // 快速打完当前东风战至终局，并验证小局结算使用中央悬浮盘不遮挡手牌
+  // 快速打完当前东南战（半庄）至终局，并验证小局结算使用中央悬浮盘不遮挡手牌
   let checkedRoundOverlay = false;
-  for (let loop = 0; loop < 600; loop++) {
+  for (let loop = 0; loop < 1800; loop++) {
     const wt = await waitTurn();
     if (wt === 'match_end') break;
     if (wt === 'round_end') {
@@ -550,34 +487,56 @@ test('天凤页面：2D 布局、竖屏/横屏无裁切、断点续玩、终局�
   }
   const doneCheck = await evaluate(`({
     activeCleared: !localStorage.getItem('mj-tenhou-active-v1'),
-    matches: TenhouApp.stats.all.matches,
-    eastMatches: TenhouApp.stats.east.matches,
+    matches: TenhouApp.stats.career.matches,
     histLen: TenhouApp.history.length,
-    profile: TenhouApp.profile,
     hist0: TenhouApp.history[0],
     modalText: document.getElementById('th-modal-box')?.textContent || ''
   })`);
   assert.equal(doneCheck.activeCleared, true, '终局后未清除断点存档');
   assert.equal(doneCheck.matches, 1);
-  assert.equal(doneCheck.eastMatches, 1);
   assert.equal(doneCheck.histLen, 1);
-  assert.equal(doneCheck.profile.name, 'Yuzu');
-  assert.equal(doneCheck.profile.matches, 1, '完赛后档案场数应为1');
-  assert.equal(doneCheck.hist0.lobby, 'ippan', '初始对局桌别应记录为ippan');
-  assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.ptDelta === 'number', '缺少段位PT结算');
-  assert.ok(doneCheck.hist0.profileDelta && typeof doneCheck.hist0.profileDelta.rateDelta === 'number', '缺少R值变动结算');
+  assert.equal(doneCheck.hist0.mode, 'south', '完赛模式应为东南战');
+  assert.equal(doneCheck.hist0.bot, 'C', '完赛策略应为避四C');
   assert.ok(doneCheck.hist0.players?.length === 4 && doneCheck.hist0.players[0].name === 'Yuzu', '历史对局缺少4名玩家信息');
-  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('Yuzu') && doneCheck.modalText.includes('R变动') && !doneCheck.modalText.includes('一般桌'), '终局结算框应显示玩家/R变动且不显式展示一般桌');
-  assert.ok(!/Miai-\d/.test(doneCheck.modalText), '终局结算框不应出现 Miai-1/2/3');
-  assert.ok(!/\[[级段新人天凤]/.test(doneCheck.modalText), '终局结算框不应残留 [段位] 方括号');
-  await evaluate(`document.getElementById('btn-stats').click()`);
-  const statsModalText = await evaluate(`document.getElementById('th-modal-box')?.textContent || ''`);
-  assert.ok(statsModalText.includes('Yuzu') && /[级段]|新人|天凤/.test(statsModalText) && /R\d{4}/.test(statsModalText), '战绩统计缺少 Yuzu 段位/R值栏');
+  assert.ok(doneCheck.modalText.includes('对局结束') && doneCheck.modalText.includes('东南战') && doneCheck.modalText.includes('Yuzu'), '终局结算框异常: ' + doneCheck.modalText);
+  assert.ok(!/R变动|一般桌|Miai-\d|\[[级段新人天凤]/.test(doneCheck.modalText), '终局结算框不应残留段位/R值/桌别: ' + doneCheck.modalText);
+
+  // 注入多场历史对局并校验战绩统计的牌谱屋核心指标与最近10场顺位走势图
+  const statsCheck = await evaluate(`(()=>{
+    const ranks = [2, 1, 4, 3, 2, 1, 1, 3, 2];
+    ranks.forEach((rk, i) => {
+      TenhouApp.recordFinishedMatch({
+        id: 'mock_m_' + i, finishedAt: Date.now() - (10 - i) * 60000,
+        mode: 'south', bot: 'C', rank: rk, defen: 42000 - rk * 8000,
+        point: [42, 12, -18, -42][rk - 1],
+        kyokus: [{ myDelta: 1000, myWin: rk === 1, myTsumo: rk === 1, myDama: false, myWinPoints: rk === 1 ? 8000 : 0, myDealIn: rk === 4, myDealInPoints: rk === 4 ? 7700 : 0, myRiichi: true, myOpened: false, myDraw: false, myExhaustive: false, myTenpai: false, hules: [] }]
+      });
+    });
+    document.getElementById('btn-stats').click();
+    const txt = document.getElementById('th-modal-box')?.textContent || '';
+    const pts = [...document.querySelectorAll('.th-trend-svg .th-trend-pt')].map(g => ({
+      cls: g.getAttribute('class'),
+      cy: Number(g.querySelector('circle')?.getAttribute('cy'))
+    }));
+    const r1 = pts.find(p => p.cls.includes('r1'));
+    const r4 = pts.find(p => p.cls.includes('r4'));
+    return {
+      txt, ptCount: pts.length, hasLine: !!document.querySelector('.th-trend-svg .th-trend-line'),
+      yOrderOk: !!(r1 && r4 && r1.cy < r4.cy)
+    };
+  })()`);
+  assert.equal(statsCheck.ptCount, 10, '走势图应展示最近10场节点');
+  assert.equal(statsCheck.hasLine, true, '走势图缺少连接折线');
+  assert.equal(statsCheck.yOrderOk, true, '顺位走势图 Y 轴方向错误（1位应在4位上方）');
+  for (const label of ['1位率', '2位率', '3位率', '4位率', '和铳差', '自摸率', '立直率', '副露率', '默听和牌率', '平均打点', '平均铳点', '流局听牌率', '被飞率', 'Miai一致率']) {
+    assert.ok(statsCheck.txt.includes(label), '战绩统计缺少牌谱屋指标: ' + label);
+  }
+  assert.ok(!/段位|R\d{4}|凤凰桌|特上桌/.test(statsCheck.txt), '战绩统计不应残留段位或R值');
   await evaluate(`[...document.querySelectorAll('#th-modal-box button')].find(b=>b.textContent==='关闭').click()`);
 
   // 给历史对局注入模拟 Miai 评分并验证复盘一致率、概率柱、下一恶手和暗手明暗切换
   const reviewOk = await evaluate(`(()=>{
-    const h=TenhouApp.history[0];
+    const h=TenhouApp.history.find(x=>x.kyokus?.[0]?.decisions?.length);
     const k=h.kyokus[0];
     let matched=0, blunders=0;
     k.decisions.forEach((d, i)=>{

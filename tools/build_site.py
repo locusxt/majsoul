@@ -23,6 +23,9 @@ tenhou_html=open(os.path.join(src,'tenhou.html'),encoding='utf-8').read()
 for fn in ('hands.json','tiles.js','majiang.min.js','score.js','score.css','tenhou.css','tenhou.js','manifest.webmanifest','icon-180.png','icon-512.png','nfIb.jpg'):
     shutil.copy(os.path.join(src,fn),out)
 shutil.copytree(os.path.join(src,'tiles'),os.path.join(out,'tiles'))
+se_src=os.path.join(src,'se')
+if os.path.isdir(se_src):
+    shutil.copytree(se_src,os.path.join(out,'se'))
 miai_src=os.path.join(src,'miai'); miai_out=os.path.join(out,'miai')
 if os.path.isdir(miai_src):
     shutil.copytree(miai_src,miai_out)
